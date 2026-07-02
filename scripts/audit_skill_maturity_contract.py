@@ -1752,6 +1752,8 @@ def rendered_title_visibility_contract_evidence(package_dir: Path) -> dict[str, 
         "titleClipCount": summary.get("titleClipCount"),
         "sampleCount": summary.get("sampleCount"),
         "visibleSampleCount": summary.get("visibleSampleCount"),
+        "scenicBackgroundSampleCount": summary.get("scenicBackgroundSampleCount"),
+        "foregroundLiftSampleCount": summary.get("foregroundLiftSampleCount"),
         "openingSampleCount": summary.get("openingSampleCount"),
         "chapterSampleCount": summary.get("chapterSampleCount"),
         "endingSampleCount": summary.get("endingSampleCount"),
@@ -1761,10 +1763,18 @@ def rendered_title_visibility_contract_evidence(package_dir: Path) -> dict[str, 
         "minimumObservedEdgePixelRatio": summary.get("minimumObservedEdgePixelRatio"),
         "minimumObservedLumaStddev": summary.get("minimumObservedLumaStddev"),
         "minimumObservedMeanLuma": summary.get("minimumObservedMeanLuma"),
+        "minimumObservedBackgroundSpatialEdgeRatio": summary.get("minimumObservedBackgroundSpatialEdgeRatio"),
+        "minimumObservedBackgroundLumaStddev": summary.get("minimumObservedBackgroundLumaStddev"),
+        "minimumObservedBackgroundLumaRange": summary.get("minimumObservedBackgroundLumaRange"),
+        "minimumObservedForegroundMeanLumaLift": summary.get("minimumObservedForegroundMeanLumaLift"),
         "minTitleBrightRatio": thresholds.get("minTitleBrightRatio"),
         "minTitleEdgeRatio": thresholds.get("minTitleEdgeRatio"),
         "minTitleLumaStddev": thresholds.get("minTitleLumaStddev"),
         "minTitleMeanLuma": thresholds.get("minTitleMeanLuma"),
+        "minBackgroundSpatialEdgeRatio": thresholds.get("minBackgroundSpatialEdgeRatio"),
+        "minBackgroundLumaStddev": thresholds.get("minBackgroundLumaStddev"),
+        "minBackgroundLumaRange": thresholds.get("minBackgroundLumaRange"),
+        "minTitleForegroundMeanLumaLift": thresholds.get("minTitleForegroundMeanLumaLift"),
         "ocrForbiddenHitCount": summary.get("ocrForbiddenHitCount"),
         "blockerCount": len(data.get("blockers") or []),
     }
@@ -1779,6 +1789,8 @@ def rendered_title_visibility_contract_ready(evidence: dict[str, Any]) -> bool:
         and int(evidence.get("titleClipCount") or 0) >= 3
         and sample_count >= int(evidence.get("minTitleSamples") or 3)
         and int(evidence.get("visibleSampleCount") or 0) == sample_count
+        and int(evidence.get("scenicBackgroundSampleCount") or 0) == sample_count
+        and int(evidence.get("foregroundLiftSampleCount") or 0) == sample_count
         and int(evidence.get("openingSampleCount") or 0) == 1
         and int(evidence.get("chapterSampleCount") or 0) >= int(evidence.get("minChapterSamples") or 1)
         and int(evidence.get("endingSampleCount") or 0) >= 1
@@ -1786,6 +1798,10 @@ def rendered_title_visibility_contract_ready(evidence: dict[str, Any]) -> bool:
         and float(evidence.get("minimumObservedEdgePixelRatio") or 0.0) >= float(evidence.get("minTitleEdgeRatio") or 0.05)
         and float(evidence.get("minimumObservedLumaStddev") or 0.0) >= float(evidence.get("minTitleLumaStddev") or 18.0)
         and float(evidence.get("minimumObservedMeanLuma") or 0.0) >= float(evidence.get("minTitleMeanLuma") or 20.0)
+        and float(evidence.get("minimumObservedBackgroundSpatialEdgeRatio") or 0.0) >= float(evidence.get("minBackgroundSpatialEdgeRatio") or 0.005)
+        and float(evidence.get("minimumObservedBackgroundLumaStddev") or 0.0) >= float(evidence.get("minBackgroundLumaStddev") or 6.0)
+        and float(evidence.get("minimumObservedBackgroundLumaRange") or 0.0) >= float(evidence.get("minBackgroundLumaRange") or 25.0)
+        and float(evidence.get("minimumObservedForegroundMeanLumaLift") or 0.0) >= float(evidence.get("minTitleForegroundMeanLumaLift") or 8.0)
         and int(evidence.get("ocrForbiddenHitCount") or 0) == 0
         and int(evidence.get("blockerCount") or 0) == 0
     )

@@ -583,6 +583,10 @@ def metric_issues(report_id: str, summary: dict[str, Any]) -> list[str]:
             issues.append(f"sampleCount is {summary.get('sampleCount')}")
         if as_int(summary.get("visibleSampleCount")) != as_int(summary.get("sampleCount")):
             issues.append(f"visibleSampleCount is {summary.get('visibleSampleCount')}; sampleCount is {summary.get('sampleCount')}")
+        if as_int(summary.get("scenicBackgroundSampleCount")) != as_int(summary.get("sampleCount")):
+            issues.append(f"scenicBackgroundSampleCount is {summary.get('scenicBackgroundSampleCount')}; sampleCount is {summary.get('sampleCount')}")
+        if as_int(summary.get("foregroundLiftSampleCount")) != as_int(summary.get("sampleCount")):
+            issues.append(f"foregroundLiftSampleCount is {summary.get('foregroundLiftSampleCount')}; sampleCount is {summary.get('sampleCount')}")
         if as_int(summary.get("openingSampleCount")) != 1:
             issues.append(f"openingSampleCount is {summary.get('openingSampleCount')}")
         if as_int(summary.get("chapterSampleCount")) < as_int(summary.get("minChapterSamples"), 1):
@@ -596,6 +600,14 @@ def metric_issues(report_id: str, summary: dict[str, Any]) -> list[str]:
             issues.append(f"minimumObservedEdgePixelRatio is {summary.get('minimumObservedEdgePixelRatio')}")
         if as_float(summary.get("minimumObservedLumaStddev")) < as_float(thresholds.get("minTitleLumaStddev"), 18.0):
             issues.append(f"minimumObservedLumaStddev is {summary.get('minimumObservedLumaStddev')}")
+        if as_float(summary.get("minimumObservedBackgroundSpatialEdgeRatio")) < as_float(thresholds.get("minBackgroundSpatialEdgeRatio"), 0.005):
+            issues.append(f"minimumObservedBackgroundSpatialEdgeRatio is {summary.get('minimumObservedBackgroundSpatialEdgeRatio')}")
+        if as_float(summary.get("minimumObservedBackgroundLumaStddev")) < as_float(thresholds.get("minBackgroundLumaStddev"), 6.0):
+            issues.append(f"minimumObservedBackgroundLumaStddev is {summary.get('minimumObservedBackgroundLumaStddev')}")
+        if as_float(summary.get("minimumObservedBackgroundLumaRange")) < as_float(thresholds.get("minBackgroundLumaRange"), 25.0):
+            issues.append(f"minimumObservedBackgroundLumaRange is {summary.get('minimumObservedBackgroundLumaRange')}")
+        if as_float(summary.get("minimumObservedForegroundMeanLumaLift")) < as_float(thresholds.get("minTitleForegroundMeanLumaLift"), 8.0):
+            issues.append(f"minimumObservedForegroundMeanLumaLift is {summary.get('minimumObservedForegroundMeanLumaLift')}")
         if as_int(summary.get("ocrForbiddenHitCount")) != 0:
             issues.append(f"ocrForbiddenHitCount is {summary.get('ocrForbiddenHitCount')}")
     if report_id == "caption_story_plan":

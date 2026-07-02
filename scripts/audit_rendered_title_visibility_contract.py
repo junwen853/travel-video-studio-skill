@@ -276,6 +276,90 @@ def roi_metrics(data: bytes, width: int, height: int, args: argparse.Namespace) 
     }
 
 
+def luma_at(data: bytes, width: int, x: int, y: int) -> float:
+    idx = (y * width + x) * 3
+    r, g, b = data[idx], data[idx + 1], data[idx + 2]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def clamp_region(width: int, height: int, left: float, top: float, right: float, bottom: float) -> tuple[int, int, int, int]:
+    x0 = max(0, min(width - 1, int(width * left)))
+    x1 = max(x0 + 1, min(width, int(width * right)))
+    y0 = max(0, min(height - 1, int(height * top)))
+    y1 = max(y0 + 1, min(height, int(height * bottom)))
+    return x0, x1, y0, y1
+
+
+def background_metrics(data: bytes, width: int, height: int, args: argparse.Namespace) -> dict[str, Any]:
+    if not data or width <= 0 or height <= 0:
+        return {"ok": False, "error": "missing frame data"}
+    regions = [
+        clamp_region(width, height, args.title_roi_left_ratio, args.background_top_band_top_ratio, args.title_roi_right_ratio, args.background_top_band_bottom_ratio),
+        clamp_region(width, height, args.title_roi_left_ratio, args.background_bottom_band_top_ratio, args.title_roi_right_ratio, args.background_bottom_band_bottom_ratio),
+        clamp_region(width, height, 0.02, args.title_roi_top_ratio, args.title_roi_left_ratio, args.title_roi_bottom_ratio),
+        clamp_region(width, height, args.title_roi_right_ratio, args.title_roi_top_ratio, 0.98, args.title_roi_bottom_ratio),
+    ]
+    lumas: list[float] = []
+    spatial_edges = 0
+    edge_tests = 0
+    for x0, x1, y0, y1 in regions:
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                luma = luma_at(data, width, x, y)
+                lumas.append(luma)
+                if x + 1 < x1:
+                    edge_tests += 1
+                    if abs(luma - luma_at(data, width, x + 1, y)) >= args.background_luma_edge_threshold:
+                        spatial_edges += 1
+                if y + 1 < y1:
+                    edge_tests += 1
+                    if abs(luma - luma_at(data, width, x, y + 1)) >= args.background_luma_edge_threshold:
+                        spatial_edges += 1
+    if not lumas or edge_tests <= 0:
+        return {"ok": False, "error": "empty background regions"}
+    mean = sum(lumas) / len(lumas)
+    variance = sum((value - mean) ** 2 for value in lumas) / len(lumas)
+    stddev = variance ** 0.5
+    luma_range = max(lumas) - min(lumas)
+    spatial_edge_ratio = spatial_edges / edge_tests
+    ok = (
+        stddev >= args.min_background_luma_stddev
+        and luma_range >= args.min_background_luma_range
+        and spatial_edge_ratio >= args.min_background_spatial_edge_ratio
+    )
+    return {
+        "ok": ok,
+        "regions": [{"x0": x0, "x1": x1, "y0": y0, "y1": y1, "width": x1 - x0, "height": y1 - y0} for x0, x1, y0, y1 in regions],
+        "pixelCount": len(lumas),
+        "spatialEdgeRatio": round(spatial_edge_ratio, 6),
+        "meanLuma": round(mean, 3),
+        "stddevLuma": round(stddev, 3),
+        "lumaRange": round(luma_range, 3),
+        "thresholds": {
+            "minBackgroundLumaStddev": args.min_background_luma_stddev,
+            "minBackgroundLumaRange": args.min_background_luma_range,
+            "minBackgroundSpatialEdgeRatio": args.min_background_spatial_edge_ratio,
+            "backgroundLumaEdgeThreshold": args.background_luma_edge_threshold,
+        },
+    }
+
+
+def foreground_lift_metrics(title_metrics: dict[str, Any], bg_metrics: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
+    if not title_metrics.get("ok") or not bg_metrics.get("ok"):
+        return {"ok": False, "error": "title or background metrics did not pass"}
+    mean_lift = to_float(title_metrics.get("meanLuma")) - to_float(bg_metrics.get("meanLuma"))
+    bright_lift = to_float(title_metrics.get("brightPixelRatio")) - to_float(bg_metrics.get("brightPixelRatio"))
+    ok = mean_lift >= args.min_title_foreground_mean_luma_lift
+    return {
+        "ok": ok,
+        "meanLumaLift": round(mean_lift, 3),
+        "brightPixelRatioLift": round(bright_lift, 6),
+        "thresholds": {
+            "minTitleForegroundMeanLumaLift": args.min_title_foreground_mean_luma_lift,
+        },
+    }
+
+
 def ocr_frame(path: Path, args: argparse.Namespace) -> dict[str, Any]:
     binary = shutil.which("tesseract")
     if not binary or not path.exists():
@@ -359,18 +443,41 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             second = float(sample["sampleSecond"])
             data, width, height, error = extract_rgb_frame(output, second, args.analysis_width)
             metrics = roi_metrics(data, width, height, args) if not error else {"ok": False, "error": error}
+            bg_metrics = background_metrics(data, width, height, args) if not error else {"ok": False, "error": error}
+            foreground_metrics = foreground_lift_metrics(metrics, bg_metrics, args) if not error else {"ok": False, "error": error}
             frame_path = frames_dir / f"title_sample_{index:03d}_{second:09.3f}.jpg".replace(".", "_")
             frame_path = frame_path.with_suffix(".jpg")
             save_jpeg_frame(output, second, frame_path)
             ocr = ocr_frame(frame_path, args)
             combined_ocr += str(ocr.get("normalizedText") or "")
-            sample_reports.append({**sample, "frame": str(frame_path), "analysisWidth": width, "analysisHeight": height, "metrics": metrics, "ocr": ocr})
+            sample_reports.append(
+                {
+                    **sample,
+                    "frame": str(frame_path),
+                    "analysisWidth": width,
+                    "analysisHeight": height,
+                    "metrics": metrics,
+                    "backgroundMetrics": bg_metrics,
+                    "foregroundLiftMetrics": foreground_metrics,
+                    "ocr": ocr,
+                }
+            )
 
     visible_samples = [row for row in sample_reports if isinstance(row.get("metrics"), dict) and row["metrics"].get("ok")]
+    scenic_background_samples = [
+        row for row in sample_reports if isinstance(row.get("backgroundMetrics"), dict) and row["backgroundMetrics"].get("ok")
+    ]
+    foreground_lift_samples = [
+        row for row in sample_reports if isinstance(row.get("foregroundLiftMetrics"), dict) and row["foregroundLiftMetrics"].get("ok")
+    ]
     min_bright = min((to_float((row.get("metrics") or {}).get("brightPixelRatio")) for row in sample_reports), default=0.0)
     min_edge = min((to_float((row.get("metrics") or {}).get("edgePixelRatio")) for row in sample_reports), default=0.0)
     min_stddev = min((to_float((row.get("metrics") or {}).get("stddevLuma")) for row in sample_reports), default=0.0)
     min_mean = min((to_float((row.get("metrics") or {}).get("meanLuma")) for row in sample_reports), default=0.0)
+    min_background_edge = min((to_float((row.get("backgroundMetrics") or {}).get("spatialEdgeRatio")) for row in sample_reports), default=0.0)
+    min_background_stddev = min((to_float((row.get("backgroundMetrics") or {}).get("stddevLuma")) for row in sample_reports), default=0.0)
+    min_background_range = min((to_float((row.get("backgroundMetrics") or {}).get("lumaRange")) for row in sample_reports), default=0.0)
+    min_foreground_mean_lift = min((to_float((row.get("foregroundLiftMetrics") or {}).get("meanLumaLift")) for row in sample_reports), default=0.0)
     add(
         "Sampled final-render title windows contain visible central title pixels",
         len(sample_reports) >= args.min_title_samples and len(visible_samples) == len(sample_reports),
@@ -382,6 +489,32 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "minimumObservedLumaStddev": round(min_stddev, 3),
             "minimumObservedMeanLuma": round(min_mean, 3),
             "samples": sample_reports,
+        },
+    )
+    add(
+        "Sampled final-render title windows sit on non-flat scenic/establishing background texture",
+        len(sample_reports) >= args.min_title_samples and len(scenic_background_samples) == len(sample_reports),
+        {
+            "sampleCount": len(sample_reports),
+            "scenicBackgroundSampleCount": len(scenic_background_samples),
+            "minimumObservedBackgroundSpatialEdgeRatio": round(min_background_edge, 6),
+            "minimumObservedBackgroundLumaStddev": round(min_background_stddev, 3),
+            "minimumObservedBackgroundLumaRange": round(min_background_range, 3),
+            "thresholds": {
+                "minBackgroundSpatialEdgeRatio": args.min_background_spatial_edge_ratio,
+                "minBackgroundLumaStddev": args.min_background_luma_stddev,
+                "minBackgroundLumaRange": args.min_background_luma_range,
+            },
+        },
+    )
+    add(
+        "Sampled final-render title foreground stands out from surrounding background",
+        len(sample_reports) >= args.min_title_samples and len(foreground_lift_samples) == len(sample_reports),
+        {
+            "sampleCount": len(sample_reports),
+            "foregroundLiftSampleCount": len(foreground_lift_samples),
+            "minimumObservedForegroundMeanLumaLift": round(min_foreground_mean_lift, 3),
+            "thresholds": {"minTitleForegroundMeanLumaLift": args.min_title_foreground_mean_luma_lift},
         },
     )
 
@@ -410,6 +543,8 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "titleClipCount": len(clips),
         "sampleCount": len(sample_reports),
         "visibleSampleCount": len(visible_samples),
+        "scenicBackgroundSampleCount": len(scenic_background_samples),
+        "foregroundLiftSampleCount": len(foreground_lift_samples),
         "openingSampleCount": len(opening_samples),
         "chapterSampleCount": len(chapter_samples),
         "endingSampleCount": len(ending_samples),
@@ -417,6 +552,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "minimumObservedEdgePixelRatio": round(min_edge, 6),
         "minimumObservedLumaStddev": round(min_stddev, 3),
         "minimumObservedMeanLuma": round(min_mean, 3),
+        "minimumObservedBackgroundSpatialEdgeRatio": round(min_background_edge, 6),
+        "minimumObservedBackgroundLumaStddev": round(min_background_stddev, 3),
+        "minimumObservedBackgroundLumaRange": round(min_background_range, 3),
+        "minimumObservedForegroundMeanLumaLift": round(min_foreground_mean_lift, 3),
         "minTitleSamples": args.min_title_samples,
         "minChapterSamples": args.min_chapter_samples,
         "ocrAvailable": ocr_available,
@@ -428,6 +567,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "minTitleEdgeRatio": args.min_title_edge_ratio,
             "minTitleLumaStddev": args.min_title_luma_stddev,
             "minTitleMeanLuma": args.min_title_mean_luma,
+            "minBackgroundSpatialEdgeRatio": args.min_background_spatial_edge_ratio,
+            "minBackgroundLumaStddev": args.min_background_luma_stddev,
+            "minBackgroundLumaRange": args.min_background_luma_range,
+            "minTitleForegroundMeanLumaLift": args.min_title_foreground_mean_luma_lift,
         },
     }
     return {
@@ -462,6 +605,12 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
         "minimumObservedBrightPixelRatio",
         "minimumObservedEdgePixelRatio",
         "minimumObservedLumaStddev",
+        "scenicBackgroundSampleCount",
+        "foregroundLiftSampleCount",
+        "minimumObservedBackgroundSpatialEdgeRatio",
+        "minimumObservedBackgroundLumaStddev",
+        "minimumObservedBackgroundLumaRange",
+        "minimumObservedForegroundMeanLumaLift",
         "ocrAvailable",
     ):
         lines.append(f"- {key}: `{summary.get(key)}`")
@@ -494,6 +643,15 @@ def main() -> int:
     parser.add_argument("--min-title-edge-ratio", type=float, default=0.05)
     parser.add_argument("--min-title-luma-stddev", type=float, default=18.0)
     parser.add_argument("--min-title-mean-luma", type=float, default=20.0)
+    parser.add_argument("--background-top-band-top-ratio", type=float, default=0.05)
+    parser.add_argument("--background-top-band-bottom-ratio", type=float, default=0.22)
+    parser.add_argument("--background-bottom-band-top-ratio", type=float, default=0.74)
+    parser.add_argument("--background-bottom-band-bottom-ratio", type=float, default=0.95)
+    parser.add_argument("--background-luma-edge-threshold", type=float, default=10.0)
+    parser.add_argument("--min-background-spatial-edge-ratio", type=float, default=0.005)
+    parser.add_argument("--min-background-luma-stddev", type=float, default=6.0)
+    parser.add_argument("--min-background-luma-range", type=float, default=25.0)
+    parser.add_argument("--min-title-foreground-mean-luma-lift", type=float, default=8.0)
     parser.add_argument("--expected-title")
     parser.add_argument("--forbidden-title-text", action="append", default=[])
     parser.add_argument("--ocr-lang", default="eng+chi_sim+jpn")

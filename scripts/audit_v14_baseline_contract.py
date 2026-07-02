@@ -627,6 +627,8 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         and rendered_title_summary.get("outputExists") is True
         and int(rendered_title_summary.get("sampleCount") or 0) >= int(rendered_title_summary.get("minTitleSamples") or 3)
         and int(rendered_title_summary.get("visibleSampleCount") or 0) == int(rendered_title_summary.get("sampleCount") or -1)
+        and int(rendered_title_summary.get("scenicBackgroundSampleCount") or 0) == int(rendered_title_summary.get("sampleCount") or -1)
+        and int(rendered_title_summary.get("foregroundLiftSampleCount") or 0) == int(rendered_title_summary.get("sampleCount") or -1)
         and int(rendered_title_summary.get("openingSampleCount") or 0) == 1
         and int(rendered_title_summary.get("chapterSampleCount") or 0) >= int(rendered_title_summary.get("minChapterSamples") or 1)
         and int(rendered_title_summary.get("endingSampleCount") or 0) >= 1
@@ -636,6 +638,14 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         >= float((rendered_title_summary.get("thresholds") or {}).get("minTitleEdgeRatio") or 0.05)
         and float(rendered_title_summary.get("minimumObservedLumaStddev") or 0.0)
         >= float((rendered_title_summary.get("thresholds") or {}).get("minTitleLumaStddev") or 18.0)
+        and float(rendered_title_summary.get("minimumObservedBackgroundSpatialEdgeRatio") or 0.0)
+        >= float((rendered_title_summary.get("thresholds") or {}).get("minBackgroundSpatialEdgeRatio") or 0.005)
+        and float(rendered_title_summary.get("minimumObservedBackgroundLumaStddev") or 0.0)
+        >= float((rendered_title_summary.get("thresholds") or {}).get("minBackgroundLumaStddev") or 6.0)
+        and float(rendered_title_summary.get("minimumObservedBackgroundLumaRange") or 0.0)
+        >= float((rendered_title_summary.get("thresholds") or {}).get("minBackgroundLumaRange") or 25.0)
+        and float(rendered_title_summary.get("minimumObservedForegroundMeanLumaLift") or 0.0)
+        >= float((rendered_title_summary.get("thresholds") or {}).get("minTitleForegroundMeanLumaLift") or 8.0)
         and int(rendered_title_summary.get("ocrForbiddenHitCount") or 0) == 0
         and not rendered_title_visibility.get("blockers"),
         {

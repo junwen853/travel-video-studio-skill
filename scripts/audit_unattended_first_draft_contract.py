@@ -329,6 +329,8 @@ def build_report(package_dir: Path) -> dict[str, Any]:
         and rendered_title_summary.get("outputExists") is True
         and as_int(rendered_title_summary.get("sampleCount")) >= as_int(rendered_title_summary.get("minTitleSamples"), 3)
         and as_int(rendered_title_summary.get("visibleSampleCount")) == as_int(rendered_title_summary.get("sampleCount"))
+        and as_int(rendered_title_summary.get("scenicBackgroundSampleCount")) == as_int(rendered_title_summary.get("sampleCount"))
+        and as_int(rendered_title_summary.get("foregroundLiftSampleCount")) == as_int(rendered_title_summary.get("sampleCount"))
         and as_int(rendered_title_summary.get("openingSampleCount")) == 1
         and as_int(rendered_title_summary.get("chapterSampleCount")) >= as_int(rendered_title_summary.get("minChapterSamples"), 1)
         and as_int(rendered_title_summary.get("endingSampleCount")) >= 1

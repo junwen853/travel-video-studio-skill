@@ -222,7 +222,7 @@ The package is not final until:
 - audience caption contract audit passes before subtitle overlay or handoff, proving captions/TXT read like travel-film text rather than user-facing edit notes
 - subtitle overlay contract audit passes after overlay generation, proving visible subtitles are real nonblank V3 alpha clips, title-zone safe, and package-portable
 - rendered subtitle visibility contract audit passes after final export, proving the subtitle overlay survived into the MP4 frames instead of remaining only as package assets
-- rendered title visibility contract audit passes after final export, proving opening/chapter/ending title windows survive into the MP4 frames with visible central title pixels instead of existing only as title assets, contact sheets, or blueprint rows
+- rendered title visibility contract audit passes after final export, proving opening/chapter/ending title windows survive into the MP4 frames with visible central title pixels and non-flat scenic/establishing background texture instead of existing only as title assets, contact sheets, black cards, pure color slates, or blueprint rows
 - reference style repair plan exists after rhythm recut planning or any blocked reference/director/final-QA audit, and P0 style gaps are assigned to concrete scripts/artifacts before the next Resolve write
 - reference repair closure audit exists after the repair plan; P0 rows must be closed or Resolve/final-quality claims stay blocked
 - unattended repair queue exists before unattended first-draft audit; a blocked package may have an actionable queue, but a V14-ready package must have `ready_no_unattended_repairs_needed`
