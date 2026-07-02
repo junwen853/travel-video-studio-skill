@@ -17,6 +17,7 @@ ACCEPTED_STATUSES = {
     "visual_audio_style_audit": {"passed"},
     "bgm_audio_contract_audit": {"passed", "passed_with_warnings"},
     "bgm_musicality_contract_audit": {"passed"},
+    "final_bgm_mix_contract_audit": {"passed"},
     "location_truth_contract_audit": {"passed", "passed_with_caveats", "passed_with_warnings"},
     "client_delivery_rules_audit": {"passed", "passed_with_warnings"},
     "longform_delivery_audit": {"passed", "passed_with_caveats", "passed_with_warnings"},
@@ -357,6 +358,16 @@ def build_suite(args: argparse.Namespace) -> dict[str, Any]:
                 [
                     sys.executable,
                     str(scripts / "audit_bgm_musicality_contract.py"),
+                    "--package-dir",
+                    str(package_dir),
+                ],
+                False,
+            ),
+            (
+                "final_bgm_mix_contract_audit",
+                [
+                    sys.executable,
+                    str(scripts / "audit_final_bgm_mix_contract.py"),
                     "--package-dir",
                     str(package_dir),
                 ],

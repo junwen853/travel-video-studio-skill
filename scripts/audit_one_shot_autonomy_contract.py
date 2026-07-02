@@ -237,6 +237,19 @@ REPORT_SPECS: tuple[dict[str, Any], ...] = (
         "forbiddenWorkaround": "Do not pass sine pads, hum tones, silence, or placeholder beds because they are merely audible.",
     },
     {
+        "reportId": "final_bgm_mix_contract_audit",
+        "path": "final_bgm_mix_contract_audit.json",
+        "accepted": {"passed"},
+        "priority": "P0",
+        "phase": "audio_caption",
+        "viewerSymptom": "The exported MP4 may still have missing BGM, quiet title/bridge sections, or a hum-like final mix even when the BGM asset itself passed.",
+        "ownerScript": "audit_final_bgm_mix_contract.py",
+        "requiredArtifact": "final_bgm_mix_contract_audit.json",
+        "command": "python3 <skill-dir>/scripts/audit_final_bgm_mix_contract.py --package-dir <package> --json",
+        "acceptanceEvidence": "Final BGM mix audit samples the exported MP4 timeline and scenic/title/bridge windows, proving audible multi-band music and no hum/tone collapse.",
+        "forbiddenWorkaround": "Do not count BGM manifest, source-bed musicality, or Resolve A3 rows as proof that the final MP4 actually sounds musical.",
+    },
+    {
         "reportId": "audio_scene_policy_plan",
         "path": "audio_scene_policy_plan/audio_scene_policy_plan.json",
         "accepted": {"ready_with_bgm_only_scene_policy"},
@@ -663,6 +676,19 @@ def metric_issues(report_id: str, summary: dict[str, Any]) -> list[str]:
             issues.append(f"activeBandCount is {audio.get('activeBandCount')}; expected at least 4")
         if as_float(audio.get("singleBandDominance"), 1.0) > 0.7:
             issues.append(f"singleBandDominance is {audio.get('singleBandDominance')}; expected <= 0.7")
+    if report_id == "final_bgm_mix_contract_audit":
+        if as_int(summary.get("sampleWindowCount")) < 8:
+            issues.append(f"sampleWindowCount is {summary.get('sampleWindowCount')}; expected at least 8")
+        if as_int(summary.get("focusWindowCount")) < 3:
+            issues.append(f"focusWindowCount is {summary.get('focusWindowCount')}; expected at least 3")
+        if as_int(summary.get("focusAudibleCount")) < as_int(summary.get("focusWindowCount")):
+            issues.append(f"focusAudibleCount is {summary.get('focusAudibleCount')}; focusWindowCount is {summary.get('focusWindowCount')}")
+        if as_float(summary.get("audibleWindowRatio")) < 0.85:
+            issues.append(f"audibleWindowRatio is {summary.get('audibleWindowRatio')}; expected >= 0.85")
+        if as_float(summary.get("musicLikeWindowRatio")) < 0.55:
+            issues.append(f"musicLikeWindowRatio is {summary.get('musicLikeWindowRatio')}; expected >= 0.55")
+        if as_float(summary.get("humRiskWindowRatio"), 1.0) > 0.20:
+            issues.append(f"humRiskWindowRatio is {summary.get('humRiskWindowRatio')}; expected <= 0.20")
     if report_id == "audio_scene_policy_plan":
         if summary.get("policyMode") != "bgm_only_no_camera_voice":
             issues.append(f"policyMode is {summary.get('policyMode')}")

@@ -422,6 +422,27 @@ def summarize_bgm_musicality_contract(report: dict[str, Any] | None) -> dict[str
     }
 
 
+def summarize_final_bgm_mix_contract(report: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not report:
+        return None
+    summary = report.get("summary") if isinstance(report.get("summary"), dict) else {}
+    return {
+        "exists": True,
+        "status": report.get("status"),
+        "finalOutput": report.get("finalOutput"),
+        "sampleWindowCount": summary.get("sampleWindowCount"),
+        "focusWindowCount": summary.get("focusWindowCount"),
+        "focusAudibleCount": summary.get("focusAudibleCount"),
+        "audibleWindowRatio": summary.get("audibleWindowRatio"),
+        "musicLikeWindowRatio": summary.get("musicLikeWindowRatio"),
+        "humRiskWindowRatio": summary.get("humRiskWindowRatio"),
+        "humRiskWindowCount": summary.get("humRiskWindowCount"),
+        "nonAudibleFocusWindows": summary.get("nonAudibleFocusWindows") or [],
+        "blockers": report.get("blockers") or [],
+        "warnings": report.get("warnings") or [],
+    }
+
+
 def summarize_style_gate_report(report: dict[str, Any] | None) -> dict[str, Any] | None:
     if not report:
         return None
@@ -4604,6 +4625,7 @@ def finish_report(args: argparse.Namespace, started: str, steps: list[dict[str, 
     effect_motion_blueprint_summary = None
     bgm_phrase_blueprint_summary = None
     bgm_musicality_summary = None
+    final_bgm_mix_summary = None
     feedback_regression_plan_summary = None
     reference_batch_summary = None
     reference_review_repair_summary = None
@@ -5530,6 +5552,10 @@ def finish_report(args: argparse.Namespace, started: str, steps: list[dict[str, 
         bgm_musicality_summary = summarize_bgm_musicality_contract(
             load_json(package_dir / "bgm_musicality_contract_audit.json")
         )
+    if package_dir and (package_dir / "final_bgm_mix_contract_audit.json").exists():
+        final_bgm_mix_summary = summarize_final_bgm_mix_contract(
+            load_json(package_dir / "final_bgm_mix_contract_audit.json")
+        )
     if package_dir and (package_dir / "feedback_regression_plan" / "feedback_regression_plan.json").exists():
         feedback_regression_plan_summary = summarize_feedback_regression_plan(
             load_json(package_dir / "feedback_regression_plan" / "feedback_regression_plan.json")
@@ -5952,6 +5978,7 @@ def finish_report(args: argparse.Namespace, started: str, steps: list[dict[str, 
         "effectMotionBlueprintSummary": effect_motion_blueprint_summary,
         "bgmPhraseBlueprintSummary": bgm_phrase_blueprint_summary,
         "bgmMusicalitySummary": bgm_musicality_summary,
+        "finalBgmMixSummary": final_bgm_mix_summary,
         "feedbackRegressionPlanSummary": feedback_regression_plan_summary,
         "referenceBatchSummary": reference_batch_summary,
         "referenceReviewRepairSummary": reference_review_repair_summary,
@@ -6065,6 +6092,7 @@ def finish_report(args: argparse.Namespace, started: str, steps: list[dict[str, 
             "Select and verify BGM/stock/aerial licenses.",
             "Review bgm_selection_package.json before Resolve apply so the selected BGM bed is local, license-traceable, target-duration-covering, and referenced by the active blueprint.",
             "Review bgm_musicality_contract_audit.json before Resolve apply so the BGM bed is real music with dynamics and multi-band energy, not a hum, tone, silence, or placeholder.",
+            "After final render, review final_bgm_mix_contract_audit.json before final QA, V14, or Skill maturity so the exported MP4 itself has audible non-hum BGM in scenic/title/bridge windows.",
             "Review transition_effect_recipe_contract_audit.json before Resolve apply so visible transitions have restrained keyframes, easing, envelopes, BGM-only audio, BGM-hit timing, and landing holds instead of marker-only or template effects.",
             "Review footage_select_plan.json before trusting first assembly; repair/reject rows should not lead the cut.",
             "Review raw_intake_completeness_audit.json before trusting any large unordered source folder; every active source video must be indexed, recognized, routed exactly once, and scored before first assembly.",

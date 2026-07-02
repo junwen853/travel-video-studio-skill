@@ -118,6 +118,17 @@ REPORT_SPECS: dict[str, dict[str, Any]] = {
         "acceptanceEvidence": "BGM selection package proves local, license-traceable, duration-covering, blueprint-referenced, rebuildable music bed or source tracks.",
         "forbiddenWorkaround": "Do not use silence, hum tones, untraceable music, or source-camera audio as the scenic BGM bed.",
     },
+    "final_bgm_mix_contract_audit": {
+        "path": "final_bgm_mix_contract_audit.json",
+        "accepted": {"passed"},
+        "phase": "caption_audio",
+        "priority": "P0",
+        "ownerScript": "audit_final_bgm_mix_contract.py",
+        "requiredArtifact": "final_bgm_mix_contract_audit.json",
+        "command": "python3 <skill-dir>/scripts/audit_final_bgm_mix_contract.py --package-dir <package> --json",
+        "acceptanceEvidence": "Final BGM mix audit proves exported MP4 timeline samples and scenic/title/bridge windows are audible, multi-band, and not hum/tone collapsed.",
+        "forbiddenWorkaround": "Do not use source-bed musicality, BGM manifests, or Resolve A3 rows as proof that the final MP4 actually contains usable music.",
+    },
     "audio_scene_policy_plan": {
         "path": "audio_scene_policy_plan/audio_scene_policy_plan.json",
         "accepted": {"ready_with_bgm_only_scene_policy"},
@@ -623,7 +634,7 @@ FINAL_QA_STAGE_ROUTES: tuple[tuple[tuple[str, ...], dict[str, str]], ...] = (
         },
     ),
     (
-        ("bgm_musicality", "bgm_audio", "visual_audio_style", "audio"),
+        ("final_bgm_mix", "bgm_musicality", "bgm_audio", "visual_audio_style", "audio"),
         {
             "phase": "caption_audio",
             "ownerScript": "prepare_bgm_selection_package.py",

@@ -484,6 +484,7 @@ REQUIRED_PARALLEL_WORLD_PATTERNS = {
     "transition_execution_blueprint": "transition execution blueprint",
     "bgm_phrase_blueprint": "BGM phrase blueprint",
     "bgm_musicality": "BGM musicality",
+    "final_bgm_mix": "final BGM mix",
     "transition_polish_blueprint": "transition polish blueprint",
     "transition_execution_readiness_contract": "transition execution readiness contract",
     "transition_polish_application_contract": "transition polish application contract",
@@ -1479,6 +1480,70 @@ def bgm_musicality_contract_ready(evidence: dict[str, Any]) -> bool:
         and evidence.get("requiresBgmPhraseCoverage") is True
         and evidence.get("requiresMultiBandAudioEnergy") is True
         and evidence.get("requiresDynamicMovement") is True
+        and evidence.get("writesResolve") is False
+        and evidence.get("queuesRender") is False
+        and evidence.get("downloadsExternalAssets") is False
+        and evidence.get("modifiesSourceFootage") is False
+        and not evidence.get("blockers")
+    )
+
+
+def final_bgm_mix_contract_evidence(package_dir: Path) -> dict[str, Any]:
+    path = package_dir / "final_bgm_mix_contract_audit.json"
+    data = load_json(path) or {}
+    summary = data.get("summary") if isinstance(data.get("summary"), dict) else {}
+    policy = data.get("policy") if isinstance(data.get("policy"), dict) else {}
+    safety = data.get("safety") if isinstance(data.get("safety"), dict) else {}
+    return {
+        "path": str(path),
+        "exists": path.exists(),
+        "status": data.get("status"),
+        "finalOutput": data.get("finalOutput"),
+        "sampleWindowCount": summary.get("sampleWindowCount"),
+        "timelineWindowCount": summary.get("timelineWindowCount"),
+        "focusWindowCount": summary.get("focusWindowCount"),
+        "audibleWindowCount": summary.get("audibleWindowCount"),
+        "musicLikeWindowCount": summary.get("musicLikeWindowCount"),
+        "humRiskWindowCount": summary.get("humRiskWindowCount"),
+        "audibleWindowRatio": summary.get("audibleWindowRatio"),
+        "musicLikeWindowRatio": summary.get("musicLikeWindowRatio"),
+        "humRiskWindowRatio": summary.get("humRiskWindowRatio"),
+        "focusAudibleCount": summary.get("focusAudibleCount"),
+        "focusMusicLikeCount": summary.get("focusMusicLikeCount"),
+        "minimumFocusRmsDbP50": summary.get("minimumFocusRmsDbP50"),
+        "medianSingleBandDominance": summary.get("medianSingleBandDominance"),
+        "humRiskWindows": summary.get("humRiskWindows") or [],
+        "nonAudibleFocusWindows": summary.get("nonAudibleFocusWindows") or [],
+        "blockers": data.get("blockers") or [],
+        "warnings": data.get("warnings") or [],
+        "requiresFinalMp4BgmAudible": policy.get("requiresFinalMp4BgmAudible"),
+        "requiresFocusWindowsBgmAudible": policy.get("requiresFocusWindowsBgmAudible"),
+        "rejectsFinalHumToneCollapse": policy.get("rejectsFinalHumToneCollapse"),
+        "requiresUpstreamBgmAudioAndMusicality": policy.get("requiresUpstreamBgmAudioAndMusicality"),
+        "writesResolve": safety.get("writesResolve"),
+        "queuesRender": safety.get("queuesRender"),
+        "downloadsExternalAssets": safety.get("downloadsExternalAssets"),
+        "modifiesSourceFootage": safety.get("modifiesSourceFootage"),
+    }
+
+
+def final_bgm_mix_contract_ready(evidence: dict[str, Any]) -> bool:
+    focus_count = int(evidence.get("focusWindowCount") or 0)
+    return (
+        evidence.get("exists")
+        and evidence.get("status") == "passed"
+        and int(evidence.get("sampleWindowCount") or 0) >= 8
+        and focus_count >= 3
+        and int(evidence.get("focusAudibleCount") or 0) >= focus_count
+        and float(evidence.get("audibleWindowRatio") or 0.0) >= 0.85
+        and float(evidence.get("musicLikeWindowRatio") or 0.0) >= 0.55
+        and float(evidence.get("humRiskWindowRatio") or 1.0) <= 0.20
+        and float(evidence.get("medianSingleBandDominance") or 1.0) <= 0.74
+        and not evidence.get("nonAudibleFocusWindows")
+        and evidence.get("requiresFinalMp4BgmAudible") is True
+        and evidence.get("requiresFocusWindowsBgmAudible") is True
+        and evidence.get("rejectsFinalHumToneCollapse") is True
+        and evidence.get("requiresUpstreamBgmAudioAndMusicality") is True
         and evidence.get("writesResolve") is False
         and evidence.get("queuesRender") is False
         and evidence.get("downloadsExternalAssets") is False
@@ -9249,6 +9314,13 @@ def build_report(package_dir: Path, skill_dir: Path, args: argparse.Namespace) -
         bgm_musicality_contract_ready(bgm_musicality_evidence),
         bgm_musicality_evidence,
     )
+    final_bgm_mix_evidence = final_bgm_mix_contract_evidence(package_dir)
+    add_check(
+        checks,
+        "Final BGM mix contract proves the rendered MP4 keeps audible multi-band music in title, bridge, and scenic windows",
+        final_bgm_mix_contract_ready(final_bgm_mix_evidence),
+        final_bgm_mix_evidence,
+    )
     bridge_plan_evidence = transition_bridge_plan_evidence(package_dir)
     add_check(
         checks,
@@ -10067,6 +10139,21 @@ def build_report(package_dir: Path, skill_dir: Path, args: argparse.Namespace) -
         and any_passed(bgm, "DaVinci readback has A3 BGM")
         and any_passed(bgm, "Rendered BGM is audible"),
         {"status": bgm.get("status"), "blockers": bgm.get("blockers"), "warnings": bgm.get("warnings")},
+    )
+    final_bgm_mix = load_json(package_dir / "final_bgm_mix_contract_audit.json") or {}
+    final_bgm_mix_summary = final_bgm_mix.get("summary") if isinstance(final_bgm_mix.get("summary"), dict) else {}
+    add_check(
+        checks,
+        "Final rendered MP4 keeps BGM audible in scenic/title/bridge windows without hum collapse",
+        final_bgm_mix.get("status") == "passed"
+        and int(final_bgm_mix_summary.get("sampleWindowCount") or 0) >= 8
+        and int(final_bgm_mix_summary.get("focusWindowCount") or 0) >= 3
+        and int(final_bgm_mix_summary.get("focusAudibleCount") or 0) >= int(final_bgm_mix_summary.get("focusWindowCount") or 0)
+        and float(final_bgm_mix_summary.get("audibleWindowRatio") or 0.0) >= 0.85
+        and float(final_bgm_mix_summary.get("musicLikeWindowRatio") or 0.0) >= 0.55
+        and float(final_bgm_mix_summary.get("humRiskWindowRatio") or 1.0) <= 0.20
+        and not final_bgm_mix.get("blockers"),
+        {"status": final_bgm_mix.get("status"), "summary": final_bgm_mix_summary, "blockers": final_bgm_mix.get("blockers")},
     )
 
     client = load_json(package_dir / "client_delivery_rules_audit.json") or {}

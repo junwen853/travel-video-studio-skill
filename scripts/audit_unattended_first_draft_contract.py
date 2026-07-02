@@ -435,6 +435,26 @@ def build_report(package_dir: Path) -> dict[str, Any]:
             "warnings": bgm_musicality.get("warnings") or [],
         },
     )
+    final_bgm_mix = load_json(package_dir / "final_bgm_mix_contract_audit.json") or {}
+    final_bgm_mix_summary = summary_of(final_bgm_mix)
+    add_gate(
+        gates,
+        "Final rendered BGM mix is audible in scenic/title/bridge windows and not hum-dominated",
+        final_bgm_mix.get("status") == "passed"
+        and as_int(final_bgm_mix_summary.get("sampleWindowCount")) >= 8
+        and as_int(final_bgm_mix_summary.get("focusWindowCount")) >= 3
+        and as_int(final_bgm_mix_summary.get("focusAudibleCount")) >= as_int(final_bgm_mix_summary.get("focusWindowCount"))
+        and as_float(final_bgm_mix_summary.get("audibleWindowRatio")) >= 0.85
+        and as_float(final_bgm_mix_summary.get("musicLikeWindowRatio")) >= 0.55
+        and as_float(final_bgm_mix_summary.get("humRiskWindowRatio"), 1.0) <= 0.20
+        and not final_bgm_mix.get("blockers"),
+        {
+            "status": final_bgm_mix.get("status"),
+            "summary": final_bgm_mix_summary,
+            "blockers": final_bgm_mix.get("blockers") or [],
+            "warnings": final_bgm_mix.get("warnings") or [],
+        },
+    )
 
     audio_policy = load_json(package_dir / "audio_scene_policy_plan" / "audio_scene_policy_plan.json") or {}
     audio_summary = summary_of(audio_policy)

@@ -29,7 +29,8 @@ The audit writes:
 3. Rebuild the full-duration A3 bed with `build_bgm_bed.py` when multiple source tracks need crossfades.
 4. Rerun `prepare_bgm_selection_package.py`, then `prepare_bgm_phrase_blueprint.py`.
 5. Rerun `audit_bgm_audio_contract.py` and this musicality audit before Resolve apply or final QA.
-6. If this audit passes with warnings, do a human listen pass before claiming reference/Malta-quality delivery.
+6. After the final MP4 exists, read `final-bgm-mix-contract.md` and run `audit_final_bgm_mix_contract.py`; do not treat source-bed musicality as proof that the exported film actually has audible, non-hum BGM.
+7. If this audit passes with warnings, do a human listen pass before claiming reference/Malta-quality delivery.
 
 ## Safety
 

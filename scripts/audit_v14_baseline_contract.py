@@ -323,6 +323,7 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
     bgm = load_json(package_dir / "bgm_audio_contract_audit.json") or {}
     bgm_selection = load_json(package_dir / "bgm_selection_package" / "bgm_selection_package.json") or {}
     bgm_musicality = load_json(package_dir / "bgm_musicality_contract_audit.json") or {}
+    final_bgm_mix = load_json(package_dir / "final_bgm_mix_contract_audit.json") or {}
     caption = load_json(package_dir / "caption_story_plan" / "caption_story_plan.json") or {}
     subtitle_overlay = load_json(package_dir / "subtitle_overlay_contract_audit.json") or {}
     rendered_subtitle_visibility = load_json(package_dir / "rendered_subtitle_visibility_contract_audit.json") or {}
@@ -836,6 +837,25 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
             "bgmMusicalitySummary": bgm_musicality_summary,
             "blockers": bgm_musicality.get("blockers") or [],
             "warnings": bgm_musicality.get("warnings") or [],
+        },
+    )
+    final_bgm_mix_summary = get_summary(final_bgm_mix)
+    add_check(
+        checks,
+        "Final BGM mix contract proves the exported MP4 has audible music in scenic/title/bridge windows and is not hum-dominated",
+        final_bgm_mix.get("status") == "passed"
+        and int(final_bgm_mix_summary.get("sampleWindowCount") or 0) >= 8
+        and int(final_bgm_mix_summary.get("focusWindowCount") or 0) >= 3
+        and int(final_bgm_mix_summary.get("focusAudibleCount") or 0) >= int(final_bgm_mix_summary.get("focusWindowCount") or 0)
+        and float(final_bgm_mix_summary.get("audibleWindowRatio") or 0.0) >= 0.85
+        and float(final_bgm_mix_summary.get("musicLikeWindowRatio") or 0.0) >= 0.55
+        and float(final_bgm_mix_summary.get("humRiskWindowRatio") or 1.0) <= 0.20
+        and not final_bgm_mix.get("blockers"),
+        {
+            "finalBgmMixStatus": final_bgm_mix.get("status"),
+            "finalBgmMixSummary": final_bgm_mix_summary,
+            "blockers": final_bgm_mix.get("blockers") or [],
+            "warnings": final_bgm_mix.get("warnings") or [],
         },
     )
 

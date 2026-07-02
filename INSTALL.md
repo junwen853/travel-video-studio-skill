@@ -98,6 +98,7 @@ python3 -m py_compile ~/.codex/skills/travel-video-studio/scripts/*.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_rhythm_recut_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_effect_motion_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_bgm_musicality_contract.py
+test -f ~/.codex/skills/travel-video-studio/scripts/audit_final_bgm_mix_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_reference_profile_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_reference_transition_profile_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_large_source_unattended_readiness_contract.py
