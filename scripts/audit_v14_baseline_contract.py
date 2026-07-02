@@ -136,6 +136,7 @@ REQUIRED_SCRIPTS = [
     "prepare_caption_story_plan.py",
     "prepare_subtitle_overlay_asset.py",
     "audit_subtitle_overlay_contract.py",
+    "audit_rendered_subtitle_visibility_contract.py",
     "prepare_orientation_repair_package.py",
     "prepare_visual_establishing_plan.py",
     "prepare_transition_bridge_plan.py",
@@ -321,6 +322,7 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
     bgm_musicality = load_json(package_dir / "bgm_musicality_contract_audit.json") or {}
     caption = load_json(package_dir / "caption_story_plan" / "caption_story_plan.json") or {}
     subtitle_overlay = load_json(package_dir / "subtitle_overlay_contract_audit.json") or {}
+    rendered_subtitle_visibility = load_json(package_dir / "rendered_subtitle_visibility_contract_audit.json") or {}
     blueprint = load_json(package_dir / "resolve_timeline_blueprint.json") or {}
     orientation_repair = load_json(package_dir / "orientation_repair_package_report.json") or {}
     visual_establishing = load_json(package_dir / "visual_establishing_plan" / "visual_establishing_plan.json") or {}
@@ -800,6 +802,7 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
 
     caption_summary = get_summary(caption)
     subtitle_overlay_summary = get_summary(subtitle_overlay)
+    rendered_subtitle_summary = get_summary(rendered_subtitle_visibility)
     subtitle_policy = blueprint.get("subtitleDeliveryPolicy") if isinstance(blueprint.get("subtitleDeliveryPolicy"), dict) else {}
     add_check(
         checks,
@@ -829,6 +832,21 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
             "subtitleOverlayStatus": subtitle_overlay.get("status"),
             "subtitleOverlaySummary": subtitle_overlay_summary,
             "v3Items": track_count(track_summary, "video", 3),
+        },
+    )
+    add_check(
+        checks,
+        "Final MP4 proves burned-in subtitle cues are visibly present in sampled render frames",
+        rendered_subtitle_visibility.get("status") == "passed"
+        and int(rendered_subtitle_summary.get("overlayClipCount") or 0) >= 80
+        and int(rendered_subtitle_summary.get("sampleCount") or 0) >= int(rendered_subtitle_summary.get("minSampleCount") or 6)
+        and int(rendered_subtitle_summary.get("visibleSampleCount") or 0) == int(rendered_subtitle_summary.get("sampleCount") or -1)
+        and float(rendered_subtitle_summary.get("minimumObservedBrightPixelRatio") or 0.0) >= 0.001
+        and float(rendered_subtitle_summary.get("minimumObservedDarkPixelRatio") or 0.0) >= 0.01
+        and float(rendered_subtitle_summary.get("minimumObservedContrastPixelRatio") or 0.0) >= 0.03,
+        {
+            "renderedSubtitleVisibilityStatus": rendered_subtitle_visibility.get("status"),
+            "renderedSubtitleVisibilitySummary": rendered_subtitle_summary,
         },
     )
 

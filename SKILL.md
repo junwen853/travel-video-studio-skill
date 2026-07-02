@@ -284,6 +284,8 @@ Run `scripts/audit_package_integrity.py` after the feedback/style audits and aga
 
 `audit_subtitle_overlay_contract.py` is the delivery gate for visible captions. It blocks when the overlay manifest is missing, cue counts are sparse, overlay files are outside the package, sampled overlay videos are not alpha-capable, sampled frames are blank/fully transparent, files contain audio, V3 clips are missing from the Resolve blueprint, or subtitle clips overlap title zones. Run it again after any subtitle, title, or blueprint change.
 
+After the final MP4 is rendered, run `scripts/audit_rendered_subtitle_visibility_contract.py --package-dir <package>` when visible subtitles are expected. It samples the final render at V3 subtitle cue times and blocks when the lower-third caption area does not show caption-like bright/dark/contrast pixels. Do not treat overlay assets, sidecar SRT, or Resolve blueprint rows as proof that subtitles survived into the exported MP4.
+
 `audit_visual_audio_style.py` must be run with a visual manifest and `--require-clean-title` for final QA. It automatically adds title/bridge timestamps from the manifest, clears stale frame folders before sampling, uses precise frame extraction, and runs OCR across enough title samples to catch hidden route/date/template text. A stale contact sheet, or one generated from old samples, is not valid delivery evidence.
 
 When the user rejects voiceover, keep narration as TXT/SRT and render scenic/title/transition sections with `bgm_only_no_camera_voice`; do not sneak in generated voiceover or source-camera talking.
@@ -359,6 +361,7 @@ Do not call the job complete unless the package contains all required handoff pi
 - Resolve timeline enrichment report with subtitle cues, audio plan, stock/aerial placeholders, transition markers, and chapter markers
 - subtitle delivery mode proof: native subtitle items, V3 transparent subtitle overlay readback, or an explicitly accepted sidecar-only SRT/TXT handoff
 - subtitle title-zone policy proof showing V3 subtitle overlays were suppressed or trimmed during opening, chapter title bridges, and ending title moments unless explicitly overridden
+- rendered subtitle visibility proof showing final MP4 frames sampled at subtitle cue times visibly contain lower-third caption pixels
 - Resolve blueprint preflight proving source files, source ranges, track overlaps, V1 coverage, title cards, subtitles, markers, and source-audio policy are safe before `--apply`
 - generated title/place card media or a clear reason they are pending
 - Resolve apply approval contract before any actual `build_resolve_timeline.py --apply`
@@ -466,6 +469,7 @@ If any required item is missing, report the missing item and the next action ins
 40. Run `audit_delivery_package.py` again; final render is allowed only when it reports `ready_for_final_render`.
 41. Use `prepare_resolve_render.py --queue` or `--queue --start` only after the user explicitly approves final render queue/start.
 42. Run `verify_render_delivery.py --package-dir <package> --output <final.mp4>` after the render completes. Use `--expect-subtitles burned-in`, `embedded`, or `sidecar` according to the actual subtitle delivery mode. Do not claim delivery if this report is blocked.
+42a. When subtitles are expected in the MP4, run `audit_rendered_subtitle_visibility_contract.py --package-dir <package>` after `verify_render_delivery.py`. If it blocks, inspect the saved sample frames, fix the Resolve track/export/overlay issue, rerender, and rerun the audit; do not count SRT files or overlay assets as final-render subtitle proof.
 After `verify_render_delivery.py` passes, run `scripts/audit_visual_audio_style.py` with opening, chapter, transition, ending, and user-feedback timestamps, then run `scripts/audit_rendered_transition_proof_contract.py --package-dir <package>` so final-MP4 transition windows have frame evidence. Include `--require-clean-title`, the visual manifest, the BGM manifest, and `--audio-mode bgm_only` whenever the user requested no voiceover or BGM-led scenic sections. If either audit is blocked, fix and re-render before running or trusting `audit_client_delivery_rules.py`.
 42a. After any user complaint about a rendered draft, run `scripts/audit_feedback_regressions.py --package-dir <package> --feedback-timestamps <label=time,...> --include-title-points`. Include exact complaint times such as `opening_title=0` or `reported_vertical_clip=7:04`. If this audit is blocked, fix the package and Skill rule/script that allowed the failure, then re-render or re-audit until it passes.
 43. Run `audit_location_truth_contract.py --package-dir <package>` before long-form/client final claims. Treat `passed_with_caveats` as acceptable only when the final language is honest about visual/non-GPS route reconstruction; run `--require-verified-per-clip-location` when exact per-video geolocation is required.

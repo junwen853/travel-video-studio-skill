@@ -111,6 +111,7 @@ REQUIRED_SCRIPTS = {
         "prepare_caption_story_plan.py",
         "audit_audience_caption_contract.py",
         "audit_subtitle_overlay_contract.py",
+        "audit_rendered_subtitle_visibility_contract.py",
         "prepare_title_typography_plan.py",
         "prepare_title_typography_repair_plan.py",
         "audit_title_visual_proof_contract.py",
@@ -238,6 +239,7 @@ REQUIRED_SKILL_PATTERNS = {
     "caption_story_plan_rule": "prepare_caption_story_plan.py",
     "audience_caption_contract_rule": "audience-facing travel-film text",
     "subtitle_overlay_contract_rule": "audit_subtitle_overlay_contract.py",
+    "rendered_subtitle_visibility_contract_rule": "audit_rendered_subtitle_visibility_contract.py",
     "title_typography_plan_rule": "prepare_title_typography_plan.py",
     "title_typography_repair_plan_rule": "prepare_title_typography_repair_plan.py",
     "cover_title_contract_rule": "audit_cover_title_contract.py",
@@ -1690,6 +1692,48 @@ def subtitle_overlay_contract_ready(evidence: dict[str, Any]) -> bool:
         and int(evidence.get("wrongTrackClipCount") or 0) == 0
         and int(evidence.get("badAudioClipCount") or 0) == 0
         and int(evidence.get("missingBlueprintPathCount") or 0) == 0
+    )
+
+
+def rendered_subtitle_visibility_contract_evidence(package_dir: Path) -> dict[str, Any]:
+    path = package_dir / "rendered_subtitle_visibility_contract_audit.json"
+    data = load_json(path) or {}
+    summary = data.get("summary") if isinstance(data.get("summary"), dict) else {}
+    thresholds = summary.get("thresholds") if isinstance(summary.get("thresholds"), dict) else {}
+    return {
+        "path": str(path),
+        "exists": path.exists(),
+        "status": data.get("status"),
+        "outputExists": summary.get("outputExists"),
+        "overlayClipCount": summary.get("overlayClipCount"),
+        "sampleCount": summary.get("sampleCount"),
+        "visibleSampleCount": summary.get("visibleSampleCount"),
+        "minSampleCount": summary.get("minSampleCount"),
+        "minTotalOverlayClips": summary.get("minTotalOverlayClips"),
+        "minimumObservedBrightPixelRatio": summary.get("minimumObservedBrightPixelRatio"),
+        "minimumObservedDarkPixelRatio": summary.get("minimumObservedDarkPixelRatio"),
+        "minimumObservedContrastPixelRatio": summary.get("minimumObservedContrastPixelRatio"),
+        "minimumObservedLumaStddev": summary.get("minimumObservedLumaStddev"),
+        "minBrightRatio": thresholds.get("minBrightRatio"),
+        "minDarkRatio": thresholds.get("minDarkRatio"),
+        "minContrastRatio": thresholds.get("minContrastRatio"),
+        "minLumaStddev": thresholds.get("minLumaStddev"),
+    }
+
+
+def rendered_subtitle_visibility_contract_ready(evidence: dict[str, Any]) -> bool:
+    sample_count = int(evidence.get("sampleCount") or 0)
+    return (
+        evidence.get("exists")
+        and evidence.get("status") == "passed"
+        and evidence.get("outputExists") is True
+        and int(evidence.get("overlayClipCount") or 0) >= int(evidence.get("minTotalOverlayClips") or 80)
+        and sample_count >= int(evidence.get("minSampleCount") or 6)
+        and int(evidence.get("visibleSampleCount") or 0) == sample_count
+        and float(evidence.get("minimumObservedBrightPixelRatio") or 0.0) >= float(evidence.get("minBrightRatio") or 0.001)
+        and float(evidence.get("minimumObservedDarkPixelRatio") or 0.0) >= float(evidence.get("minDarkRatio") or 0.01)
+        and float(evidence.get("minimumObservedContrastPixelRatio") or 0.0) >= float(evidence.get("minContrastRatio") or 0.03)
+        and float(evidence.get("minimumObservedLumaStddev") or 0.0) >= float(evidence.get("minLumaStddev") or 18.0)
     )
 
 
@@ -9155,6 +9199,13 @@ def build_report(package_dir: Path, skill_dir: Path, args: argparse.Namespace) -
         "Subtitle overlay contract proves dense captions are real V3 alpha clips with title-zone suppression",
         subtitle_overlay_contract_ready(subtitle_overlay_evidence),
         subtitle_overlay_evidence,
+    )
+    rendered_subtitle_evidence = rendered_subtitle_visibility_contract_evidence(package_dir)
+    add_check(
+        checks,
+        "Rendered subtitle visibility contract proves V3 captions survive into the final MP4 frames",
+        rendered_subtitle_visibility_contract_ready(rendered_subtitle_evidence),
+        rendered_subtitle_evidence,
     )
     title_plan_evidence = title_typography_plan_evidence(package_dir)
     add_check(

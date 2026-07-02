@@ -327,9 +327,11 @@ def build_report(package_dir: Path) -> dict[str, Any]:
     audience = load_json(package_dir / "audience_caption_contract_audit.json") or {}
     subtitle_overlay = load_json(package_dir / "subtitle_overlay_contract_audit.json") or {}
     subtitle_overlay_summary = summary_of(subtitle_overlay)
+    rendered_subtitle = load_json(package_dir / "rendered_subtitle_visibility_contract_audit.json") or {}
+    rendered_subtitle_summary = summary_of(rendered_subtitle)
     add_gate(
         gates,
-        "Captions and TXT narration are dense, audience-facing, and visibly materialized",
+        "Captions and TXT narration are dense, audience-facing, and visible in the final render",
         caption.get("status") == "ready_with_dense_caption_plan"
         and as_float(caption_summary.get("cuesPerMinute")) >= 3.0
         and as_int(caption_summary.get("subtitleCueCount")) >= 1
@@ -343,7 +345,10 @@ def build_report(package_dir: Path) -> dict[str, Any]:
         and as_int(subtitle_overlay_summary.get("subtitleTitleOverlapCount")) == 0
         and as_int(subtitle_overlay_summary.get("audioStreamCount")) == 0
         and as_int(subtitle_overlay_summary.get("visiblePixelProbeCount")) == as_int(subtitle_overlay_summary.get("probedFileCount"))
-        and as_float(subtitle_overlay_summary.get("minimumObservedNontransparentPixelRatio")) >= as_float(subtitle_overlay_summary.get("requiredNontransparentPixelRatio"), 0.0005),
+        and as_float(subtitle_overlay_summary.get("minimumObservedNontransparentPixelRatio")) >= as_float(subtitle_overlay_summary.get("requiredNontransparentPixelRatio"), 0.0005)
+        and rendered_subtitle.get("status") == "passed"
+        and as_int(rendered_subtitle_summary.get("sampleCount")) >= as_int(rendered_subtitle_summary.get("minSampleCount"), 6)
+        and as_int(rendered_subtitle_summary.get("visibleSampleCount")) == as_int(rendered_subtitle_summary.get("sampleCount")),
         {
             "captionStatus": caption.get("status"),
             "subtitleCueCount": caption_summary.get("subtitleCueCount"),
@@ -355,6 +360,8 @@ def build_report(package_dir: Path) -> dict[str, Any]:
             "violationCount": audience.get("violationCount"),
             "subtitleOverlayStatus": subtitle_overlay.get("status"),
             "subtitleOverlaySummary": subtitle_overlay_summary,
+            "renderedSubtitleVisibilityStatus": rendered_subtitle.get("status"),
+            "renderedSubtitleVisibilitySummary": rendered_subtitle_summary,
         },
     )
 

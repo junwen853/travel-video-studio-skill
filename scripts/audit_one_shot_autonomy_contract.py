@@ -185,6 +185,19 @@ REPORT_SPECS: tuple[dict[str, Any], ...] = (
         "forbiddenWorkaround": "Do not count sidecar-only SRT/TXT as visible subtitles unless the user explicitly requested sidecar delivery.",
     },
     {
+        "reportId": "rendered_subtitle_visibility_contract_audit",
+        "path": "rendered_subtitle_visibility_contract_audit.json",
+        "accepted": {"passed"},
+        "priority": "P0",
+        "phase": "audio_caption",
+        "viewerSymptom": "Subtitle overlay clips may exist in the package but be missing, hidden, or not burned into the final MP4.",
+        "ownerScript": "audit_rendered_subtitle_visibility_contract.py",
+        "requiredArtifact": "rendered_subtitle_visibility_contract_audit.json",
+        "command": "python3 <skill-dir>/scripts/audit_rendered_subtitle_visibility_contract.py --package-dir <package> --json",
+        "acceptanceEvidence": "Rendered-subtitle visibility audit samples final MP4 cue frames and proves lower-third caption pixels are visible.",
+        "forbiddenWorkaround": "Do not use overlay asset existence or sidecar SRT as proof that the final MP4 shows subtitles.",
+    },
+    {
         "reportId": "bgm_selection_package",
         "path": "bgm_selection_package/bgm_selection_package.json",
         "accepted": {"ready_with_materialized_bgm_selection_package"},
@@ -579,6 +592,15 @@ def metric_issues(report_id: str, summary: dict[str, Any]) -> list[str]:
                 f"{summary.get('minimumObservedNontransparentPixelRatio')}; "
                 f"expected at least {summary.get('requiredNontransparentPixelRatio')}"
             )
+    if report_id == "rendered_subtitle_visibility_contract_audit":
+        if as_int(summary.get("sampleCount")) < as_int(summary.get("minSampleCount"), 6):
+            issues.append(f"sampleCount is {summary.get('sampleCount')}")
+        if as_int(summary.get("visibleSampleCount")) != as_int(summary.get("sampleCount")):
+            issues.append(f"visibleSampleCount is {summary.get('visibleSampleCount')}; sampleCount is {summary.get('sampleCount')}")
+        if as_float(summary.get("minimumObservedBrightPixelRatio")) < as_float((summary.get("thresholds") or {}).get("minBrightRatio"), 0.001):
+            issues.append(f"minimumObservedBrightPixelRatio is {summary.get('minimumObservedBrightPixelRatio')}")
+        if as_float(summary.get("minimumObservedDarkPixelRatio")) < as_float((summary.get("thresholds") or {}).get("minDarkRatio"), 0.01):
+            issues.append(f"minimumObservedDarkPixelRatio is {summary.get('minimumObservedDarkPixelRatio')}")
     if report_id == "bgm_selection_package":
         if as_int(summary.get("candidateCount")) <= 0:
             issues.append("candidateCount is 0")
