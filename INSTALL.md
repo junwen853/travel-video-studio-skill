@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.93.tar.gz \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.93/travel-video-studio-skill-v0.1.93.tar.gz
-tar -xzf /tmp/travel-video-studio-skill-v0.1.93.tar.gz --strip-components=1 -C ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.138.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.138/travel-video-studio-skill-v0.1.138.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.138.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -99,6 +99,7 @@ test -f ~/.codex/skills/travel-video-studio/scripts/audit_rhythm_recut_applicati
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_effect_motion_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_bgm_musicality_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_final_bgm_mix_contract.py
+test -f ~/.codex/skills/travel-video-studio/scripts/audit_v012_baseline_regression.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_reference_profile_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_reference_transition_profile_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_large_source_unattended_readiness_contract.py

@@ -26,6 +26,7 @@ REQUIRED_SCRIPTS = {
         "prepare_codex_visual_confirmed_route.py",
         "audit_confirmed_route_candidate.py",
         "audit_trip_generalization_contract.py",
+        "audit_v012_baseline_regression.py",
     ],
     "davinci_delivery": [
         "check_resolve_api.py",
@@ -284,6 +285,7 @@ REQUIRED_SKILL_PATTERNS = {
     "location_truth_rule": "Never claim GPS-grade",
     "confirmed_route_candidate_audit_rule": "audit_confirmed_route_candidate.py",
     "trip_generalization_rule": "audit_trip_generalization_contract.py",
+    "v012_baseline_regression_rule": "audit_v012_baseline_regression.py",
     "director_intent_rule": "director intent",
     "forward_test_rule": "forward-test",
     "blocked_recovery_rule": "blocked-project recovery",

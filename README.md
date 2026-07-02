@@ -18,6 +18,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Builds recognition reports, route reviews, route decision sheets, and delivery packages.
 - Learns from multiple local reference videos as an aggregate, non-copying batch profile.
 - Builds a reference-review repair plan so supplied creator/reference videos must be reviewed as full films before the Skill learns from them: full timeline strips, opening/title, chapter rhythm, transition language, ending, BGM/audio/caption behavior, and non-copying takeaways must be closed before final QA.
+- Audits the v0.1.2 baseline before release so the original Parallel World full-review, cover/hero title, title typography, and private-artifact cleanup lessons cannot regress while newer V14 gates are added.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
 - Plans BGM, BGM phrase cues, subtitles, city/aerial establishing shots, chapter titles, transitions, typography, visual bridge material, and restrained effect-motion candidates with final application proof.
@@ -109,9 +110,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.112.tar.gz \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.112/travel-video-studio-skill-v0.1.112.tar.gz
-tar -xzf /tmp/travel-video-studio-skill-v0.1.112.tar.gz --strip-components=1 -C ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.138.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.138/travel-video-studio-skill-v0.1.138.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.138.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -385,6 +386,9 @@ python3 ~/.codex/skills/travel-video-studio/scripts/audit_whole_film_satisfactio
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_one_shot_autonomy_contract.py \
   --package-dir /path/to/delivery-package \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_v012_baseline_regression.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_v14_baseline_contract.py \
   --package-dir /path/to/delivery-package \
