@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.138.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.138/travel-video-studio-skill-v0.1.138.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.138.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.140.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.140/travel-video-studio-skill-v0.1.140.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.140.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,6 +96,7 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
+  --expected-version v0.1.140 \
   --json
 python3 -m py_compile ~/.codex/skills/travel-video-studio/scripts/*.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_rhythm_recut_application_contract.py

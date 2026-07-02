@@ -7,6 +7,7 @@ import argparse
 import importlib.util
 import json
 import py_compile
+import re
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,6 +53,8 @@ DESCRIPTION_TOKENS = [
     "BGM cues",
     "Agent Skills-compatible",
 ]
+
+VERSIONED_DOCS = ["README.md", "INSTALL.md"]
 
 
 def skill_dir_from_script() -> Path:
@@ -148,6 +151,39 @@ def check_py_compile(skill_dir: Path) -> dict[str, Any]:
     return {"compiled": compiled, "errors": errors}
 
 
+def check_expected_version(skill_dir: Path, expected_version: str | None) -> dict[str, Any]:
+    if not expected_version:
+        return {"skipped": True, "reason": "expected version not provided"}
+    version = expected_version if expected_version.startswith("v") else f"v{expected_version}"
+    release_pattern = re.compile(r"releases/download/(v\d+\.\d+\.\d+)/travel-video-studio-skill-(v\d+\.\d+\.\d+)\.zip")
+    docs: dict[str, Any] = {}
+    mismatches: list[dict[str, str]] = []
+    missing: list[str] = []
+    for rel in VERSIONED_DOCS:
+        text = read_text(skill_dir / rel)
+        matches = release_pattern.findall(text)
+        docs[rel] = {"matches": matches}
+        if f"travel-video-studio-skill-{version}.zip" not in text:
+            missing.append(f"{rel}: travel-video-studio-skill-{version}.zip")
+        for download_version, asset_version in matches:
+            if download_version != version or asset_version != version:
+                mismatches.append(
+                    {
+                        "file": rel,
+                        "downloadVersion": download_version,
+                        "assetVersion": asset_version,
+                        "expectedVersion": version,
+                    }
+                )
+    return {
+        "skipped": False,
+        "expectedVersion": version,
+        "docs": docs,
+        "missingExpectedAssetText": missing,
+        "mismatches": mismatches,
+    }
+
+
 def load_module(path: Path, name: str) -> Any:
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -191,7 +227,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def build_report(skill_dir: Path, output_dir: Path) -> dict[str, Any]:
+def build_report(skill_dir: Path, output_dir: Path, expected_version: str | None = None) -> dict[str, Any]:
     skill_dir = skill_dir.expanduser().resolve()
     output_dir = output_dir.expanduser().resolve()
     checks: list[dict[str, Any]] = []
@@ -207,6 +243,15 @@ def build_report(skill_dir: Path, output_dir: Path) -> dict[str, Any]:
 
     compile_report = check_py_compile(skill_dir)
     add_check(checks, "All bundled Python scripts compile", not compile_report["errors"], compile_report)
+
+    version_report = check_expected_version(skill_dir, expected_version)
+    if not version_report["skipped"]:
+        add_check(
+            checks,
+            "Versioned install docs point at the expected release asset",
+            not version_report["missingExpectedAssetText"] and not version_report["mismatches"],
+            version_report,
+        )
 
     v012_report = run_v012_audit(skill_dir, output_dir)
     add_check(
@@ -265,12 +310,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.140; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
     skill_dir = Path(args.skill_dir)
     output_dir = Path(args.output_dir).expanduser().resolve() if args.output_dir else skill_dir.expanduser().resolve() / "qa" / "skill_release_audit"
-    report = build_report(skill_dir, output_dir)
+    report = build_report(skill_dir, output_dir, args.expected_version)
     write_json(output_dir / "skill_release_audit.json", report)
     write_markdown(output_dir / "skill_release_audit.md", report)
     payload = report if args.json else {"status": report["status"], "summary": report["summary"], "blockers": report["blockers"]}

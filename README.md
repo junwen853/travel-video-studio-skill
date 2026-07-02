@@ -111,9 +111,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.138.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.138/travel-video-studio-skill-v0.1.138.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.138.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.140.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.140/travel-video-studio-skill-v0.1.140.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.140.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -372,6 +372,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
+  --expected-version v0.1.140 \
   --json
 python3 -m py_compile ~/.codex/skills/travel-video-studio/scripts/*.py
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_large_source_unattended_readiness_contract.py \
