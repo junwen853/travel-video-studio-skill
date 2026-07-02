@@ -274,6 +274,8 @@ def build_report(package_dir: Path) -> dict[str, Any]:
     cover_summary = summary_of(cover_title)
     title_visual_proof = load_json(package_dir / "title_visual_proof_contract_audit.json") or {}
     title_visual_summary = summary_of(title_visual_proof)
+    rendered_title = load_json(package_dir / "rendered_title_visibility_contract_audit.json") or {}
+    rendered_title_summary = summary_of(rendered_title)
     add_gate(
         gates,
         "Title and cover contract are clean before viewer-facing delivery",
@@ -318,6 +320,24 @@ def build_report(package_dir: Path) -> dict[str, Any]:
             "titleVisualProofStatus": title_visual_proof.get("status"),
             "titleVisualSummary": title_visual_summary,
             "blockers": title_visual_proof.get("blockers"),
+        },
+    )
+    add_gate(
+        gates,
+        "Rendered title visibility proves final MP4 opening/chapter/ending title windows are visible",
+        rendered_title.get("status") == "passed"
+        and rendered_title_summary.get("outputExists") is True
+        and as_int(rendered_title_summary.get("sampleCount")) >= as_int(rendered_title_summary.get("minTitleSamples"), 3)
+        and as_int(rendered_title_summary.get("visibleSampleCount")) == as_int(rendered_title_summary.get("sampleCount"))
+        and as_int(rendered_title_summary.get("openingSampleCount")) == 1
+        and as_int(rendered_title_summary.get("chapterSampleCount")) >= as_int(rendered_title_summary.get("minChapterSamples"), 1)
+        and as_int(rendered_title_summary.get("endingSampleCount")) >= 1
+        and as_int(rendered_title_summary.get("ocrForbiddenHitCount")) == 0
+        and not rendered_title.get("blockers"),
+        {
+            "renderedTitleVisibilityStatus": rendered_title.get("status"),
+            "renderedTitleVisibilitySummary": rendered_title_summary,
+            "blockers": rendered_title.get("blockers"),
         },
     )
 

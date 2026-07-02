@@ -112,6 +112,7 @@ REQUIRED_SCRIPTS = {
         "audit_audience_caption_contract.py",
         "audit_subtitle_overlay_contract.py",
         "audit_rendered_subtitle_visibility_contract.py",
+        "audit_rendered_title_visibility_contract.py",
         "prepare_title_typography_plan.py",
         "prepare_title_typography_repair_plan.py",
         "audit_title_visual_proof_contract.py",
@@ -240,6 +241,7 @@ REQUIRED_SKILL_PATTERNS = {
     "audience_caption_contract_rule": "audience-facing travel-film text",
     "subtitle_overlay_contract_rule": "audit_subtitle_overlay_contract.py",
     "rendered_subtitle_visibility_contract_rule": "audit_rendered_subtitle_visibility_contract.py",
+    "rendered_title_visibility_contract_rule": "audit_rendered_title_visibility_contract.py",
     "title_typography_plan_rule": "prepare_title_typography_plan.py",
     "title_typography_repair_plan_rule": "prepare_title_typography_repair_plan.py",
     "cover_title_contract_rule": "audit_cover_title_contract.py",
@@ -1734,6 +1736,58 @@ def rendered_subtitle_visibility_contract_ready(evidence: dict[str, Any]) -> boo
         and float(evidence.get("minimumObservedDarkPixelRatio") or 0.0) >= float(evidence.get("minDarkRatio") or 0.01)
         and float(evidence.get("minimumObservedContrastPixelRatio") or 0.0) >= float(evidence.get("minContrastRatio") or 0.03)
         and float(evidence.get("minimumObservedLumaStddev") or 0.0) >= float(evidence.get("minLumaStddev") or 18.0)
+    )
+
+
+def rendered_title_visibility_contract_evidence(package_dir: Path) -> dict[str, Any]:
+    path = package_dir / "rendered_title_visibility_contract_audit.json"
+    data = load_json(path) or {}
+    summary = data.get("summary") if isinstance(data.get("summary"), dict) else {}
+    thresholds = summary.get("thresholds") if isinstance(summary.get("thresholds"), dict) else {}
+    return {
+        "path": str(path),
+        "exists": path.exists(),
+        "status": data.get("status"),
+        "outputExists": summary.get("outputExists"),
+        "titleClipCount": summary.get("titleClipCount"),
+        "sampleCount": summary.get("sampleCount"),
+        "visibleSampleCount": summary.get("visibleSampleCount"),
+        "openingSampleCount": summary.get("openingSampleCount"),
+        "chapterSampleCount": summary.get("chapterSampleCount"),
+        "endingSampleCount": summary.get("endingSampleCount"),
+        "minTitleSamples": summary.get("minTitleSamples"),
+        "minChapterSamples": summary.get("minChapterSamples"),
+        "minimumObservedBrightPixelRatio": summary.get("minimumObservedBrightPixelRatio"),
+        "minimumObservedEdgePixelRatio": summary.get("minimumObservedEdgePixelRatio"),
+        "minimumObservedLumaStddev": summary.get("minimumObservedLumaStddev"),
+        "minimumObservedMeanLuma": summary.get("minimumObservedMeanLuma"),
+        "minTitleBrightRatio": thresholds.get("minTitleBrightRatio"),
+        "minTitleEdgeRatio": thresholds.get("minTitleEdgeRatio"),
+        "minTitleLumaStddev": thresholds.get("minTitleLumaStddev"),
+        "minTitleMeanLuma": thresholds.get("minTitleMeanLuma"),
+        "ocrForbiddenHitCount": summary.get("ocrForbiddenHitCount"),
+        "blockerCount": len(data.get("blockers") or []),
+    }
+
+
+def rendered_title_visibility_contract_ready(evidence: dict[str, Any]) -> bool:
+    sample_count = int(evidence.get("sampleCount") or 0)
+    return (
+        evidence.get("exists")
+        and evidence.get("status") == "passed"
+        and evidence.get("outputExists") is True
+        and int(evidence.get("titleClipCount") or 0) >= 3
+        and sample_count >= int(evidence.get("minTitleSamples") or 3)
+        and int(evidence.get("visibleSampleCount") or 0) == sample_count
+        and int(evidence.get("openingSampleCount") or 0) == 1
+        and int(evidence.get("chapterSampleCount") or 0) >= int(evidence.get("minChapterSamples") or 1)
+        and int(evidence.get("endingSampleCount") or 0) >= 1
+        and float(evidence.get("minimumObservedBrightPixelRatio") or 0.0) >= float(evidence.get("minTitleBrightRatio") or 0.01)
+        and float(evidence.get("minimumObservedEdgePixelRatio") or 0.0) >= float(evidence.get("minTitleEdgeRatio") or 0.05)
+        and float(evidence.get("minimumObservedLumaStddev") or 0.0) >= float(evidence.get("minTitleLumaStddev") or 18.0)
+        and float(evidence.get("minimumObservedMeanLuma") or 0.0) >= float(evidence.get("minTitleMeanLuma") or 20.0)
+        and int(evidence.get("ocrForbiddenHitCount") or 0) == 0
+        and int(evidence.get("blockerCount") or 0) == 0
     )
 
 
@@ -9227,6 +9281,13 @@ def build_report(package_dir: Path, skill_dir: Path, args: argparse.Namespace) -
         "Title visual proof contract proves clean title media with actual local frames, not only manifests",
         title_visual_proof_contract_ready(title_visual_proof_evidence),
         title_visual_proof_evidence,
+    )
+    rendered_title_evidence = rendered_title_visibility_contract_evidence(package_dir)
+    add_check(
+        checks,
+        "Rendered title visibility contract proves clean title windows survive into final MP4 frames",
+        rendered_title_visibility_contract_ready(rendered_title_evidence),
+        rendered_title_evidence,
     )
     visual_plan_evidence = visual_establishing_plan_evidence(package_dir)
     add_check(

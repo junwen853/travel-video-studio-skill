@@ -15,6 +15,7 @@ SKILL_PATTERNS = {
     "regression_testing": "Treat every live edit as Skill regression testing",
     "clean_title": "duplicate/ghosted text",
     "cover_title_contract": "audit_cover_title_contract.py",
+    "rendered_title_visibility": "audit_rendered_title_visibility_contract.py",
     "feedback_plan": "prepare_feedback_regression_plan.py",
     "bgm_only": "bgm_only_no_camera_voice",
     "caption_overlay": "prepare_subtitle_overlay_asset.py",
@@ -125,6 +126,7 @@ REQUIRED_SCRIPTS = [
     "prepare_scenic_title_bridges.py",
     "audit_cover_title_contract.py",
     "audit_title_visual_proof_contract.py",
+    "audit_rendered_title_visibility_contract.py",
     "prepare_feedback_regression_plan.py",
     "audit_feedback_regressions.py",
     "prepare_bgm_sourcing_brief.py",
@@ -313,6 +315,7 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
     title = load_json(package_dir / "title_bridge_contract_audit.json") or {}
     cover_title = load_json(package_dir / "cover_title_contract_audit.json") or {}
     title_visual_proof = load_json(package_dir / "title_visual_proof_contract_audit.json") or {}
+    rendered_title_visibility = load_json(package_dir / "rendered_title_visibility_contract_audit.json") or {}
     title_plan = load_json(package_dir / "title_typography_plan" / "title_typography_plan.json") or {}
     feedback_plan = load_json(package_dir / "feedback_regression_plan" / "feedback_regression_plan.json") or {}
     feedback = load_json(package_dir / "feedback_regression_audit" / "feedback_regression_audit.json") or {}
@@ -614,6 +617,32 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
             "titleVisualProofStatus": title_visual_proof.get("status"),
             "titleVisualSummary": title_visual_summary,
             "blockers": title_visual_proof.get("blockers"),
+        },
+    )
+    rendered_title_summary = get_summary(rendered_title_visibility)
+    add_check(
+        checks,
+        "Final MP4 proves opening/chapter/ending titles are visibly rendered, not only present in source assets",
+        rendered_title_visibility.get("status") == "passed"
+        and rendered_title_summary.get("outputExists") is True
+        and int(rendered_title_summary.get("sampleCount") or 0) >= int(rendered_title_summary.get("minTitleSamples") or 3)
+        and int(rendered_title_summary.get("visibleSampleCount") or 0) == int(rendered_title_summary.get("sampleCount") or -1)
+        and int(rendered_title_summary.get("openingSampleCount") or 0) == 1
+        and int(rendered_title_summary.get("chapterSampleCount") or 0) >= int(rendered_title_summary.get("minChapterSamples") or 1)
+        and int(rendered_title_summary.get("endingSampleCount") or 0) >= 1
+        and float(rendered_title_summary.get("minimumObservedBrightPixelRatio") or 0.0)
+        >= float((rendered_title_summary.get("thresholds") or {}).get("minTitleBrightRatio") or 0.01)
+        and float(rendered_title_summary.get("minimumObservedEdgePixelRatio") or 0.0)
+        >= float((rendered_title_summary.get("thresholds") or {}).get("minTitleEdgeRatio") or 0.05)
+        and float(rendered_title_summary.get("minimumObservedLumaStddev") or 0.0)
+        >= float((rendered_title_summary.get("thresholds") or {}).get("minTitleLumaStddev") or 18.0)
+        and int(rendered_title_summary.get("ocrForbiddenHitCount") or 0) == 0
+        and not rendered_title_visibility.get("blockers"),
+        {
+            "renderedTitleVisibilityStatus": rendered_title_visibility.get("status"),
+            "renderedTitleVisibilitySummary": rendered_title_summary,
+            "blockers": rendered_title_visibility.get("blockers") or [],
+            "warnings": rendered_title_visibility.get("warnings") or [],
         },
     )
 

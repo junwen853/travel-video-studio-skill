@@ -146,6 +146,19 @@ REPORT_SPECS: tuple[dict[str, Any], ...] = (
         "forbiddenWorkaround": "Do not trust title manifests, OCR excuses, or old screenshots without current frame proof.",
     },
     {
+        "reportId": "rendered_title_visibility_contract_audit",
+        "path": "rendered_title_visibility_contract_audit.json",
+        "accepted": {"passed"},
+        "priority": "P0",
+        "phase": "title",
+        "viewerSymptom": "Clean title assets may exist, but the final exported MP4 may still show missing, invisible, black-card, or ghosted title moments.",
+        "ownerScript": "audit_rendered_title_visibility_contract.py",
+        "requiredArtifact": "rendered_title_visibility_contract_audit.json",
+        "command": "python3 <skill-dir>/scripts/audit_rendered_title_visibility_contract.py --package-dir <package> --json",
+        "acceptanceEvidence": "Rendered-title visibility audit samples opening, chapter, and ending title windows in the final MP4 and proves visible central title pixels.",
+        "forbiddenWorkaround": "Do not use title media, manifests, or Resolve blueprint rows as proof that the final MP4 actually shows clean titles.",
+    },
+    {
         "reportId": "caption_story_plan",
         "path": "caption_story_plan/caption_story_plan.json",
         "accepted": {"ready_with_dense_caption_plan"},
@@ -565,6 +578,26 @@ def metric_issues(report_id: str, summary: dict[str, Any]) -> list[str]:
             issues.append("titleRowCount is 0")
         if as_int(summary.get("cleanRowCount")) < title_rows:
             issues.append("not every title row is clean")
+    if report_id == "rendered_title_visibility_contract_audit":
+        if as_int(summary.get("sampleCount")) < as_int(summary.get("minTitleSamples"), 3):
+            issues.append(f"sampleCount is {summary.get('sampleCount')}")
+        if as_int(summary.get("visibleSampleCount")) != as_int(summary.get("sampleCount")):
+            issues.append(f"visibleSampleCount is {summary.get('visibleSampleCount')}; sampleCount is {summary.get('sampleCount')}")
+        if as_int(summary.get("openingSampleCount")) != 1:
+            issues.append(f"openingSampleCount is {summary.get('openingSampleCount')}")
+        if as_int(summary.get("chapterSampleCount")) < as_int(summary.get("minChapterSamples"), 1):
+            issues.append(f"chapterSampleCount is {summary.get('chapterSampleCount')}")
+        if as_int(summary.get("endingSampleCount")) < 1:
+            issues.append(f"endingSampleCount is {summary.get('endingSampleCount')}")
+        thresholds = summary.get("thresholds") if isinstance(summary.get("thresholds"), dict) else {}
+        if as_float(summary.get("minimumObservedBrightPixelRatio")) < as_float(thresholds.get("minTitleBrightRatio"), 0.01):
+            issues.append(f"minimumObservedBrightPixelRatio is {summary.get('minimumObservedBrightPixelRatio')}")
+        if as_float(summary.get("minimumObservedEdgePixelRatio")) < as_float(thresholds.get("minTitleEdgeRatio"), 0.05):
+            issues.append(f"minimumObservedEdgePixelRatio is {summary.get('minimumObservedEdgePixelRatio')}")
+        if as_float(summary.get("minimumObservedLumaStddev")) < as_float(thresholds.get("minTitleLumaStddev"), 18.0):
+            issues.append(f"minimumObservedLumaStddev is {summary.get('minimumObservedLumaStddev')}")
+        if as_int(summary.get("ocrForbiddenHitCount")) != 0:
+            issues.append(f"ocrForbiddenHitCount is {summary.get('ocrForbiddenHitCount')}")
     if report_id == "caption_story_plan":
         if as_int(summary.get("subtitleCueCount")) <= 0:
             issues.append("subtitleCueCount is 0")
