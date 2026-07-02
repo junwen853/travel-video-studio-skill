@@ -1640,6 +1640,9 @@ def subtitle_overlay_contract_evidence(package_dir: Path) -> dict[str, Any]:
         "okProbeCount": summary.get("okProbeCount"),
         "alphaProbeCount": summary.get("alphaProbeCount"),
         "audioStreamCount": summary.get("audioStreamCount"),
+        "visiblePixelProbeCount": summary.get("visiblePixelProbeCount"),
+        "minimumObservedNontransparentPixelRatio": summary.get("minimumObservedNontransparentPixelRatio"),
+        "requiredNontransparentPixelRatio": summary.get("requiredNontransparentPixelRatio"),
         "titlePolicyMode": summary.get("titlePolicyMode"),
         "blueprintTitlePolicyMode": summary.get("blueprintTitlePolicyMode"),
         "titleZoneCount": summary.get("titleZoneCount"),
@@ -1674,6 +1677,8 @@ def subtitle_overlay_contract_ready(evidence: dict[str, Any]) -> bool:
         and int(evidence.get("okProbeCount") or 0) == probed
         and int(evidence.get("alphaProbeCount") or 0) == probed
         and int(evidence.get("audioStreamCount") or 0) == 0
+        and int(evidence.get("visiblePixelProbeCount") or 0) == probed
+        and float(evidence.get("minimumObservedNontransparentPixelRatio") or 0.0) >= float(evidence.get("requiredNontransparentPixelRatio") or 0.0005)
         and evidence.get("titlePolicyMode") == "avoid_title_zones"
         and evidence.get("blueprintTitlePolicyMode") == "avoid_title_zones"
         and int(evidence.get("titleZoneCount") or 0) >= 1

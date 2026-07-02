@@ -341,7 +341,9 @@ def build_report(package_dir: Path) -> dict[str, Any]:
         and as_int(subtitle_overlay_summary.get("renderedCueCount")) >= as_int(subtitle_overlay_summary.get("minimumRenderedCues"), 80)
         and as_int(subtitle_overlay_summary.get("blueprintOverlayClipCountOnTrack")) >= as_int(subtitle_overlay_summary.get("minimumRenderedCues"), 80)
         and as_int(subtitle_overlay_summary.get("subtitleTitleOverlapCount")) == 0
-        and as_int(subtitle_overlay_summary.get("audioStreamCount")) == 0,
+        and as_int(subtitle_overlay_summary.get("audioStreamCount")) == 0
+        and as_int(subtitle_overlay_summary.get("visiblePixelProbeCount")) == as_int(subtitle_overlay_summary.get("probedFileCount"))
+        and as_float(subtitle_overlay_summary.get("minimumObservedNontransparentPixelRatio")) >= as_float(subtitle_overlay_summary.get("requiredNontransparentPixelRatio"), 0.0005),
         {
             "captionStatus": caption.get("status"),
             "subtitleCueCount": caption_summary.get("subtitleCueCount"),

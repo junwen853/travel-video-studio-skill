@@ -236,6 +236,55 @@ def ffprobe(path: Path) -> dict[str, Any]:
     }
 
 
+def visible_pixel_probe(path: Path, min_ratio: float) -> dict[str, Any]:
+    binary = shutil.which("ffmpeg")
+    if not binary:
+        return {"ok": False, "path": str(path), "error": "ffmpeg not found"}
+    proc = subprocess.run(
+        [
+            binary,
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=320:-1,format=rgba",
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ],
+        check=False,
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        return {"ok": False, "path": str(path), "error": proc.stderr.decode("utf-8", errors="ignore")[:500]}
+    data = proc.stdout
+    pixel_count = len(data) // 4
+    if pixel_count <= 0:
+        return {"ok": False, "path": str(path), "error": "no decoded RGBA pixels"}
+    nontransparent = 0
+    strong_alpha = 0
+    for idx in range(3, pixel_count * 4, 4):
+        alpha = data[idx]
+        if alpha > 8:
+            nontransparent += 1
+        if alpha > 32:
+            strong_alpha += 1
+    ratio = nontransparent / pixel_count
+    strong_ratio = strong_alpha / pixel_count
+    return {
+        "ok": ratio >= min_ratio,
+        "path": str(path),
+        "pixelCount": pixel_count,
+        "nontransparentPixelCount": nontransparent,
+        "nontransparentPixelRatio": round(ratio, 6),
+        "strongAlphaPixelRatio": round(strong_ratio, 6),
+        "minimumNontransparentPixelRatio": min_ratio,
+    }
+
+
 def add_check(checks: list[dict[str, Any]], requirement: str, passed: bool, evidence: dict[str, Any]) -> None:
     checks.append(
         {
@@ -289,6 +338,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     ok_probes = [row for row in probes if row.get("ok")]
     alpha_probes = [row for row in ok_probes if row.get("hasAlphaPixelFormat")]
     audio_probe_count = sum(to_int(row.get("audioStreamCount")) for row in ok_probes)
+    pixel_probes = [visible_pixel_probe(path, args.min_nontransparent_pixel_ratio) for path in probe_paths]
+    visible_pixel_probes = [row for row in pixel_probes if row.get("ok")]
+    min_pixel_ratio = min((to_float(row.get("nontransparentPixelRatio")) for row in pixel_probes), default=0.0)
 
     checks: list[dict[str, Any]] = []
     add_check(
@@ -334,6 +386,18 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "alphaProbeCount": len(alpha_probes),
             "audioStreamCount": audio_probe_count,
             "probes": probes,
+        },
+    )
+    add_check(
+        checks,
+        "Probe sample proves overlay frames contain visible subtitle pixels",
+        bool(probe_paths) and len(visible_pixel_probes) == len(probe_paths),
+        {
+            "probedFileCount": len(probe_paths),
+            "visiblePixelProbeCount": len(visible_pixel_probes),
+            "minimumObservedNontransparentPixelRatio": round(min_pixel_ratio, 6),
+            "requiredNontransparentPixelRatio": args.min_nontransparent_pixel_ratio,
+            "pixelProbes": pixel_probes,
         },
     )
     title_policy_mode = str(subtitle_policy.get("mode") or "").lower()
@@ -393,6 +457,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "okProbeCount": len(ok_probes),
         "alphaProbeCount": len(alpha_probes),
         "audioStreamCount": audio_probe_count,
+        "visiblePixelProbeCount": len(visible_pixel_probes),
+        "minimumObservedNontransparentPixelRatio": round(min_pixel_ratio, 6),
+        "requiredNontransparentPixelRatio": args.min_nontransparent_pixel_ratio,
         "titlePolicyMode": title_policy_mode,
         "blueprintTitlePolicyMode": blueprint_title_policy_mode,
         "titleZoneCount": len(zones),
@@ -438,6 +505,8 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
         "subtitleTitleOverlapCount",
         "probedFileCount",
         "alphaProbeCount",
+        "visiblePixelProbeCount",
+        "minimumObservedNontransparentPixelRatio",
     ):
         lines.append(f"- {key}: `{summary.get(key)}`")
     lines.extend(["", "## Checks"])
@@ -455,6 +524,7 @@ def main() -> int:
     parser.add_argument("--min-rendered-cues", type=int, default=80)
     parser.add_argument("--min-original-cues", type=int, default=90)
     parser.add_argument("--max-probe-files", type=int, default=12)
+    parser.add_argument("--min-nontransparent-pixel-ratio", type=float, default=0.0005)
     parser.add_argument("--title-zone-padding-seconds", type=float, default=0.25)
     parser.add_argument("--overlap-tolerance-seconds", type=float, default=0.04)
     parser.add_argument("--allow-title-zone-subtitles", action="store_true")

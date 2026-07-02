@@ -571,6 +571,14 @@ def metric_issues(report_id: str, summary: dict[str, Any]) -> list[str]:
             issues.append(f"subtitleTitleOverlapCount is {summary.get('subtitleTitleOverlapCount')}")
         if as_int(summary.get("audioStreamCount")) != 0:
             issues.append(f"audioStreamCount is {summary.get('audioStreamCount')}")
+        if as_int(summary.get("visiblePixelProbeCount")) != as_int(summary.get("probedFileCount")):
+            issues.append(f"visiblePixelProbeCount is {summary.get('visiblePixelProbeCount')}; probedFileCount is {summary.get('probedFileCount')}")
+        if as_float(summary.get("minimumObservedNontransparentPixelRatio")) < as_float(summary.get("requiredNontransparentPixelRatio"), 0.0005):
+            issues.append(
+                "minimumObservedNontransparentPixelRatio is "
+                f"{summary.get('minimumObservedNontransparentPixelRatio')}; "
+                f"expected at least {summary.get('requiredNontransparentPixelRatio')}"
+            )
     if report_id == "bgm_selection_package":
         if as_int(summary.get("candidateCount")) <= 0:
             issues.append("candidateCount is 0")

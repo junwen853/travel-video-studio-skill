@@ -819,7 +819,9 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         and int(subtitle_overlay_summary.get("blueprintOverlayTrack") or 0) == 3
         and int(subtitle_overlay_summary.get("subtitleTitleOverlapCount") or 0) == 0
         and int(subtitle_overlay_summary.get("alphaProbeCount") or 0) == int(subtitle_overlay_summary.get("probedFileCount") or 0)
-        and int(subtitle_overlay_summary.get("audioStreamCount") or 0) == 0,
+        and int(subtitle_overlay_summary.get("audioStreamCount") or 0) == 0
+        and int(subtitle_overlay_summary.get("visiblePixelProbeCount") or 0) == int(subtitle_overlay_summary.get("probedFileCount") or 0)
+        and float(subtitle_overlay_summary.get("minimumObservedNontransparentPixelRatio") or 0.0) >= float(subtitle_overlay_summary.get("requiredNontransparentPixelRatio") or 0.0005),
         {
             "captionPlanStatus": caption.get("status"),
             "captionSummary": caption_summary,
