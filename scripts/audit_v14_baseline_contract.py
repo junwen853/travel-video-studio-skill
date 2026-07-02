@@ -2393,6 +2393,11 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         and int(transition_audition_role_integrity_summary.get("rowsWithOutgoingLandingSegments") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
         and int(transition_audition_role_integrity_summary.get("rowsWithBridgeOrMotionSegment") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
         and int(transition_audition_role_integrity_summary.get("rowsWithConcatOrderEvidence") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
+        and int(transition_audition_role_integrity_summary.get("rowsWithUniqueRoleSegmentFiles") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
+        and int(transition_audition_role_integrity_summary.get("rowsWithUniqueRoleSourceWindows") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
+        and int(transition_audition_role_integrity_summary.get("sourceSeparationIssueRowCount") or 0) == 0
+        and int(transition_audition_role_integrity_summary.get("duplicateSegmentPathCount") or 0) == 0
+        and int(transition_audition_role_integrity_summary.get("duplicateRoleSourceWindowCount") or 0) == 0
         and (
             int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
             or int(transition_audition_visual_proof_summary.get("rowsWithMotionExecution") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
@@ -2400,6 +2405,10 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         and (
             int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
             or int(transition_audition_role_integrity_summary.get("rowsWithBridgeSegment") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
+        )
+        and (
+            int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
+            or int(transition_audition_role_integrity_summary.get("importantRowsWithSeparatedBridgeWindow") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
         )
         and int(transition_storyboard_summary.get("motionReadyRowCount") or 0) == int(transition_storyboard_summary.get("motionTransitionCount") or 0)
         and int(transition_storyboard_summary.get("blockedCheckCount") or 0) == 0
@@ -2975,6 +2984,15 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         and int(transition_audition_role_integrity_summary.get("rowsWithRoleOrderedSegments") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
         and int(transition_audition_role_integrity_summary.get("rowsWithBridgeOrMotionSegment") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
         and int(transition_audition_role_integrity_summary.get("rowsWithConcatOrderEvidence") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
+        and int(transition_audition_role_integrity_summary.get("rowsWithUniqueRoleSegmentFiles") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
+        and int(transition_audition_role_integrity_summary.get("rowsWithUniqueRoleSourceWindows") or 0) >= int(transition_audition_role_integrity_summary.get("auditionRoleRowCount") or 0)
+        and int(transition_audition_role_integrity_summary.get("sourceSeparationIssueRowCount") or 0) == 0
+        and int(transition_audition_role_integrity_summary.get("duplicateSegmentPathCount") or 0) == 0
+        and int(transition_audition_role_integrity_summary.get("duplicateRoleSourceWindowCount") or 0) == 0
+        and (
+            int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
+            or int(transition_audition_role_integrity_summary.get("importantRowsWithSeparatedBridgeWindow") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
+        )
         and (
             int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
             or transition_watch_reel_summary.get("reelBuilt") is True

@@ -8382,6 +8382,12 @@ def transition_audition_role_integrity_contract_evidence(package_dir: Path) -> d
         "rowsWithOutgoingLandingSegments": summary.get("rowsWithOutgoingLandingSegments"),
         "rowsWithBridgeOrMotionSegment": summary.get("rowsWithBridgeOrMotionSegment"),
         "rowsWithBridgeSegment": summary.get("rowsWithBridgeSegment"),
+        "rowsWithUniqueRoleSegmentFiles": summary.get("rowsWithUniqueRoleSegmentFiles"),
+        "rowsWithUniqueRoleSourceWindows": summary.get("rowsWithUniqueRoleSourceWindows"),
+        "importantRowsWithSeparatedBridgeWindow": summary.get("importantRowsWithSeparatedBridgeWindow"),
+        "sourceSeparationIssueRowCount": summary.get("sourceSeparationIssueRowCount"),
+        "duplicateSegmentPathCount": summary.get("duplicateSegmentPathCount"),
+        "duplicateRoleSourceWindowCount": summary.get("duplicateRoleSourceWindowCount"),
         "rowsWithAllSegmentsPassed": summary.get("rowsWithAllSegmentsPassed"),
         "rowsWithConcatOrderEvidence": summary.get("rowsWithConcatOrderEvidence"),
         "rowsWithMotionExecution": summary.get("rowsWithMotionExecution"),
@@ -8414,6 +8420,12 @@ def transition_audition_role_integrity_contract_ready(evidence: dict[str, Any]) 
         and int(evidence.get("rowsWithOutgoingLandingSegments") or 0) >= row_count
         and int(evidence.get("rowsWithBridgeOrMotionSegment") or 0) >= row_count
         and (important_rows == 0 or int(evidence.get("rowsWithBridgeSegment") or 0) >= important_rows)
+        and int(evidence.get("rowsWithUniqueRoleSegmentFiles") or 0) >= row_count
+        and int(evidence.get("rowsWithUniqueRoleSourceWindows") or 0) >= row_count
+        and (important_rows == 0 or int(evidence.get("importantRowsWithSeparatedBridgeWindow") or 0) >= important_rows)
+        and int(evidence.get("sourceSeparationIssueRowCount") or 0) == 0
+        and int(evidence.get("duplicateSegmentPathCount") or 0) == 0
+        and int(evidence.get("duplicateRoleSourceWindowCount") or 0) == 0
         and int(evidence.get("rowsWithAllSegmentsPassed") or 0) >= row_count
         and int(evidence.get("rowsWithConcatOrderEvidence") or 0) >= row_count
         and (important_rows == 0 or int(evidence.get("rowsWithMotionExecution") or 0) >= important_rows)

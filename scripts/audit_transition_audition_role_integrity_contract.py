@@ -150,6 +150,29 @@ def role_order_ok(roles: list[str]) -> bool:
     return any(role in {"bridge", "motion", "bridge_or_motion"} for role in roles[1:-1])
 
 
+def role_source_key(segment: dict[str, Any]) -> str:
+    return clean(segment.get("sourcePath"), 4000) or clean(Path(str(segment.get("segmentPath") or "")).name)
+
+
+def role_window_key(segment: dict[str, Any]) -> str:
+    source = role_source_key(segment)
+    if not source:
+        return ""
+    return f"{source}@{round(as_float(segment.get('sourceTimeSeconds'), 0.0), 1)}"
+
+
+def duplicate_count(values: list[str]) -> int:
+    seen: set[str] = set()
+    duplicates = 0
+    for value in values:
+        if not value:
+            continue
+        if value in seen:
+            duplicates += 1
+        seen.add(value)
+    return duplicates
+
+
 def source_exists(report: dict[str, Any], package_dir: Path) -> bool:
     path = resolve_package_path(package_dir, report.get("sourcePath"))
     return bool(path and path.exists())
@@ -194,6 +217,8 @@ def audit_segment(report: dict[str, Any], package_dir: Path, args: argparse.Name
     return {
         "role": role,
         "sourcePath": clean(report.get("sourcePath"), 4000),
+        "sourceName": clean(report.get("sourceName")),
+        "sourceTimeSeconds": as_float(report.get("sourceTimeSeconds"), 0.0),
         "sourceExists": source_exists(report, package_dir),
         "segmentPath": str(segment_path) if segment_path else "",
         "segmentOk": bool(segment.get("ok")),
@@ -239,6 +264,29 @@ def audit_row(row: dict[str, Any], package_dir: Path, args: argparse.Namespace) 
         issues.append("important_transition_missing_bridge_segment")
     if any(segment.get("status") == "blocked" for segment in audited_segments):
         issues.append("one_or_more_segments_blocked")
+    segment_paths_for_roles = [clean(segment.get("segmentPath"), 4000) for segment in audited_segments]
+    duplicate_segment_path_count = duplicate_count(segment_paths_for_roles)
+    role_windows = [role_window_key(segment) for segment in audited_segments]
+    duplicate_role_window_count = duplicate_count(role_windows)
+    source_separation_issues: list[str] = []
+    if duplicate_segment_path_count:
+        source_separation_issues.append("role_segments_reuse_same_rendered_file")
+    if duplicate_role_window_count:
+        source_separation_issues.append("role_segments_reuse_same_source_window")
+    outgoing_windows = {role_window_key(segment) for segment in audited_segments if segment.get("role") == "outgoing" and role_window_key(segment)}
+    landing_windows = {role_window_key(segment) for segment in audited_segments if segment.get("role") == "landing" and role_window_key(segment)}
+    middle_windows = {
+        role_window_key(segment)
+        for segment in audited_segments
+        if segment.get("role") in {"bridge", "motion", "bridge_or_motion"} and role_window_key(segment)
+    }
+    endpoint_windows = outgoing_windows | landing_windows
+    middle_window_separated = bool(middle_windows - endpoint_windows)
+    endpoint_window_distinct = bool(outgoing_windows and landing_windows and outgoing_windows.isdisjoint(landing_windows))
+    if row.get("importantBoundary") and not middle_window_separated:
+        source_separation_issues.append("important_bridge_or_motion_reuses_endpoint_source_window")
+    if source_separation_issues:
+        issues.extend(source_separation_issues)
     concat = row.get("concat") if isinstance(row.get("concat"), dict) else {}
     concat_path = resolve_package_path(package_dir, concat.get("concatList"))
     concat_paths = parse_concat_list(concat_path)
@@ -271,6 +319,14 @@ def audit_row(row: dict[str, Any], package_dir: Path, args: argparse.Namespace) 
         "hasBridgeOrMotionSegment": any(role in {"bridge", "motion", "bridge_or_motion"} for role in roles[1:-1]),
         "hasBridgeSegment": any(role == "bridge" for role in roles[1:-1]),
         "hasLandingSegment": roles[-1:] == ["landing"],
+        "uniqueRoleSourceCount": len({role_source_key(segment) for segment in audited_segments if role_source_key(segment)}),
+        "uniqueRoleWindowCount": len({key for key in role_windows if key}),
+        "duplicateSegmentPathCount": duplicate_segment_path_count,
+        "duplicateRoleSourceWindowCount": duplicate_role_window_count,
+        "endpointSourceWindowDistinct": endpoint_window_distinct,
+        "middleSourceWindowSeparatedFromEndpoints": middle_window_separated,
+        "sourceSeparationStatus": "passed" if not source_separation_issues else "blocked",
+        "sourceSeparationIssues": source_separation_issues,
         "segmentReports": audited_segments,
         "concat": {
             "ok": bool(concat.get("ok")),
@@ -323,6 +379,14 @@ def build_report(package_dir: Path, args: argparse.Namespace) -> dict[str, Any]:
         "rowsWithOutgoingLandingSegments": sum(1 for row in audited if row.get("hasOutgoingSegment") and row.get("hasLandingSegment")),
         "rowsWithBridgeOrMotionSegment": sum(1 for row in audited if row.get("hasBridgeOrMotionSegment")),
         "rowsWithBridgeSegment": sum(1 for row in audited if row.get("hasBridgeSegment")),
+        "rowsWithUniqueRoleSegmentFiles": sum(1 for row in audited if as_int(row.get("duplicateSegmentPathCount")) == 0),
+        "rowsWithUniqueRoleSourceWindows": sum(1 for row in audited if as_int(row.get("duplicateRoleSourceWindowCount")) == 0),
+        "importantRowsWithSeparatedBridgeWindow": sum(
+            1 for row in audited if row.get("importantBoundary") and row.get("middleSourceWindowSeparatedFromEndpoints")
+        ),
+        "sourceSeparationIssueRowCount": sum(1 for row in audited if row.get("sourceSeparationStatus") != "passed"),
+        "duplicateSegmentPathCount": sum(as_int(row.get("duplicateSegmentPathCount")) for row in audited),
+        "duplicateRoleSourceWindowCount": sum(as_int(row.get("duplicateRoleSourceWindowCount")) for row in audited),
         "rowsWithAllSegmentsPassed": sum(1 for row in audited if all((segment.get("status") == "passed") for segment in row.get("segmentReports") or [])),
         "rowsWithConcatOrderEvidence": sum(1 for row in audited if (row.get("concat") or {}).get("orderMatchesSegmentReports") is True),
         "rowsWithMotionExecution": sum(1 for row in audited if (row.get("motionExecution") or {}).get("ready") is True),
@@ -356,6 +420,8 @@ def build_report(package_dir: Path, args: argparse.Namespace) -> dict[str, Any]:
             "concatListMustMatchSegmentReports": True,
             "segmentFilesMustBePackageLocalMutedVideos": True,
             "motionExecutionThreeBeatRolesRequired": True,
+            "roleSourceWindowsMustBeDistinct": True,
+            "importantBridgeWindowMustBeSeparatedFromEndpoints": True,
         },
         "safety": safety(),
     }
@@ -390,6 +456,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
                 f"- Roles: `{', '.join(str(role) for role in row.get('roles') or [])}`",
                 f"- Audition: `{row.get('auditionClip')}`",
                 f"- Concat order matches segments: `{(row.get('concat') or {}).get('orderMatchesSegmentReports')}`",
+                f"- Source separation: `{row.get('sourceSeparationStatus')}` unique windows `{row.get('uniqueRoleWindowCount')}`, duplicate windows `{row.get('duplicateRoleSourceWindowCount')}`",
             ]
         )
         for segment in row.get("segmentReports") or []:
@@ -407,6 +474,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             "- Transition auditions must be assembled from ordered outgoing, bridge-or-motion, and landing segments.",
             "- The concat list must match segmentReports exactly so a random moving MP4 cannot substitute for a transition audition.",
             "- Important boundaries need an actual bridge segment, not only a direct outgoing-to-landing jump.",
+            "- Role segments must use distinct rendered files and distinct source windows; important bridge/motion segments must not reuse the outgoing or landing source window.",
         ]
     )
     path.parent.mkdir(parents=True, exist_ok=True)
