@@ -19,6 +19,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Learns from multiple local reference videos as an aggregate, non-copying batch profile.
 - Builds a reference-review repair plan so supplied creator/reference videos must be reviewed as full films before the Skill learns from them: full timeline strips, opening/title, chapter rhythm, transition language, ending, BGM/audio/caption behavior, and non-copying takeaways must be closed before final QA.
 - Audits the v0.1.2 baseline before release so the original Parallel World full-review, cover/hero title, title typography, and private-artifact cleanup lessons cannot regress while newer V14 gates are added.
+- Runs a portable Skill release audit before publishing so frontmatter, required release-gate files, Python compilation, v0.1.2 baseline preservation, and trip-generalization are checked in one command.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
 - Plans BGM, BGM phrase cues, subtitles, city/aerial establishing shots, chapter titles, transitions, typography, visual bridge material, and restrained effect-motion candidates with final application proof.
@@ -369,6 +370,9 @@ A package is not considered deliverable until the relevant audits pass:
 ## Validate The Skill
 
 ```bash
+python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
+  --json
 python3 -m py_compile ~/.codex/skills/travel-video-studio/scripts/*.py
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_large_source_unattended_readiness_contract.py \
   --package-dir /path/to/delivery-package \

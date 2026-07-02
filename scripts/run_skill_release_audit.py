@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Run portable pre-release audits for the travel-video-studio Skill."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import py_compile
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+
+REQUIRED_FILES = {
+    "skill_entrypoint": "SKILL.md",
+    "readme": "README.md",
+    "install_guide": "INSTALL.md",
+    "parallel_world_reference": "references/parallel-world-vlog-style.md",
+    "bilibili_reference": "references/bilibili-travel-style.md",
+    "v012_baseline_audit": "scripts/audit_v012_baseline_regression.py",
+    "trip_generalization_audit": "scripts/audit_trip_generalization_contract.py",
+    "skill_maturity_audit": "scripts/audit_skill_maturity_contract.py",
+    "v14_baseline_audit": "scripts/audit_v14_baseline_contract.py",
+    "final_qa_suite": "scripts/run_final_qa_suite.py",
+}
+
+INTEGRATION_TOKENS = {
+    "SKILL.md": [
+        "run_skill_release_audit.py",
+        "audit_v012_baseline_regression.py",
+        "audit_trip_generalization_contract.py",
+        "before publishing a release",
+    ],
+    "README.md": [
+        "run_skill_release_audit.py",
+        "audit_v012_baseline_regression.py",
+    ],
+    "INSTALL.md": [
+        "run_skill_release_audit.py",
+    ],
+    "scripts/audit_skill_maturity_contract.py": [
+        "run_skill_release_audit.py",
+    ],
+}
+
+DESCRIPTION_TOKENS = [
+    "unordered travel footage",
+    "DaVinci",
+    "SRT captions",
+    "BGM cues",
+    "Agent Skills-compatible",
+]
+
+
+def skill_dir_from_script() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+def read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="ignore") if path.exists() else ""
+
+
+def write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def parse_frontmatter(skill_md: Path) -> dict[str, Any]:
+    text = read_text(skill_md)
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {"exists": skill_md.exists(), "valid": False, "fields": {}, "error": "missing opening frontmatter delimiter"}
+    try:
+        end_index = lines[1:].index("---") + 1
+    except ValueError:
+        return {"exists": skill_md.exists(), "valid": False, "fields": {}, "error": "missing closing frontmatter delimiter"}
+    fields: dict[str, str] = {}
+    extra_lines: list[str] = []
+    for line in lines[1:end_index]:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if ":" not in stripped:
+            extra_lines.append(stripped)
+            continue
+        key, value = stripped.split(":", 1)
+        fields[key.strip()] = value.strip()
+    allowed = {"name", "description"}
+    unexpected = sorted(set(fields) - allowed)
+    missing_description_tokens = [token for token in DESCRIPTION_TOKENS if token not in fields.get("description", "")]
+    valid = (
+        fields.get("name") == "travel-video-studio"
+        and bool(fields.get("description"))
+        and not unexpected
+        and not extra_lines
+        and not missing_description_tokens
+    )
+    return {
+        "exists": skill_md.exists(),
+        "valid": valid,
+        "fields": fields,
+        "unexpectedFields": unexpected,
+        "extraLines": extra_lines,
+        "missingDescriptionTokens": missing_description_tokens,
+    }
+
+
+def add_check(checks: list[dict[str, Any]], name: str, passed: bool, evidence: Any) -> None:
+    checks.append({"name": name, "status": "passed" if passed else "blocked", "evidence": evidence})
+
+
+def check_required_files(skill_dir: Path) -> dict[str, Any]:
+    files: dict[str, Any] = {}
+    missing: list[str] = []
+    for key, rel in REQUIRED_FILES.items():
+        path = skill_dir / rel
+        exists = path.exists() and path.stat().st_size > 0
+        files[key] = {"path": str(path), "exists": exists}
+        if not exists:
+            missing.append(rel)
+    return {"files": files, "missing": missing}
+
+
+def check_integration_tokens(skill_dir: Path) -> dict[str, Any]:
+    results: dict[str, Any] = {}
+    missing: list[str] = []
+    for rel, tokens in INTEGRATION_TOKENS.items():
+        text = read_text(skill_dir / rel)
+        token_hits = {token: token in text for token in tokens}
+        missing_tokens = [token for token, present in token_hits.items() if not present]
+        results[rel] = {"tokens": token_hits, "missing": missing_tokens}
+        missing.extend(f"{rel}: {token}" for token in missing_tokens)
+    return {"files": results, "missing": missing}
+
+
+def check_py_compile(skill_dir: Path) -> dict[str, Any]:
+    scripts_dir = skill_dir / "scripts"
+    errors: list[dict[str, str]] = []
+    compiled = 0
+    for path in sorted(scripts_dir.glob("*.py")):
+        try:
+            py_compile.compile(str(path), doraise=True)
+            compiled += 1
+        except py_compile.PyCompileError as exc:
+            errors.append({"file": str(path), "error": str(exc)})
+    return {"compiled": compiled, "errors": errors}
+
+
+def load_module(path: Path, name: str) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load module at {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run_v012_audit(skill_dir: Path, output_dir: Path) -> dict[str, Any]:
+    module = load_module(skill_dir / "scripts" / "audit_v012_baseline_regression.py", "audit_v012_baseline_regression")
+    return module.build_report(skill_dir, output_dir / "v012_baseline_regression")
+
+
+def run_trip_generalization_audit(skill_dir: Path, output_dir: Path) -> dict[str, Any]:
+    module = load_module(skill_dir / "scripts" / "audit_trip_generalization_contract.py", "audit_trip_generalization_contract")
+    args = SimpleNamespace(skill_dir=str(skill_dir), output_dir=str(output_dir / "trip_generalization"), json=True)
+    return module.build_report(args)
+
+
+def write_markdown(path: Path, report: dict[str, Any]) -> None:
+    lines = [
+        "# Skill Release Audit",
+        "",
+        f"Status: `{report['status']}`",
+        f"Skill: `{report['skillDir']}`",
+        "",
+        "## Summary",
+        "",
+        "```json",
+        json.dumps(report["summary"], ensure_ascii=False, indent=2),
+        "```",
+    ]
+    if report.get("blockers"):
+        lines.extend(["", "## Blockers"])
+        lines.extend(f"- {item}" for item in report["blockers"])
+    lines.extend(["", "## Checks"])
+    for check in report["checks"]:
+        lines.append(f"- `{check['status']}` {check['name']}")
+    lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def build_report(skill_dir: Path, output_dir: Path) -> dict[str, Any]:
+    skill_dir = skill_dir.expanduser().resolve()
+    output_dir = output_dir.expanduser().resolve()
+    checks: list[dict[str, Any]] = []
+
+    metadata = parse_frontmatter(skill_dir / "SKILL.md")
+    add_check(checks, "SKILL.md frontmatter is portable and trigger-ready", bool(metadata["valid"]), metadata)
+
+    required_files = check_required_files(skill_dir)
+    add_check(checks, "Required release-gate files exist", not required_files["missing"], required_files)
+
+    integration = check_integration_tokens(skill_dir)
+    add_check(checks, "Release audit is wired into Skill, docs, and maturity checks", not integration["missing"], integration)
+
+    compile_report = check_py_compile(skill_dir)
+    add_check(checks, "All bundled Python scripts compile", not compile_report["errors"], compile_report)
+
+    v012_report = run_v012_audit(skill_dir, output_dir)
+    add_check(
+        checks,
+        "v0.1.2 baseline regression audit passes",
+        v012_report.get("status") != "blocked",
+        {"status": v012_report.get("status"), "summary": v012_report.get("summary"), "blockers": v012_report.get("blockers")},
+    )
+
+    trip_report = run_trip_generalization_audit(skill_dir, output_dir)
+    add_check(
+        checks,
+        "Trip-generalization audit passes",
+        trip_report.get("status") != "blocked",
+        {"status": trip_report.get("status"), "summary": trip_report.get("summary"), "blockers": trip_report.get("blockers")},
+    )
+
+    blockers = [check["name"] for check in checks if check["status"] == "blocked"]
+    status = "blocked" if blockers else "passed"
+    return {
+        "createdAt": datetime.now().isoformat(timespec="seconds"),
+        "status": status,
+        "skillDir": str(skill_dir),
+        "outputDir": str(output_dir),
+        "summary": {
+            "passed": sum(1 for check in checks if check["status"] == "passed"),
+            "blocked": len(blockers),
+            "warnings": 0,
+            "total": len(checks),
+        },
+        "checks": checks,
+        "blockers": blockers,
+        "warnings": [],
+        "childReports": {
+            "v012BaselineRegression": {
+                "status": v012_report.get("status"),
+                "summary": v012_report.get("summary"),
+            },
+            "tripGeneralization": {
+                "status": trip_report.get("status"),
+                "summary": trip_report.get("summary"),
+            },
+        },
+        "safety": {
+            "writesResolve": False,
+            "queuesRender": False,
+            "downloadsExternalAssets": False,
+            "modifiesSourceFootage": False,
+            "modifiesSourceDrive": False,
+            "requiresNetwork": False,
+        },
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
+    parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
+    parser.add_argument("--output-dir")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+
+    skill_dir = Path(args.skill_dir)
+    output_dir = Path(args.output_dir).expanduser().resolve() if args.output_dir else skill_dir.expanduser().resolve() / "qa" / "skill_release_audit"
+    report = build_report(skill_dir, output_dir)
+    write_json(output_dir / "skill_release_audit.json", report)
+    write_markdown(output_dir / "skill_release_audit.md", report)
+    payload = report if args.json else {"status": report["status"], "summary": report["summary"], "blockers": report["blockers"]}
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 2 if report["status"] == "blocked" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
