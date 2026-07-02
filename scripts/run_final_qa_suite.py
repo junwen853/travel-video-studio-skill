@@ -22,6 +22,7 @@ ACCEPTED_STATUSES = {
     "longform_delivery_audit": {"passed", "passed_with_caveats", "passed_with_warnings"},
     "story_style_contract_audit": {"passed"},
     "audience_caption_contract_audit": {"passed"},
+    "subtitle_overlay_contract_audit": {"passed"},
     "title_bridge_contract_audit": {"passed", "passed_with_warnings"},
     "cover_title_contract_audit": {"passed"},
     "title_visual_proof_contract_audit": {"passed"},
@@ -400,6 +401,16 @@ def build_suite(args: argparse.Namespace) -> dict[str, Any]:
             (
                 "audience_caption_contract_audit",
                 [sys.executable, str(scripts / "audit_audience_caption_contract.py"), "--package-dir", str(package_dir)],
+                False,
+            ),
+            (
+                "subtitle_overlay_contract_audit",
+                [
+                    sys.executable,
+                    str(scripts / "audit_subtitle_overlay_contract.py"),
+                    "--package-dir",
+                    str(package_dir),
+                ],
                 False,
             ),
             (

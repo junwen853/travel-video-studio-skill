@@ -135,6 +135,7 @@ REQUIRED_SCRIPTS = [
     "audit_bgm_musicality_contract.py",
     "prepare_caption_story_plan.py",
     "prepare_subtitle_overlay_asset.py",
+    "audit_subtitle_overlay_contract.py",
     "prepare_orientation_repair_package.py",
     "prepare_visual_establishing_plan.py",
     "prepare_transition_bridge_plan.py",
@@ -319,6 +320,7 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
     bgm_selection = load_json(package_dir / "bgm_selection_package" / "bgm_selection_package.json") or {}
     bgm_musicality = load_json(package_dir / "bgm_musicality_contract_audit.json") or {}
     caption = load_json(package_dir / "caption_story_plan" / "caption_story_plan.json") or {}
+    subtitle_overlay = load_json(package_dir / "subtitle_overlay_contract_audit.json") or {}
     blueprint = load_json(package_dir / "resolve_timeline_blueprint.json") or {}
     orientation_repair = load_json(package_dir / "orientation_repair_package_report.json") or {}
     visual_establishing = load_json(package_dir / "visual_establishing_plan" / "visual_establishing_plan.json") or {}
@@ -797,6 +799,7 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
     )
 
     caption_summary = get_summary(caption)
+    subtitle_overlay_summary = get_summary(subtitle_overlay)
     subtitle_policy = blueprint.get("subtitleDeliveryPolicy") if isinstance(blueprint.get("subtitleDeliveryPolicy"), dict) else {}
     add_check(
         checks,
@@ -808,11 +811,21 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         and subtitle_policy.get("mode") == "resolve_overlay_video"
         and int(subtitle_policy.get("overlayTrack") or 0) == 3
         and int(subtitle_policy.get("overlayClipCount") or 0) >= 80
-        and (subtitle_policy.get("titleZoneSubtitlePolicy") or {}).get("mode") == "avoid_title_zones",
+        and (subtitle_policy.get("titleZoneSubtitlePolicy") or {}).get("mode") == "avoid_title_zones"
+        and subtitle_overlay.get("status") == "passed"
+        and int(subtitle_overlay_summary.get("renderedCueCount") or 0) >= 80
+        and int(subtitle_overlay_summary.get("overlayVideoCount") or 0) >= 80
+        and int(subtitle_overlay_summary.get("blueprintOverlayClipCountOnTrack") or 0) >= 80
+        and int(subtitle_overlay_summary.get("blueprintOverlayTrack") or 0) == 3
+        and int(subtitle_overlay_summary.get("subtitleTitleOverlapCount") or 0) == 0
+        and int(subtitle_overlay_summary.get("alphaProbeCount") or 0) == int(subtitle_overlay_summary.get("probedFileCount") or 0)
+        and int(subtitle_overlay_summary.get("audioStreamCount") or 0) == 0,
         {
             "captionPlanStatus": caption.get("status"),
             "captionSummary": caption_summary,
             "subtitleDeliveryPolicy": subtitle_policy,
+            "subtitleOverlayStatus": subtitle_overlay.get("status"),
+            "subtitleOverlaySummary": subtitle_overlay_summary,
             "v3Items": track_count(track_summary, "video", 3),
         },
     )

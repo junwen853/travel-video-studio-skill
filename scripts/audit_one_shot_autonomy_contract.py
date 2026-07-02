@@ -172,6 +172,19 @@ REPORT_SPECS: tuple[dict[str, Any], ...] = (
         "forbiddenWorkaround": "Do not leave internal edit reports, Skill notes, or delivery status in the viewer text.",
     },
     {
+        "reportId": "subtitle_overlay_contract_audit",
+        "path": "subtitle_overlay_contract_audit.json",
+        "accepted": {"passed"},
+        "priority": "P0",
+        "phase": "audio_caption",
+        "viewerSymptom": "Visible subtitles may exist as SRT/TXT but not actually appear as title-safe V3 overlay clips in Resolve.",
+        "ownerScript": "audit_subtitle_overlay_contract.py",
+        "requiredArtifact": "subtitle_overlay_contract_audit.json",
+        "command": "python3 <skill-dir>/scripts/prepare_subtitle_overlay_asset.py --package-dir <package> --update-blueprint && python3 <skill-dir>/scripts/audit_subtitle_overlay_contract.py --package-dir <package> --json",
+        "acceptanceEvidence": "Subtitle-overlay audit proves dense package-local alpha video overlays are on V3, audio-free, and title-zone safe.",
+        "forbiddenWorkaround": "Do not count sidecar-only SRT/TXT as visible subtitles unless the user explicitly requested sidecar delivery.",
+    },
+    {
         "reportId": "bgm_selection_package",
         "path": "bgm_selection_package/bgm_selection_package.json",
         "accepted": {"ready_with_materialized_bgm_selection_package"},
@@ -549,6 +562,15 @@ def metric_issues(report_id: str, summary: dict[str, Any]) -> list[str]:
     if report_id == "audience_caption_contract_audit":
         if as_int(summary.get("violationCount")) != 0:
             issues.append(f"violationCount is {summary.get('violationCount')}")
+    if report_id == "subtitle_overlay_contract_audit":
+        if as_int(summary.get("renderedCueCount")) < as_int(summary.get("minimumRenderedCues"), 80):
+            issues.append(f"renderedCueCount is {summary.get('renderedCueCount')}")
+        if as_int(summary.get("blueprintOverlayClipCountOnTrack")) < as_int(summary.get("minimumRenderedCues"), 80):
+            issues.append(f"blueprintOverlayClipCountOnTrack is {summary.get('blueprintOverlayClipCountOnTrack')}")
+        if as_int(summary.get("subtitleTitleOverlapCount")) != 0:
+            issues.append(f"subtitleTitleOverlapCount is {summary.get('subtitleTitleOverlapCount')}")
+        if as_int(summary.get("audioStreamCount")) != 0:
+            issues.append(f"audioStreamCount is {summary.get('audioStreamCount')}")
     if report_id == "bgm_selection_package":
         if as_int(summary.get("candidateCount")) <= 0:
             issues.append("candidateCount is 0")

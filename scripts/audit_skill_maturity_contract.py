@@ -110,6 +110,7 @@ REQUIRED_SCRIPTS = {
         "prepare_transition_bridge_plan.py",
         "prepare_caption_story_plan.py",
         "audit_audience_caption_contract.py",
+        "audit_subtitle_overlay_contract.py",
         "prepare_title_typography_plan.py",
         "prepare_title_typography_repair_plan.py",
         "audit_title_visual_proof_contract.py",
@@ -236,6 +237,7 @@ REQUIRED_SKILL_PATTERNS = {
     "transition_bridge_plan_rule": "prepare_transition_bridge_plan.py",
     "caption_story_plan_rule": "prepare_caption_story_plan.py",
     "audience_caption_contract_rule": "audience-facing travel-film text",
+    "subtitle_overlay_contract_rule": "audit_subtitle_overlay_contract.py",
     "title_typography_plan_rule": "prepare_title_typography_plan.py",
     "title_typography_repair_plan_rule": "prepare_title_typography_repair_plan.py",
     "cover_title_contract_rule": "audit_cover_title_contract.py",
@@ -1616,6 +1618,73 @@ def caption_story_plan_ready(evidence: dict[str, Any]) -> bool:
         and int(evidence.get("rowsWithDecisionFields") or 0) == chapter_rows
         and evidence.get("hasPassRubric") is True
         and evidence.get("hasRejectRubric") is True
+    )
+
+
+def subtitle_overlay_contract_evidence(package_dir: Path) -> dict[str, Any]:
+    path = package_dir / "subtitle_overlay_contract_audit.json"
+    data = load_json(path) or {}
+    summary = data.get("summary") if isinstance(data.get("summary"), dict) else {}
+    return {
+        "path": str(path),
+        "exists": path.exists(),
+        "status": data.get("status"),
+        "manifestStatus": summary.get("manifestStatus"),
+        "originalCueCount": summary.get("originalCueCount"),
+        "selectedCueCount": summary.get("selectedCueCount"),
+        "renderedCueCount": summary.get("renderedCueCount"),
+        "overlayVideoCount": summary.get("overlayVideoCount"),
+        "existingOverlayVideoCount": summary.get("existingOverlayVideoCount"),
+        "packageLocalOverlayVideoCount": summary.get("packageLocalOverlayVideoCount"),
+        "probedFileCount": summary.get("probedFileCount"),
+        "okProbeCount": summary.get("okProbeCount"),
+        "alphaProbeCount": summary.get("alphaProbeCount"),
+        "audioStreamCount": summary.get("audioStreamCount"),
+        "titlePolicyMode": summary.get("titlePolicyMode"),
+        "blueprintTitlePolicyMode": summary.get("blueprintTitlePolicyMode"),
+        "titleZoneCount": summary.get("titleZoneCount"),
+        "subtitleTitleOverlapCount": summary.get("subtitleTitleOverlapCount"),
+        "blueprintMode": summary.get("blueprintMode"),
+        "blueprintOverlayTrack": summary.get("blueprintOverlayTrack"),
+        "blueprintOverlayClipCount": summary.get("blueprintOverlayClipCount"),
+        "blueprintOverlayClipCountOnTrack": summary.get("blueprintOverlayClipCountOnTrack"),
+        "wrongTrackClipCount": summary.get("wrongTrackClipCount"),
+        "badAudioClipCount": summary.get("badAudioClipCount"),
+        "missingBlueprintPathCount": summary.get("missingBlueprintPathCount"),
+        "minimumOriginalCues": summary.get("minimumOriginalCues"),
+        "minimumRenderedCues": summary.get("minimumRenderedCues"),
+    }
+
+
+def subtitle_overlay_contract_ready(evidence: dict[str, Any]) -> bool:
+    min_original = int(evidence.get("minimumOriginalCues") or 90)
+    min_rendered = int(evidence.get("minimumRenderedCues") or 80)
+    probed = int(evidence.get("probedFileCount") or 0)
+    return (
+        evidence.get("exists")
+        and evidence.get("status") == "passed"
+        and evidence.get("manifestStatus") == "passed"
+        and int(evidence.get("originalCueCount") or 0) >= min_original
+        and int(evidence.get("selectedCueCount") or 0) >= min_rendered
+        and int(evidence.get("renderedCueCount") or 0) >= min_rendered
+        and int(evidence.get("overlayVideoCount") or 0) >= min_rendered
+        and int(evidence.get("existingOverlayVideoCount") or 0) == int(evidence.get("overlayVideoCount") or -1)
+        and int(evidence.get("packageLocalOverlayVideoCount") or 0) == int(evidence.get("overlayVideoCount") or -1)
+        and probed > 0
+        and int(evidence.get("okProbeCount") or 0) == probed
+        and int(evidence.get("alphaProbeCount") or 0) == probed
+        and int(evidence.get("audioStreamCount") or 0) == 0
+        and evidence.get("titlePolicyMode") == "avoid_title_zones"
+        and evidence.get("blueprintTitlePolicyMode") == "avoid_title_zones"
+        and int(evidence.get("titleZoneCount") or 0) >= 1
+        and int(evidence.get("subtitleTitleOverlapCount") or 0) == 0
+        and evidence.get("blueprintMode") == "resolve_overlay_video"
+        and int(evidence.get("blueprintOverlayTrack") or 0) == 3
+        and int(evidence.get("blueprintOverlayClipCount") or 0) >= min_rendered
+        and int(evidence.get("blueprintOverlayClipCountOnTrack") or 0) >= min_rendered
+        and int(evidence.get("wrongTrackClipCount") or 0) == 0
+        and int(evidence.get("badAudioClipCount") or 0) == 0
+        and int(evidence.get("missingBlueprintPathCount") or 0) == 0
     )
 
 
@@ -9074,6 +9143,13 @@ def build_report(package_dir: Path, skill_dir: Path, args: argparse.Namespace) -
         "Caption story plan proactively turns sparse-subtitle/no-voiceover feedback into dense TXT/SRT rows",
         caption_story_plan_ready(caption_plan_evidence),
         caption_plan_evidence,
+    )
+    subtitle_overlay_evidence = subtitle_overlay_contract_evidence(package_dir)
+    add_check(
+        checks,
+        "Subtitle overlay contract proves dense captions are real V3 alpha clips with title-zone suppression",
+        subtitle_overlay_contract_ready(subtitle_overlay_evidence),
+        subtitle_overlay_evidence,
     )
     title_plan_evidence = title_typography_plan_evidence(package_dir)
     add_check(

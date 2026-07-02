@@ -325,16 +325,23 @@ def build_report(package_dir: Path) -> dict[str, Any]:
     caption_summary = summary_of(caption)
     text_export = resolve_inside_package(package_dir, caption_summary.get("textOnlyNarrationExport"))
     audience = load_json(package_dir / "audience_caption_contract_audit.json") or {}
+    subtitle_overlay = load_json(package_dir / "subtitle_overlay_contract_audit.json") or {}
+    subtitle_overlay_summary = summary_of(subtitle_overlay)
     add_gate(
         gates,
-        "Captions and TXT narration are dense and audience-facing",
+        "Captions and TXT narration are dense, audience-facing, and visibly materialized",
         caption.get("status") == "ready_with_dense_caption_plan"
         and as_float(caption_summary.get("cuesPerMinute")) >= 3.0
         and as_int(caption_summary.get("subtitleCueCount")) >= 1
         and bool(text_export and text_export.exists())
         and audience.get("status") == "passed"
         and as_int(audience.get("checkedFileCount")) >= 1
-        and as_int(audience.get("violationCount")) == 0,
+        and as_int(audience.get("violationCount")) == 0
+        and subtitle_overlay.get("status") == "passed"
+        and as_int(subtitle_overlay_summary.get("renderedCueCount")) >= as_int(subtitle_overlay_summary.get("minimumRenderedCues"), 80)
+        and as_int(subtitle_overlay_summary.get("blueprintOverlayClipCountOnTrack")) >= as_int(subtitle_overlay_summary.get("minimumRenderedCues"), 80)
+        and as_int(subtitle_overlay_summary.get("subtitleTitleOverlapCount")) == 0
+        and as_int(subtitle_overlay_summary.get("audioStreamCount")) == 0,
         {
             "captionStatus": caption.get("status"),
             "subtitleCueCount": caption_summary.get("subtitleCueCount"),
@@ -344,6 +351,8 @@ def build_report(package_dir: Path) -> dict[str, Any]:
             "audienceStatus": audience.get("status"),
             "checkedFileCount": audience.get("checkedFileCount"),
             "violationCount": audience.get("violationCount"),
+            "subtitleOverlayStatus": subtitle_overlay.get("status"),
+            "subtitleOverlaySummary": subtitle_overlay_summary,
         },
     )
 

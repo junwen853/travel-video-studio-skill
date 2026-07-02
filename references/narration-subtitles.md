@@ -63,9 +63,13 @@ Run:
 ```bash
 python3 <skill-dir>/scripts/prepare_caption_story_plan.py --package-dir <package>
 python3 <skill-dir>/scripts/audit_audience_caption_contract.py --package-dir <package>
+python3 <skill-dir>/scripts/prepare_subtitle_overlay_asset.py --package-dir <package> --update-blueprint
+python3 <skill-dir>/scripts/audit_subtitle_overlay_contract.py --package-dir <package>
 ```
 
 This plan and audit must exist before subtitle overlay generation or maturity claims. The plan writes `caption_story_plan/caption_story_plan.json`, `.md`, and `text_only_narration_export.txt`. The TXT export must contain only audience-facing narration/caption lines, not package metadata or policy notes. The plan records full-film and per-chapter cue targets, actual cue count, cues/minute, longest subtitle gap, title-zone suppression policy, no-voiceover/TXT/SRT policy, caption functions, rewrite decision fields, and a pass/reject rubric. If it reports `needs_caption_expansion` or `blocked_editor_facing_caption_text`, add or rewrite the SRT/TXT before rendering.
+
+For visible-subtitle deliveries, the overlay contract must pass after overlay generation and before Resolve preflight/final QA. It proves dense SRT cues became package-local alpha overlay video files, V3 blueprint clips have source audio disabled, and title zones have zero subtitle overlap unless the user explicitly allowed captions over titles.
 
 ## Audio QA
 
