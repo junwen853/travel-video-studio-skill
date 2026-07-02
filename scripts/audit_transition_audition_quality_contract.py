@@ -43,6 +43,30 @@ def as_float(value: Any, default: float = 0.0) -> float:
         return default
 
 
+def has_number(value: Any) -> bool:
+    try:
+        float(value)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def cutpoint_has_bgm_cue_evidence(cutpoint: dict[str, Any]) -> bool:
+    return (
+        cutpoint.get("hasBgmPhraseCueEvidence") is True
+        or bool(clean(cutpoint.get("bgmPhraseCue")))
+        or has_number(cutpoint.get("bgmPhraseIndex"))
+        or has_number(cutpoint.get("bgmHitSeconds"))
+        or has_number(cutpoint.get("bgmCueBoundarySeconds"))
+    )
+
+
+def cutpoint_has_bgm_offset_evidence(cutpoint: dict[str, Any]) -> bool:
+    if not has_number(cutpoint.get("bgmHitFrameOffset")) or not has_number(cutpoint.get("bgmHitToleranceFrames")):
+        return False
+    return abs(as_float(cutpoint.get("bgmHitFrameOffset"))) <= max(0.0, as_float(cutpoint.get("bgmHitToleranceFrames")))
+
+
 def safety() -> dict[str, bool]:
     return {
         "writesResolve": False,
@@ -153,6 +177,10 @@ def audit_row(row: dict[str, Any], package_dir: Path, args: argparse.Namespace) 
         issues.append("cutpoint_plan_not_ready")
     if cutpoint.get("bgmHitAligned") is not True:
         issues.append("cutpoint_missing_bgm_hit_alignment")
+    if not cutpoint_has_bgm_offset_evidence(cutpoint):
+        issues.append("cutpoint_missing_numeric_bgm_hit_offset_evidence")
+    if not cutpoint_has_bgm_cue_evidence(cutpoint):
+        issues.append("cutpoint_missing_bgm_phrase_cue_evidence")
     if as_int(cutpoint.get("landingHoldFrames")) < (10 if cutpoint.get("importantBoundary") else 6):
         issues.append("cutpoint_landing_hold_too_short")
     if cutpoint.get("handlesReady") is not True:
@@ -301,6 +329,8 @@ def build_report(package_dir: Path, args: argparse.Namespace) -> dict[str, Any]:
         "rowsWithMotionDirectionMatch": sum(1 for row in audited if (row.get("motionExecution") or {}).get("motionDirectionRequired") is not True or (row.get("motionExecution") or {}).get("motionDirectionMatch") is True),
         "rowsWithCutpoint": sum(1 for row in audited if (row.get("cutpoint") or {}).get("ready") is True),
         "rowsWithCutpointBgm": sum(1 for row in audited if (row.get("cutpoint") or {}).get("bgmHitAligned") is True),
+        "rowsWithCutpointBgmCueEvidence": sum(1 for row in audited if cutpoint_has_bgm_cue_evidence(row.get("cutpoint") or {})),
+        "rowsWithCutpointBgmOffsetEvidence": sum(1 for row in audited if cutpoint_has_bgm_offset_evidence(row.get("cutpoint") or {})),
         "rowsWithCutpointLanding": sum(1 for row in audited if as_int((row.get("cutpoint") or {}).get("landingHoldFrames")) >= (10 if (row.get("cutpoint") or {}).get("importantBoundary") else 6)),
         "rowsWithCutpointHandles": sum(1 for row in audited if (row.get("cutpoint") or {}).get("handlesReady") is True),
         "rowsWithActionAnchor": sum(1 for row in audited if (row.get("actionAnchor") or {}).get("ready") is True),
@@ -341,6 +371,8 @@ def build_report(package_dir: Path, args: argparse.Namespace) -> dict[str, Any]:
             "motionExecutionRequired": True,
             "sensoryContinuityRequired": True,
             "threeBeatBgmHitCaptionQuietRequired": True,
+            "bgmHitNeedsConcreteCueEvidence": True,
+            "bgmHitOffsetToleranceRequired": True,
             "auditionClipsMustBePackageLocal": True,
             "auditionClipsMustBeMuted": bool(args.require_no_audio),
             "ffprobeEvidenceRequired": True,
@@ -378,6 +410,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
                 f"- Status: `{row.get('status')}`",
                 f"- Clip: `{row.get('auditionClip')}`",
                 f"- Motion execution: `{(row.get('motionExecution') or {}).get('status')}` / `{(row.get('motionExecution') or {}).get('choreographyFamily')}` / `{(row.get('motionExecution') or {}).get('resolveKeyframeEffect')}`",
+                f"- BGM hit evidence: cue=`{(row.get('cutpoint') or {}).get('bgmPhraseCue')}` phrase=`{(row.get('cutpoint') or {}).get('bgmPhraseIndex')}` hit=`{(row.get('cutpoint') or {}).get('bgmHitSeconds')}` offset=`{(row.get('cutpoint') or {}).get('bgmHitFrameOffset')}` tolerance=`{(row.get('cutpoint') or {}).get('bgmHitToleranceFrames')}`",
                 f"- Sensory continuity: `{(row.get('sensoryContinuity') or {}).get('status')}` / channels `{(row.get('sensoryContinuity') or {}).get('cueChannelCount')}` of `{(row.get('sensoryContinuity') or {}).get('requiredCueChannelCount')}`",
                 f"- Duration: `{probe.get('durationSeconds')}`",
                 f"- Size: `{probe.get('width')}x{probe.get('height')}`",
@@ -392,6 +425,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             "## Contract",
             "- Important transition auditions must be playable package-local MP4s.",
             "- Auditions are muted visual proof; source-camera audio in audition files is blocked.",
+            "- BGM-hit claims must include concrete cue/phrase evidence and numeric hit offset/tolerance.",
             "- Passing this contract does not replace final Resolve render QA; it proves pre-Resolve transition flow is inspectable.",
         ]
     )

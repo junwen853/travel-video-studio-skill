@@ -2319,6 +2319,14 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         )
         and (
             int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
+            or int(transition_audition_quality_summary.get("rowsWithCutpointBgmCueEvidence") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
+        )
+        and (
+            int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
+            or int(transition_audition_quality_summary.get("rowsWithCutpointBgmOffsetEvidence") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
+        )
+        and (
+            int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
             or int(transition_audition_quality_summary.get("rowsWithCutpointLanding") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
         )
         and (
@@ -2977,6 +2985,14 @@ def build_report(package_dir: Path, skill_dir: Path) -> dict[str, Any]:
         and (
             int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
             or int(transition_audition_quality_summary.get("rowsWithMotionExecution") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
+        )
+        and (
+            int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
+            or int(transition_audition_quality_summary.get("rowsWithCutpointBgmCueEvidence") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
+        )
+        and (
+            int(transition_storyboard_summary.get("importantBoundaryCount") or 0) == 0
+            or int(transition_audition_quality_summary.get("rowsWithCutpointBgmOffsetEvidence") or 0) >= int(transition_storyboard_summary.get("importantBoundaryCount") or 0)
         )
         and int(transition_audition_visual_proof_summary.get("rowsWithFrameProof") or 0) >= int(transition_audition_visual_proof_summary.get("auditionVisualRowCount") or 0)
         and int(transition_audition_visual_proof_summary.get("rowsWithDistinctEndpointFrames") or 0) >= int(transition_audition_visual_proof_summary.get("auditionVisualRowCount") or 0)

@@ -258,6 +258,8 @@ Treat strong transitions as needing aftercare: `audit_transition_continuity_rehe
 
 Treat transition auditions as role-separated proof, not only ordered MP4s: `audit_transition_audition_role_integrity_contract.py` must block when outgoing, bridge/motion, and landing segments reuse the same rendered file or same source window. Important route/title/time-jump boundaries need a bridge/motion source window that is distinct from both endpoints before storyboard, Resolve apply, V14, or maturity can pass.
 
+Treat BGM-hit transition auditions as evidence-bound, not boolean claims: `prepare_transition_audition_packet.py --build-clips` must carry concrete BGM cue or phrase evidence plus numeric hit offset/tolerance into each audition row, and `audit_transition_audition_quality_contract.py` must block when a row only says `bgmHitAligned=true` without cue, phrase, hit-second, or offset/tolerance proof.
+
 Treat bridge-sequence repair rows as blockers, not as acceptable polish notes: `prepare_bridge_sequence_plan.py` may claim `ready_with_bridge_sequence_plan` only when `missingBeatRowCount == 0`, `repairRowCount == 0`, `blockingBridgeSequenceIssueCount == 0`, and every required beat has local candidate evidence or an approved verified fallback.
 
 Treat bridge-sequence source diversity as part of the edit, not metadata: `prepare_bridge_sequence_blueprint.py` and `audit_bridge_sequence_application_contract.py` must block if a 2-5 shot bridge repeats one clip across most beats or repeats the same source on adjacent beats, because that reads as AI filler instead of a route/title/day-change bridge.

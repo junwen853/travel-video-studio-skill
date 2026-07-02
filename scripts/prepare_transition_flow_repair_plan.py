@@ -260,6 +260,17 @@ ISSUE_ACTIONS: list[tuple[tuple[str, ...], dict[str, str]]] = [
         },
     ),
     (
+        ("bgm phrase cue", "phrase cue", "bgm cue", "cue evidence", "hit offset", "hit tolerance", "numeric bgm hit", "bgm phrase evidence"),
+        {
+            "ownerScript": "prepare_bgm_phrase_blueprint.py",
+            "requiredArtifact": "bgm_phrase_blueprint/bgm_phrase_blueprint_report.json",
+            "command": "python3 <skill-dir>/scripts/prepare_bgm_phrase_blueprint.py --package-dir <package> --json",
+            "repairType": "restore_bgm_phrase_hit_evidence",
+            "requiredAction": "Regenerate BGM phrase rows and transition cue metadata, then rebuild transition execution, audition packet, and audition quality evidence so hit timing is proven by cue plus numeric offset/tolerance.",
+            "acceptanceEvidence": "BGM phrase blueprint, transition cutpoint, audition packet, audition quality, storyboard, V14, and maturity audits pass with concrete cue and offset/tolerance evidence.",
+        },
+    ),
+    (
         ("cutpoint", "bgm hit", "landing hold", "handle", "title-safe", "quiet zone", "microstructure"),
         {
             "ownerScript": "prepare_transition_execution_blueprint.py",

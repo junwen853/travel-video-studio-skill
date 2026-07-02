@@ -128,6 +128,11 @@ def motion_execution_for(row_index: int, transition_by_row: dict[int, dict[str, 
     return motion if isinstance(motion, dict) else {}
 
 
+def transition_for(row_index: int, transition_by_row: dict[int, dict[str, Any]]) -> dict[str, Any]:
+    transition = transition_by_row.get(row_index) if isinstance(transition_by_row.get(row_index), dict) else {}
+    return transition if isinstance(transition, dict) else {}
+
+
 def cutpoint_for(row_index: int, transition_by_row: dict[int, dict[str, Any]]) -> dict[str, Any]:
     transition = transition_by_row.get(row_index) if isinstance(transition_by_row.get(row_index), dict) else {}
     cutpoint = transition.get("transitionCutpointPlan") if isinstance(transition.get("transitionCutpointPlan"), dict) else {}
@@ -199,7 +204,24 @@ def motion_execution_summary(motion: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def cutpoint_summary(cutpoint: dict[str, Any]) -> dict[str, Any]:
+def bgm_hit_evidence(transition: dict[str, Any]) -> dict[str, Any]:
+    phrase = transition.get("bgmPhraseCandidate") if isinstance(transition.get("bgmPhraseCandidate"), dict) else {}
+    bgm_sync = transition.get("bgmSync") if isinstance(transition.get("bgmSync"), dict) else {}
+    selected_recipe = transition.get("selectedRecipe") if isinstance(transition.get("selectedRecipe"), dict) else {}
+    phrase_index = phrase.get("phraseIndex") if phrase.get("phraseIndex") is not None else bgm_sync.get("phraseIndex")
+    hit_seconds = selected_recipe.get("bgmHitSeconds") if selected_recipe.get("bgmHitSeconds") is not None else bgm_sync.get("hitSeconds")
+    cue = clean(transition.get("bgmPhraseCue") or phrase.get("cue") or bgm_sync.get("cue"), 500)
+    return {
+        "bgmPhraseCue": cue,
+        "bgmPhraseIndex": phrase_index,
+        "bgmHitSeconds": hit_seconds,
+        "bgmCueBoundarySeconds": phrase.get("boundarySeconds") if phrase.get("boundarySeconds") is not None else bgm_sync.get("boundarySeconds"),
+        "hasBgmPhraseCueEvidence": bool(cue) or phrase_index is not None or hit_seconds is not None,
+    }
+
+
+def cutpoint_summary(cutpoint: dict[str, Any], transition: dict[str, Any]) -> dict[str, Any]:
+    evidence = bgm_hit_evidence(transition)
     return {
         "status": cutpoint.get("status"),
         "ready": cutpoint.get("status") == "ready_with_transition_cutpoint_plan",
@@ -209,6 +231,8 @@ def cutpoint_summary(cutpoint: dict[str, Any]) -> dict[str, Any]:
         "handlesReady": cutpoint.get("handlesReady"),
         "bgmHitAligned": cutpoint.get("bgmHitAligned"),
         "bgmHitFrameOffset": cutpoint.get("bgmHitFrameOffset"),
+        "bgmHitToleranceFrames": cutpoint.get("bgmHitToleranceFrames"),
+        **evidence,
         "titleSubtitleQuietZoneReady": cutpoint.get("titleSubtitleQuietZoneReady"),
         "bgmOnlyNoSourceVoice": cutpoint.get("bgmOnlyNoSourceVoice"),
         "importantBoundary": cutpoint.get("importantBoundary"),
@@ -413,10 +437,11 @@ def build_row(
     row_index = as_int(row.get("rowIndex"))
     category = clean(row.get("boundaryCategory")).lower()
     samples = ordered_samples(row, package_dir, bridge_by_row)
+    transition = transition_for(row_index, transition_by_row)
     motion_execution = motion_execution_for(row_index, transition_by_row)
     motion_summary = motion_execution_summary(motion_execution)
     cutpoint = cutpoint_for(row_index, transition_by_row)
-    cutpoint_row_summary = cutpoint_summary(cutpoint)
+    cutpoint_row_summary = cutpoint_summary(cutpoint, transition)
     action_anchor = action_anchor_for(row_index, transition_by_row)
     action_anchor_row_summary = action_anchor_summary(action_anchor)
     sensory_continuity = sensory_continuity_for(row_index, transition_by_row)
@@ -432,6 +457,8 @@ def build_row(
         issues.append("missing_transition_cutpoint_plan")
     elif cutpoint.get("status") != "ready_with_transition_cutpoint_plan":
         issues.append("transition_cutpoint_plan_not_ready_for_audition")
+    elif not cutpoint_row_summary.get("hasBgmPhraseCueEvidence"):
+        issues.append("transition_cutpoint_missing_bgm_phrase_cue_evidence")
     if not action_anchor:
         issues.append("missing_transition_action_anchor_plan")
     elif action_anchor.get("status") != "ready_with_transition_action_anchor_plan":
@@ -514,9 +541,10 @@ def write_row_markdown(path: Path, row: dict[str, Any]) -> None:
         f"Purpose: `{row.get('storyboardPurpose')}`",
         f"From: `{row.get('fromSourceName')}`",
         f"To: `{row.get('toSourceName')}`",
-        f"Motion execution: `{(row.get('motionExecution') or {}).get('status')}` / `{(row.get('motionExecution') or {}).get('choreographyFamily')}` / `{(row.get('motionExecution') or {}).get('resolveKeyframeEffect')}`",
-        f"Bridge/motion action: {(row.get('motionExecution') or {}).get('bridgeOrMotionAction')}",
-        f"Sensory continuity: `{(row.get('sensoryContinuity') or {}).get('status')}` / channels `{(row.get('sensoryContinuity') or {}).get('cueChannelCount')}` of `{(row.get('sensoryContinuity') or {}).get('requiredCueChannelCount')}`",
+            f"Motion execution: `{(row.get('motionExecution') or {}).get('status')}` / `{(row.get('motionExecution') or {}).get('choreographyFamily')}` / `{(row.get('motionExecution') or {}).get('resolveKeyframeEffect')}`",
+            f"Bridge/motion action: {(row.get('motionExecution') or {}).get('bridgeOrMotionAction')}",
+            f"BGM hit evidence: cue `{(row.get('cutpoint') or {}).get('bgmPhraseCue')}` phrase `{(row.get('cutpoint') or {}).get('bgmPhraseIndex')}` offset `{(row.get('cutpoint') or {}).get('bgmHitFrameOffset')}` tolerance `{(row.get('cutpoint') or {}).get('bgmHitToleranceFrames')}`",
+            f"Sensory continuity: `{(row.get('sensoryContinuity') or {}).get('status')}` / channels `{(row.get('sensoryContinuity') or {}).get('cueChannelCount')}` of `{(row.get('sensoryContinuity') or {}).get('requiredCueChannelCount')}`",
         f"Audition: `{row.get('auditionClip')}`",
         "",
         "## Samples",
@@ -631,6 +659,13 @@ def build_report(package_dir: Path, args: argparse.Namespace) -> dict[str, Any]:
         "rowsWithMotionDirectionMatch": sum(1 for row in audition_rows if (row.get("motionExecution") or {}).get("motionDirectionRequired") is not True or (row.get("motionExecution") or {}).get("motionDirectionMatch") is True),
         "rowsWithCutpoint": sum(1 for row in audition_rows if (row.get("cutpoint") or {}).get("ready") is True),
         "rowsWithCutpointBgm": sum(1 for row in audition_rows if (row.get("cutpoint") or {}).get("bgmHitAligned") is True),
+        "rowsWithCutpointBgmCueEvidence": sum(1 for row in audition_rows if (row.get("cutpoint") or {}).get("hasBgmPhraseCueEvidence") is True),
+        "rowsWithCutpointBgmOffsetEvidence": sum(
+            1
+            for row in audition_rows
+            if (row.get("cutpoint") or {}).get("bgmHitFrameOffset") is not None
+            and (row.get("cutpoint") or {}).get("bgmHitToleranceFrames") is not None
+        ),
         "rowsWithCutpointLanding": sum(1 for row in audition_rows if as_int((row.get("cutpoint") or {}).get("landingHoldFrames")) >= (10 if (row.get("cutpoint") or {}).get("importantBoundary") else 6)),
         "rowsWithCutpointHandles": sum(1 for row in audition_rows if (row.get("cutpoint") or {}).get("handlesReady") is True),
         "rowsWithActionAnchor": sum(1 for row in audition_rows if (row.get("actionAnchor") or {}).get("ready") is True),
@@ -687,6 +722,7 @@ def build_report(package_dir: Path, args: argparse.Namespace) -> dict[str, Any]:
             "sourceAudioStrippedWithFfmpegAn": True,
             "sourceFootageReadOnly": True,
             "packageLocalEvidence": True,
+            "bgmHitCueAndOffsetEvidenceRequired": True,
         },
         "safety": safety(),
     }

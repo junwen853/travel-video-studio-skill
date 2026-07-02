@@ -7985,6 +7985,8 @@ def transition_audition_packet_evidence(package_dir: Path) -> dict[str, Any]:
         "rowsWithMotionDirectionMatch": summary.get("rowsWithMotionDirectionMatch"),
         "rowsWithCutpoint": summary.get("rowsWithCutpoint"),
         "rowsWithCutpointBgm": summary.get("rowsWithCutpointBgm"),
+        "rowsWithCutpointBgmCueEvidence": summary.get("rowsWithCutpointBgmCueEvidence"),
+        "rowsWithCutpointBgmOffsetEvidence": summary.get("rowsWithCutpointBgmOffsetEvidence"),
         "rowsWithCutpointLanding": summary.get("rowsWithCutpointLanding"),
         "rowsWithCutpointHandles": summary.get("rowsWithCutpointHandles"),
         "rowsWithActionAnchor": summary.get("rowsWithActionAnchor"),
@@ -8019,6 +8021,8 @@ def transition_audition_packet_ready(evidence: dict[str, Any]) -> bool:
         and (important_rows == 0 or int(evidence.get("rowsWithMotionDirectionMatch") or 0) >= important_rows)
         and (important_rows == 0 or int(evidence.get("rowsWithCutpoint") or 0) >= important_rows)
         and (important_rows == 0 or int(evidence.get("rowsWithCutpointBgm") or 0) >= important_rows)
+        and (important_rows == 0 or int(evidence.get("rowsWithCutpointBgmCueEvidence") or 0) >= important_rows)
+        and (important_rows == 0 or int(evidence.get("rowsWithCutpointBgmOffsetEvidence") or 0) >= important_rows)
         and (important_rows == 0 or int(evidence.get("rowsWithCutpointLanding") or 0) >= important_rows)
         and (important_rows == 0 or int(evidence.get("rowsWithCutpointHandles") or 0) >= important_rows)
         and (important_rows == 0 or int(evidence.get("rowsWithActionAnchor") or 0) >= important_rows)
