@@ -21,7 +21,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Audits the v0.1.2 baseline before release so the original Parallel World full-review, cover/hero title, title typography, and private-artifact cleanup lessons cannot regress while newer V14 gates are added.
 - Runs a portable Skill release audit before publishing so frontmatter, required release-gate files, Python compilation, v0.1.2 baseline preservation, and trip-generalization are checked in one command.
 - Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
-- Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus no-GUI Jianying/CapCut app readiness.
+- Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus no-GUI Jianying/CapCut app readiness across system, user, and Spotlight application locations.
 - Audits DaVinci Resolve writeability without writing timelines, catching states where the API is reachable but a foreground modal or hidden project-library state blocks project/timeline creation.
 - Separates Jianying/CapCut handoff readiness from actual in-app TTS/export proof, requiring completed `guiProofPendingFields`, `exportFileMatchesChecklist=true`, GUI export readback, and explicit `--export-origin gui` before any success claim.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, BGM assets, and a machine-readable `gui_smoke_checklist.json` while explicitly not claiming a direct Jianying API.
@@ -121,9 +121,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.159.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.159/travel-video-studio-skill-v0.1.159.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.159.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.160.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.160/travel-video-studio-skill-v0.1.160.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.160.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -230,7 +230,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/audit_jianying_tts_export_re
   --json
 ```
 
-The handoff package writes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md`; use those proof fields when a GUI operator imports media, generates in-app TTS, and exports a test render. The no-material smoke and matrix surface `guiProofPendingFields` and `exportFileMatchesChecklist`; pending fields must be empty and the supplied export must match the checklist `exportFile` before a Jianying/CapCut TTS/export claim is valid. After a real Jianying/CapCut GUI export, rerun the readiness audit with both `--export-file <mp4>` and `--export-origin gui`. A synthetic fixture, Resolve export, or arbitrary MP4 must not be counted as Jianying TTS/export proof.
+The handoff package writes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md`; use those proof fields when a GUI operator imports media, generates in-app TTS, and exports a test render. The no-material smoke and matrix surface `guiProofPendingFields` and `exportFileMatchesChecklist`; pending fields must be empty and the supplied export must match the checklist `exportFile` before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, rerun the readiness audit with both `--export-file <mp4>` and `--export-origin gui`. A synthetic fixture, Resolve export, or arbitrary MP4 must not be counted as Jianying TTS/export proof.
 
 For an optional local reference film:
 
@@ -438,7 +438,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.159 \
+  --expected-version v0.1.160 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \

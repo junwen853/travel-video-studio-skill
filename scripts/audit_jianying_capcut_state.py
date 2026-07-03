@@ -16,10 +16,19 @@ APP_DIRS = [
     Path("/Applications"),
     Path.home() / "Applications",
     Path("/System/Applications"),
+    Path("/System/Volumes/Data/Applications"),
 ]
 
 NAME_TOKENS = ("剪映", "Jianying", "CapCut", "Cap Cut")
 BUNDLE_ID_TOKENS = ("jianying", "capcut", "lemon.lv", "bytedance")
+KNOWN_APP_NAMES = (
+    "CapCut.app",
+    "Cap Cut.app",
+    "Jianying.app",
+    "JianyingPro.app",
+    "剪映.app",
+    "剪映专业版.app",
+)
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -27,18 +36,49 @@ def write_json(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def search_roots() -> list[Path]:
+    roots: list[Path] = []
+    for root in APP_DIRS:
+        if root.exists():
+            roots.append(root)
+    users_root = Path("/Users")
+    if users_root.exists():
+        for user_dir in sorted(users_root.iterdir()):
+            if user_dir.name.startswith("."):
+                continue
+            app_dir = user_dir / "Applications"
+            if app_dir.exists() and app_dir not in roots:
+                roots.append(app_dir)
+    seen: set[str] = set()
+    unique_roots: list[Path] = []
+    for root in roots:
+        key = str(root)
+        if key not in seen:
+            seen.add(key)
+            unique_roots.append(root)
+    return unique_roots
+
+
+def add_candidate(path: Path, candidates: list[Path], seen: set[str]) -> None:
+    if not path.exists() or not path.is_dir():
+        return
+    real = str(path.resolve())
+    if real not in seen:
+        seen.add(real)
+        candidates.append(path.resolve())
+
+
 def candidate_app_paths() -> list[Path]:
     seen: set[str] = set()
     candidates: list[Path] = []
-    for app_dir in APP_DIRS:
+    for app_dir in search_roots():
         if not app_dir.exists():
             continue
+        for app_name in KNOWN_APP_NAMES:
+            add_candidate(app_dir / app_name, candidates, seen)
         for path in sorted(app_dir.glob("*.app")):
             if any(token.lower() in path.name.lower() for token in NAME_TOKENS):
-                real = str(path.resolve())
-                if real not in seen:
-                    seen.add(real)
-                    candidates.append(path.resolve())
+                add_candidate(path, candidates, seen)
     try:
         result = subprocess.run(
             [
@@ -51,11 +91,7 @@ def candidate_app_paths() -> list[Path]:
         )
         for line in result.stdout.splitlines():
             path = Path(line.strip())
-            if path.exists():
-                real = str(path.resolve())
-                if real not in seen:
-                    seen.add(real)
-                    candidates.append(path.resolve())
+            add_candidate(path, candidates, seen)
     except FileNotFoundError:
         pass
     return candidates
@@ -179,6 +215,8 @@ def build_report(require_installed: bool = False) -> dict[str, Any]:
         "summary": {
             "installed": app_count > 0,
             "appCount": app_count,
+            "searchRoots": [str(root) for root in search_roots()],
+            "knownAppNames": list(KNOWN_APP_NAMES),
             "readableMetadataCount": len(metadata_readable),
             "executableAppCount": len(executable_apps),
             "passed": sum(1 for check in checks if check["status"] == "passed"),

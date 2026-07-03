@@ -141,7 +141,12 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         output_dir=str(output_dir / "no_material_editor_smoke"),
         duration_seconds=args.duration_seconds,
         overwrite=True,
-        require_resolve_reachable=args.require_resolve_reachable or args.apply_resolve_live_write or args.apply_resolve_delivery_structure,
+        require_resolve_reachable=(
+            args.require_resolve_reachable
+            or args.apply_resolve_live_write
+            or args.apply_resolve_delivery_structure
+            or args.apply_resolve_render_settings
+        ),
         require_jianying=args.require_jianying,
         json=True,
     )
@@ -227,7 +232,12 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
 
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
-        if args.apply_resolve_live_write or args.apply_resolve_delivery_structure or args.require_resolve_reachable:
+        if (
+            args.apply_resolve_live_write
+            or args.apply_resolve_delivery_structure
+            or args.apply_resolve_render_settings
+            or args.require_resolve_reachable
+        ):
             blockers.extend(f"{prefix}: {item}" for item in resolve_writeability_report.get("blockers", []))
         else:
             warnings.extend(f"{prefix}: {item}" for item in resolve_writeability_report.get("blockers", []))
