@@ -31,6 +31,7 @@ REQUIRED_FILES = {
     "jianying_capcut_state": "scripts/audit_jianying_capcut_state.py",
     "jianying_handoff": "scripts/prepare_jianying_handoff_package.py",
     "jianying_handoff_contract": "scripts/audit_jianying_handoff_contract.py",
+    "jianying_tts_export_readiness": "scripts/audit_jianying_tts_export_readiness.py",
     "editor_delivery_matrix": "scripts/run_editor_delivery_matrix.py",
     "no_material_editor_smoke": "scripts/run_no_material_editor_smoke.py",
     "resolve_live_write_smoke": "scripts/run_resolve_live_write_smoke.py",
@@ -49,6 +50,7 @@ INTEGRATION_TOKENS = {
         "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "audit_jianying_handoff_contract.py",
+        "audit_jianying_tts_export_readiness.py",
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
@@ -63,6 +65,7 @@ INTEGRATION_TOKENS = {
         "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "audit_jianying_handoff_contract.py",
+        "audit_jianying_tts_export_readiness.py",
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
@@ -76,6 +79,7 @@ INTEGRATION_TOKENS = {
         "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "audit_jianying_handoff_contract.py",
+        "audit_jianying_tts_export_readiness.py",
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
@@ -89,6 +93,7 @@ INTEGRATION_TOKENS = {
         "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "audit_jianying_handoff_contract.py",
+        "audit_jianying_tts_export_readiness.py",
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
@@ -360,7 +365,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.149; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.150; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 

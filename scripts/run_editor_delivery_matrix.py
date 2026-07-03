@@ -230,6 +230,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingInstalled": (((no_material_report.get("editorIntegration") or {}).get("jianyingState") or {}).get("summary") or {}).get("installed"),
             "jianyingHandoffStatus": (no_material_report.get("jianyingHandoff") or {}).get("status"),
             "jianyingHandoffContractStatus": (no_material_report.get("jianyingHandoffContract") or {}).get("status"),
+            "jianyingTtsExportReadinessStatus": (no_material_report.get("jianyingTtsExportReadiness") or {}).get("status"),
             "blockers": len(blockers),
             "warnings": len(warnings),
         },

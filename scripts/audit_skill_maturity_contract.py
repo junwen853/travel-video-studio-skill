@@ -46,6 +46,7 @@ REQUIRED_SCRIPTS = {
         "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "audit_jianying_handoff_contract.py",
+        "audit_jianying_tts_export_readiness.py",
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
     ],
