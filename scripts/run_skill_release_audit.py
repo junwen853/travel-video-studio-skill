@@ -39,6 +39,7 @@ REQUIRED_FILES = {
     "resolve_live_write_smoke": "scripts/run_resolve_live_write_smoke.py",
     "resolve_delivery_structure_smoke": "scripts/run_resolve_delivery_structure_smoke.py",
     "resolve_render_readiness_smoke": "scripts/run_resolve_render_readiness_smoke.py",
+    "resolve_render_export_smoke": "scripts/run_resolve_render_export_smoke.py",
 }
 
 INTEGRATION_TOKENS = {
@@ -61,6 +62,7 @@ INTEGRATION_TOKENS = {
         "run_resolve_live_write_smoke.py",
         "run_resolve_delivery_structure_smoke.py",
         "run_resolve_render_readiness_smoke.py",
+        "run_resolve_render_export_smoke.py",
         "--export-origin gui",
         "readbackIdentityProof",
         "readbackIdentityAccepted",
@@ -79,6 +81,8 @@ INTEGRATION_TOKENS = {
         "checklistPathMatchesLocal",
         "audienceCaptionBadProbeBlocked",
         "bgmHumTrapBlocked",
+        "renderStarted",
+        "renderCompleted",
     ],
     "README.md": [
         "run_skill_release_audit.py",
@@ -97,6 +101,7 @@ INTEGRATION_TOKENS = {
         "run_resolve_live_write_smoke.py",
         "run_resolve_delivery_structure_smoke.py",
         "run_resolve_render_readiness_smoke.py",
+        "run_resolve_render_export_smoke.py",
         "--export-origin gui",
         "readbackIdentityProof",
         "sourcePathsMatch",
@@ -111,6 +116,7 @@ INTEGRATION_TOKENS = {
         "stale manifest",
         "audienceCaptionBadProbeBlocked",
         "bgmHumTrapBlocked",
+        "renderCompleted",
     ],
     "INSTALL.md": [
         "run_skill_release_audit.py",
@@ -128,6 +134,7 @@ INTEGRATION_TOKENS = {
         "run_resolve_live_write_smoke.py",
         "run_resolve_delivery_structure_smoke.py",
         "run_resolve_render_readiness_smoke.py",
+        "run_resolve_render_export_smoke.py",
         "--export-origin gui",
         "readbackIdentityProof",
         "sourcePathsMatch",
@@ -142,6 +149,7 @@ INTEGRATION_TOKENS = {
         "stale manifest",
         "audienceCaptionBadProbeBlocked",
         "bgmHumTrapBlocked",
+        "renderCompleted",
     ],
     "scripts/audit_skill_maturity_contract.py": [
         "run_skill_release_audit.py",
@@ -159,6 +167,17 @@ INTEGRATION_TOKENS = {
         "run_resolve_live_write_smoke.py",
         "run_resolve_delivery_structure_smoke.py",
         "run_resolve_render_readiness_smoke.py",
+        "run_resolve_render_export_smoke.py",
+    ],
+    "scripts/run_resolve_render_export_smoke.py": [
+        "run_resolve_delivery_structure_smoke.build_report",
+        "StartRendering",
+        "ffprobe",
+        "renderStarted",
+        "renderCompleted",
+        "createsNewResolveProjectOnly",
+        "claimsFinalRender",
+        "--apply",
     ],
     "scripts/audit_editor_integration_contract.py": [
         "audit_jianying_capcut_state.build_report",

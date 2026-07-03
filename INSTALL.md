@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.166.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.166/travel-video-studio-skill-v0.1.166.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.166.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.167.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.167/travel-video-studio-skill-v0.1.167.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.167.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,7 +96,7 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.166 \
+  --expected-version v0.1.167 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
@@ -105,6 +105,11 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.p
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
   --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_export_smoke.py \
+  --output-dir /tmp/travel-video-studio-resolve-render-export \
+  --overwrite \
+  --apply \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_resolve_writeability_state.py \
   --output-dir /tmp/travel-video-studio-resolve-writeability \
@@ -242,7 +247,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/check_project_state.py \
 
 The handoff package includes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md` for the GUI operator to fill during real import, in-app TTS, and export testing. The no-material smoke and matrix expose `audienceCaptionBadProbeBlocked`, `bgmHumTrapBlocked`, `bgmHumTrapRejectedAsHumTone`, `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof-path checks including `postExportAuditJson`, `exportFileMatchesChecklist`, package-local checklist binding, a false GUI export-origin trap, a no-file GUI export-origin trap, and a stale manifest copied-handoff trap; pending fields must be empty, proof paths must exist, the manifest checklist path must match the current handoff folder, clean viewer-facing subtitles/TXT must pass through `audit_audience_caption_contract.py`, the bad-caption fixture must block, the procedural sine-hum BGM fixture must block through `audit_bgm_musicality_contract.py`, and the supplied export must match the checklist `exportFile` before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, rerun `audit_jianying_tts_export_readiness.py` with `--export-file <mp4> --export-origin gui`. Do not use `--export-origin gui` for a synthetic fixture, Resolve export, arbitrary MP4, copied handoff with stale manifest paths, editor-facing captions, hum-like placeholder BGM, or without an export file.
 
-Do not run Resolve `--apply` smoke tests in parallel. Resolve scripting is stateful; use the report's `readbackIdentityProof` and `sourcePathsMatch` fields to confirm the readback project/timeline/source media belongs to the current throwaway apply. For render-readiness apply tests, also require `resolveStructurePrerequisiteSourcePathsMatch=true` before trusting render-settings readback.
+Do not run Resolve `--apply` smoke tests in parallel. Resolve scripting is stateful; use the report's `readbackIdentityProof` and `sourcePathsMatch` fields to confirm the readback project/timeline/source media belongs to the current throwaway apply. For render-readiness apply tests, also require `resolveStructurePrerequisiteSourcePathsMatch=true` before trusting render-settings readback. Run `run_resolve_render_export_smoke.py --apply` only when you explicitly want a short synthetic Resolve render queued, started, ffprobe-read, and sampled; it must expose `renderStarted=true`, `renderCompleted=true`, and `claimsFinalRender=false`.
 
 Use in Codex:
 

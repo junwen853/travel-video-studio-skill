@@ -30,6 +30,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render; the apply path now requires the nested V1/V3/A3 structure prerequisite to have accepted identity and `sourcePathsMatch` proof before render settings are trusted.
+- Runs an explicit no-material DaVinci render-export smoke that can queue/start one short synthetic Resolve render only with `--apply`, then ffprobe the output and sample frames while reporting `renderStarted`, `renderCompleted`, and `claimsFinalRender=false`.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
 - Plans BGM, BGM phrase cues, subtitles, city/aerial establishing shots, chapter titles, transitions, typography, visual bridge material, and restrained effect-motion candidates with final application proof.
@@ -121,9 +122,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.166.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.166/travel-video-studio-skill-v0.1.166.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.166.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.167.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.167/travel-video-studio-skill-v0.1.167.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.167.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -202,6 +203,18 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_readiness
 ```
 
 The Resolve live-write and delivery-structure smokes default to dry-run. Add `--apply` only when you explicitly want a throwaway Resolve project/timeline created and read back. The delivery-structure smoke proves V1/V3/A3 placement only; it is not real BGM musicality or final subtitle visibility proof. The render-readiness smoke proves only the render-plan settings contract by default; add `--apply-resolve-settings` only when you want a throwaway Resolve project/timeline created so Resolve `SetRenderSettings`/`GetRenderSettings` readback is proven without render queue/start. When applied, render-readiness must expose `resolveStructurePrerequisiteSourcePathsMatch=true` before trusting the render-settings readback.
+
+To prove the actual Resolve render/export path without user footage, run this separately because it intentionally queues and starts one short synthetic render:
+
+```bash
+python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_export_smoke.py \
+  --output-dir /tmp/travel-video-studio-resolve-render-export \
+  --overwrite \
+  --apply \
+  --json
+```
+
+This smoke must report `renderStarted=true`, `renderCompleted=true`, a ffprobe-readable output with audio, nonblank sample frames, and `claimsFinalRender=false`. It does not prove route, subtitle visibility, BGM quality, or viewer-quality delivery.
 
 Do not run Resolve `--apply` smoke tests in parallel. Resolve scripting is stateful; the smoke reports include `readbackIdentityProof` with `sourcePathsMatch` to block stale or cross-read timeline evidence.
 
@@ -438,7 +451,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.166 \
+  --expected-version v0.1.167 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
