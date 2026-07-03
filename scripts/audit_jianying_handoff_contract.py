@@ -76,6 +76,7 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
     summary = manifest.get("summary") if isinstance(manifest.get("summary"), dict) else {}
     capabilities = manifest.get("capabilities") if isinstance(manifest.get("capabilities"), dict) else {}
     tts_import = files.get("ttsImport") if isinstance(files.get("ttsImport"), dict) else {}
+    gui_smoke_checklist = files.get("guiSmokeChecklist") if isinstance(files.get("guiSmokeChecklist"), dict) else {}
 
     media_paths = listed_paths(files.get("media"))
     subtitle_paths = listed_paths(files.get("subtitles"))
@@ -92,6 +93,10 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
     tts_segments_json = read_json(Path(str(tts_import.get("segmentsJson") or handoff_dir / "tts_import" / "tts_segments.json")))
     tts_segments = tts_segments_json.get("segments") if isinstance(tts_segments_json.get("segments"), list) else []
     empty_tts_segments = [row for row in tts_segments if not str(row.get("text") or "").strip()] if isinstance(tts_segments, list) else []
+    gui_checklist_path = Path(str(gui_smoke_checklist.get("path") or handoff_dir / "gui_smoke_checklist.json")).expanduser()
+    gui_checklist = read_json(gui_checklist_path)
+    gui_steps = gui_checklist.get("requiredSteps") if isinstance(gui_checklist.get("requiredSteps"), list) else []
+    gui_proof_fields = gui_checklist.get("proofFieldsToFillAfterGui") if isinstance(gui_checklist.get("proofFieldsToFillAfterGui"), dict) else {}
 
     checks: list[dict[str, Any]] = []
     add_check(checks, "Jianying handoff manifest exists", bool(manifest), {"path": str(manifest_path)})
@@ -115,6 +120,21 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
         "TTS import segments are nonempty",
         int(summary.get("ttsImportSegments") or 0) > 0 and bool(tts_segments) and not empty_tts_segments,
         {"summarySegments": summary.get("ttsImportSegments"), "segments": len(tts_segments), "emptySegments": len(empty_tts_segments)},
+    )
+    add_check(
+        checks,
+        "GUI smoke checklist is prepared",
+        gui_checklist.get("contractType") == "jianying-capcut-gui-smoke-checklist"
+        and path_exists(gui_checklist_path)
+        and len(gui_steps) >= 6
+        and gui_proof_fields.get("exportOrigin") == "gui",
+        {
+            "path": str(gui_checklist_path),
+            "contractType": gui_checklist.get("contractType"),
+            "requiredSteps": len(gui_steps),
+            "proofFields": gui_proof_fields,
+        },
+        detail="Regenerate the handoff package so GUI import/TTS/export proof fields are auditable.",
     )
     add_check(
         checks,
@@ -159,6 +179,8 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
             "textForTtsFiles": len(text_paths),
             "audioFiles": len(audio_paths),
             "ttsImportSegments": len(tts_segments),
+            "guiSmokeChecklistPrepared": bool(gui_checklist),
+            "guiSmokeRequiredSteps": len(gui_steps),
             "checkedTextFiles": len(text_files),
             "textViolationCount": len(violations),
             "passed": sum(1 for check in checks if check["status"] == "passed"),
@@ -173,6 +195,7 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
             "handoffOnly": True,
             "directApiAssumed": False,
             "ttsInputPrepared": bool(tts_segments),
+            "guiSmokeChecklistPrepared": bool(gui_checklist),
             "ttsGeneratedInApp": False,
             "exportVerified": False,
             "guiRequiredForTtsOrExport": True,

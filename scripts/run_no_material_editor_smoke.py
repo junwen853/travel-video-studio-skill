@@ -167,6 +167,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingHandoffStatus": jianying_handoff.get("status"),
             "jianyingHandoffContractStatus": jianying_handoff_contract.get("status"),
             "jianyingTtsExportReadinessStatus": jianying_tts_export_readiness.get("status"),
+            "jianyingGuiSmokeChecklistPrepared": (jianying_handoff_contract.get("summary") or {}).get(
+                "guiSmokeChecklistPrepared"
+            ),
             "jianyingExportOrigin": (jianying_tts_export_readiness.get("summary") or {}).get("exportOrigin"),
             "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "exportCountsAsGuiProof"
@@ -213,6 +216,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "editorAuditJson": str(editor_output_dir / "editor_integration_contract_audit.json"),
             "jianyingHandoffDir": str(output_dir / "jianying_handoff"),
             "jianyingHandoffManifest": str(output_dir / "jianying_handoff" / "jianying_handoff_manifest.json"),
+            "jianyingGuiSmokeChecklist": str(output_dir / "jianying_handoff" / "gui_smoke_checklist.json"),
             "jianyingHandoffContractJson": str(output_dir / "jianying_handoff" / "jianying_handoff_contract_audit.json"),
             "jianyingTtsExportReadinessJson": str(tts_export_dir / "jianying_tts_export_readiness_audit.json"),
         },

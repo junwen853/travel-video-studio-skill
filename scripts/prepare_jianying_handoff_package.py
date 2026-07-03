@@ -135,6 +135,113 @@ def write_tts_import(output_dir: Path, text_sources: list[Path], subtitle_source
     }
 
 
+def write_gui_smoke_checklist(
+    output_dir: Path,
+    *,
+    media_count: int,
+    subtitle_count: int,
+    text_count: int,
+    audio_count: int,
+    tts_import: dict[str, Any],
+) -> dict[str, Any]:
+    checklist_path = output_dir / "gui_smoke_checklist.json"
+    markdown_path = output_dir / "Jianying_GUI_SMOKE_CHECKLIST.md"
+    checklist = {
+        "contractType": "jianying-capcut-gui-smoke-checklist",
+        "status": "pending_gui_smoke",
+        "createdFor": "Jianying/CapCut GUI import, in-app TTS, and export proof",
+        "handoffDir": str(output_dir),
+        "preparedInputs": {
+            "mediaFiles": media_count,
+            "subtitleFiles": subtitle_count,
+            "textForTtsFiles": text_count,
+            "audioFiles": audio_count,
+            "ttsImportSegments": int(tts_import.get("segments") or 0),
+            "ttsScriptTxt": tts_import.get("scriptTxt"),
+            "ttsSegmentsJson": tts_import.get("segmentsJson"),
+            "timingCsv": tts_import.get("timingCsv"),
+        },
+        "requiredSteps": [
+            {
+                "id": "state_audit",
+                "label": "Run no-GUI app state audit",
+                "command": "python3 <skill-dir>/scripts/audit_jianying_capcut_state.py --json",
+                "requiredEvidence": ["state audit JSON showing installed app before GUI claims"],
+            },
+            {
+                "id": "import_media",
+                "label": "Import handoff media",
+                "inputDir": str(output_dir / "media"),
+                "requiredEvidence": ["media imported from this audited handoff folder"],
+            },
+            {
+                "id": "import_text_or_subtitles",
+                "label": "Use SRT or paste TTS text",
+                "inputDir": str(output_dir / "subtitles"),
+                "ttsScriptTxt": tts_import.get("scriptTxt"),
+                "requiredEvidence": ["SRT imported or tts_import/tts_script.txt pasted into in-app TTS"],
+            },
+            {
+                "id": "generate_in_app_tts",
+                "label": "Generate in-app TTS only inside Jianying/CapCut",
+                "requiredEvidence": ["selected voice name", "generated audio visible in the project", "no local/fake TTS substituted"],
+            },
+            {
+                "id": "import_bgm_if_approved",
+                "label": "Import BGM/audio only when approved and licensed",
+                "inputDir": str(output_dir / "audio"),
+                "requiredEvidence": ["approved local BGM/audio asset path", "license/provenance notes"],
+            },
+            {
+                "id": "export_test_render",
+                "label": "Export a short GUI-origin proof render",
+                "requiredEvidence": ["exported MP4 path", "exportOrigin=gui", "ffprobe-readable video and audio streams"],
+            },
+            {
+                "id": "post_export_audit",
+                "label": "Run TTS/export readiness audit on the GUI export",
+                "command": "python3 <skill-dir>/scripts/audit_jianying_tts_export_readiness.py --handoff-dir <handoff-dir> --export-file <mp4> --export-origin gui --json",
+                "requiredEvidence": ["guiExportVideoProofAccepted=true", "guiExportAudioProofAccepted=true"],
+            },
+        ],
+        "proofFieldsToFillAfterGui": {
+            "appPath": None,
+            "stateAuditJson": None,
+            "importedMediaCount": None,
+            "ttsVoiceName": None,
+            "ttsGeneratedInApp": None,
+            "bgmImported": None,
+            "exportFile": None,
+            "exportOrigin": "gui",
+            "postExportAuditJson": None,
+        },
+        "forbiddenClaimsUntilPostExportAuditPasses": [
+            "Jianying generated TTS",
+            "Jianying effects were applied",
+            "Jianying export is deliverable",
+            "Jianying is better than Resolve for the current package",
+        ],
+    }
+    checklist_path.write_text(json.dumps(checklist, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    markdown_path.write_text(
+        "# Jianying/CapCut GUI Smoke Checklist\n\n"
+        "This checklist is a proof contract for GUI-only Jianying/CapCut import, in-app TTS, and export testing.\n"
+        "Do not claim in-app TTS or Jianying export until the exported file is audited with `--export-origin gui`.\n\n"
+        "## Required Steps\n\n"
+        + "\n".join(f"- `{row['id']}` {row['label']}" for row in checklist["requiredSteps"])
+        + "\n\n## Proof Fields To Fill After GUI\n\n```json\n"
+        + json.dumps(checklist["proofFieldsToFillAfterGui"], ensure_ascii=False, indent=2)
+        + "\n```\n",
+        encoding="utf-8",
+    )
+    return {
+        "path": str(checklist_path),
+        "markdown": str(markdown_path),
+        "status": checklist["status"],
+        "requiredSteps": len(checklist["requiredSteps"]),
+    }
+
+
 def optional_file(path_value: str | None, field: str, missing: list[dict[str, str]]) -> Path | None:
     if not path_value:
         return None
@@ -184,6 +291,14 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
     copied_text = copy_files(text_sources, output_dir / "text_for_tts")
     copied_audio = copy_files(audio_sources, output_dir / "audio")
     tts_import = write_tts_import(output_dir, text_sources, subtitle_sources)
+    gui_smoke_checklist = write_gui_smoke_checklist(
+        output_dir,
+        media_count=len(copied_media),
+        subtitle_count=len(copied_subtitles),
+        text_count=len(copied_text),
+        audio_count=len(copied_audio),
+        tts_import=tts_import,
+    )
 
     manifest = {
         "createdAt": datetime.now().isoformat(timespec="seconds"),
@@ -198,6 +313,7 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
             "textForTtsFiles": len(copied_text),
             "audioFiles": len(copied_audio),
             "ttsImportSegments": tts_import["segments"],
+            "guiSmokeChecklistPrepared": bool(gui_smoke_checklist.get("path")),
             "missingExplicitFiles": len(missing_explicit_files),
         },
         "files": {
@@ -206,12 +322,14 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
             "textForTts": copied_text,
             "audio": copied_audio,
             "ttsImport": tts_import,
+            "guiSmokeChecklist": gui_smoke_checklist,
         },
         "capabilities": {
             "directApiAssumed": False,
             "stateAuditRecommended": True,
             "ttsRecommendedInJianying": bool(copied_text),
             "ttsImportPackagePrepared": bool(tts_import["segments"]),
+            "guiSmokeChecklistPrepared": bool(gui_smoke_checklist.get("path")),
             "ttsGeneratedInApp": False,
             "exportVerified": False,
             "computerUseNeededForGuiImportOrTts": True,
@@ -224,6 +342,7 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
             "Import media/ as source clips.",
             "Import subtitles/ if using external SRT, or paste text_for_tts/ into Jianying text-to-speech.",
             "Import audio/ only when licensing and BGM selection are approved.",
+            "Fill gui_smoke_checklist.json after real GUI import/TTS/export evidence exists.",
             "Export a test render, read it back with ffprobe, and run the normal travel-video QA gates before claiming delivery.",
         ],
     }

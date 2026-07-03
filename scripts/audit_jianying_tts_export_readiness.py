@@ -116,10 +116,15 @@ def add_check(
 
 
 def build_gui_contract(state: dict[str, Any], handoff: dict[str, Any], export_probe: dict[str, Any]) -> dict[str, Any]:
+    handoff_summary = handoff.get("summary") if isinstance(handoff.get("summary"), dict) else {}
+    handoff_capabilities = handoff.get("capabilities") if isinstance(handoff.get("capabilities"), dict) else {}
     return {
         "contractType": "jianying-capcut-gui-tts-export-smoke",
         "appInstalled": bool((state.get("summary") or {}).get("installed")),
         "handoffReady": str(handoff.get("status") or "").startswith("passed"),
+        "guiSmokeChecklistPrepared": bool(
+            handoff_summary.get("guiSmokeChecklistPrepared") or handoff_capabilities.get("guiSmokeChecklistPrepared")
+        ),
         "exportProvided": bool(export_probe.get("provided")),
         "exportOrigin": export_probe.get("origin"),
         "exportCountsAsGuiProof": bool(export_probe.get("countsAsGuiExportProof")),
@@ -162,9 +167,13 @@ def build_report(
     export_probe = ffprobe_export(export_file, origin=export_origin)
     state_summary = state.get("summary") if isinstance(state.get("summary"), dict) else {}
     handoff_summary = handoff.get("summary") if isinstance(handoff.get("summary"), dict) else {}
+    handoff_capabilities = handoff.get("capabilities") if isinstance(handoff.get("capabilities"), dict) else {}
     installed = bool(state_summary.get("installed"))
     handoff_ready = str(handoff.get("status") or "").startswith("passed")
     tts_input_prepared = bool((handoff.get("capabilities") or {}).get("ttsInputPrepared"))
+    gui_smoke_checklist_prepared = bool(
+        handoff_summary.get("guiSmokeChecklistPrepared") or handoff_capabilities.get("guiSmokeChecklistPrepared")
+    )
     export_counts_as_gui_proof = bool(export_probe.get("countsAsGuiExportProof"))
     export_video_readable = bool(export_probe.get("videoStreams")) and float(export_probe.get("durationSeconds") or 0) > 0
     export_audio_detected = bool(export_probe.get("audioStreams"))
@@ -204,6 +213,17 @@ def build_report(
         tts_input_prepared and int(handoff_summary.get("ttsImportSegments") or 0) > 0,
         {"ttsInputPrepared": tts_input_prepared, "ttsImportSegments": handoff_summary.get("ttsImportSegments")},
         detail="The handoff must include nonempty tts_import/tts_script.txt and segment metadata.",
+    )
+    add_check(
+        checks,
+        "GUI smoke checklist is prepared",
+        gui_smoke_checklist_prepared,
+        {
+            "guiSmokeChecklistPrepared": gui_smoke_checklist_prepared,
+            "handoffSummary": handoff_summary,
+            "handoffCapabilities": handoff_capabilities,
+        },
+        detail="Regenerate the handoff with prepare_jianying_handoff_package.py so GUI import/TTS/export proof is auditable.",
     )
     add_check(
         checks,
@@ -266,6 +286,7 @@ def build_report(
             "appInstalled": installed,
             "handoffReady": handoff_ready,
             "ttsInputPrepared": tts_input_prepared,
+            "guiSmokeChecklistPrepared": gui_smoke_checklist_prepared,
             "exportProvided": bool(export_probe.get("provided")),
             "exportOrigin": export_probe.get("origin"),
             "exportCountsAsGuiProof": export_counts_as_gui_proof,
