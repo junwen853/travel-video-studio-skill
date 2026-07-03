@@ -180,6 +180,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "exportCountsAsGuiProof"
             ),
+            "jianyingGuiExportFileMatchesChecklist": (jianying_tts_export_readiness.get("summary") or {}).get(
+                "exportFileMatchesChecklist"
+            ),
             "jianyingGuiExportVideoProofAccepted": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "guiExportVideoProofAccepted"
             ),

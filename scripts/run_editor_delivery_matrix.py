@@ -331,6 +331,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             ),
             "jianyingExportOrigin": (no_material_report.get("summary") or {}).get("jianyingExportOrigin"),
             "jianyingExportCountsAsGuiProof": (no_material_report.get("summary") or {}).get("jianyingExportCountsAsGuiProof"),
+            "jianyingGuiExportFileMatchesChecklist": (no_material_report.get("summary") or {}).get(
+                "jianyingGuiExportFileMatchesChecklist"
+            ),
             "jianyingGuiExportVideoProofAccepted": (no_material_report.get("summary") or {}).get(
                 "jianyingGuiExportVideoProofAccepted"
             ),
