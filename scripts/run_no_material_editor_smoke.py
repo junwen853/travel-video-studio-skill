@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Run a no-material editor smoke test for Resolve and Jianying/CapCut paths."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import audit_editor_integration_contract
+import create_skill_benchmark_fixture
+import prepare_jianying_handoff_package
+
+
+def write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def file_mode(path: Path) -> str:
+    return oct(path.stat().st_mode & 0o777)
+
+
+def audit_fixture(manifest: dict[str, Any], fixture_dir: Path) -> dict[str, Any]:
+    videos = manifest.get("videos") or []
+    source_paths = [Path(item["path"]) for item in videos if item.get("path")]
+    missing = [str(path) for path in source_paths if not path.exists()]
+    writable = [str(path) for path in source_paths if path.exists() and file_mode(path) != "0o444"]
+    expected = manifest.get("expectedProbes") or {}
+    checks = {
+        "videoCountIsSeven": len(videos) == 7,
+        "hasPortraitProbe": int(expected.get("portraitClipCount") or 0) >= 1,
+        "hasSquareProbe": int(expected.get("squareClipCount") or 0) >= 1,
+        "hasBlackSlateProbe": int(expected.get("blackSlateProbeCount") or 0) >= 1,
+        "hasSourceAudioProbes": int(expected.get("sourceAudioProbeCount") or 0) >= 1,
+        "viewerSubtitleExists": (fixture_dir / str(expected.get("viewerSubtitleFile", ""))).exists(),
+        "textOnlyNarrationExists": (fixture_dir / "text_only_narration_export.txt").exists(),
+        "allSourceVideosExist": not missing,
+        "allSourceVideosReadOnly0444": not writable,
+    }
+    blockers = [name for name, passed in checks.items() if not passed]
+    return {
+        "status": "passed" if not blockers else "blocked",
+        "checks": checks,
+        "blockers": blockers,
+        "missingSourceVideos": missing,
+        "nonReadOnlySourceVideos": writable,
+    }
+
+
+def write_markdown(path: Path, report: dict[str, Any]) -> None:
+    lines = [
+        "# No-Material Editor Smoke Test",
+        "",
+        f"Status: `{report['status']}`",
+        "",
+        "## Summary",
+        "",
+        "```json",
+        json.dumps(report["summary"], ensure_ascii=False, indent=2),
+        "```",
+    ]
+    if report["blockers"]:
+        lines.extend(["", "## Blockers"])
+        lines.extend(f"- {item}" for item in report["blockers"])
+    if report["warnings"]:
+        lines.extend(["", "## Warnings"])
+        lines.extend(f"- {item}" for item in report["warnings"])
+    lines.extend(
+        [
+            "",
+            "## Outputs",
+            "",
+            f"- Fixture: `{report['outputs']['fixtureDir']}`",
+            f"- Editor audit: `{report['outputs']['editorAuditJson']}`",
+            f"- Jianying handoff: `{report['outputs']['jianyingHandoffDir']}`",
+        ]
+    )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def build_report(args: argparse.Namespace) -> dict[str, Any]:
+    output_dir = Path(args.output_dir).expanduser().resolve()
+    if output_dir.exists() and args.overwrite:
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    fixture_dir = output_dir / "benchmark_fixture"
+    fixture_manifest = create_skill_benchmark_fixture.build_fixture(fixture_dir, args.duration_seconds, overwrite=True)
+    fixture_audit = audit_fixture(fixture_manifest, fixture_dir)
+
+    editor_report = audit_editor_integration_contract.build_report(
+        require_resolve_reachable=args.require_resolve_reachable,
+        require_jianying=args.require_jianying,
+    )
+    editor_output_dir = output_dir / "editor_integration"
+    audit_editor_integration_contract.write_report(editor_output_dir, editor_report)
+
+    handoff_args = SimpleNamespace(
+        package_dir=None,
+        source_dir=str(fixture_dir / "source_media_read_only"),
+        subtitle_file=str(fixture_dir / "viewer_subtitles.srt"),
+        text_file=str(fixture_dir / "text_only_narration_export.txt"),
+        bgm_file=None,
+        output_dir=str(output_dir / "jianying_handoff"),
+        overwrite=True,
+        json=True,
+    )
+    jianying_handoff = prepare_jianying_handoff_package.build_handoff(handoff_args)
+
+    blockers: list[str] = []
+    warnings: list[str] = []
+    if fixture_audit["status"] == "blocked":
+        blockers.extend(f"fixture: {item}" for item in fixture_audit["blockers"])
+    if editor_report["status"] == "blocked":
+        blockers.extend(f"editor: {item}" for item in editor_report["blockers"])
+    elif editor_report["warnings"]:
+        warnings.extend(f"editor: {item}" for item in editor_report["warnings"])
+    if str(jianying_handoff.get("status", "")).startswith("blocked"):
+        blockers.extend(f"jianying_handoff: {item}" for item in jianying_handoff.get("blockers", []))
+
+    status = "blocked" if blockers else ("passed_with_warnings" if warnings else "passed")
+    report = {
+        "createdAt": datetime.now().isoformat(timespec="seconds"),
+        "status": status,
+        "summary": {
+            "fixtureVideos": len(fixture_manifest.get("videos") or []),
+            "fixtureStatus": fixture_audit["status"],
+            "editorStatus": editor_report["status"],
+            "jianyingHandoffStatus": jianying_handoff.get("status"),
+            "warnings": len(warnings),
+            "blockers": len(blockers),
+        },
+        "blockers": blockers,
+        "warnings": warnings,
+        "fixtureAudit": fixture_audit,
+        "editorIntegration": {
+            "status": editor_report["status"],
+            "summary": editor_report["summary"],
+            "warnings": editor_report["warnings"],
+            "blockers": editor_report["blockers"],
+        },
+        "jianyingHandoff": {
+            "status": jianying_handoff.get("status"),
+            "summary": jianying_handoff.get("summary"),
+            "blockers": jianying_handoff.get("blockers", []),
+            "capabilities": jianying_handoff.get("capabilities"),
+        },
+        "outputs": {
+            "fixtureDir": str(fixture_dir),
+            "fixtureManifest": str(fixture_dir / "benchmark_fixture_manifest.json"),
+            "editorAuditJson": str(editor_output_dir / "editor_integration_contract_audit.json"),
+            "jianyingHandoffDir": str(output_dir / "jianying_handoff"),
+            "jianyingHandoffManifest": str(output_dir / "jianying_handoff" / "jianying_handoff_manifest.json"),
+        },
+        "safety": {
+            "writesResolve": False,
+            "queuesRender": False,
+            "downloadsExternalAssets": False,
+            "modifiesSourceFootage": False,
+            "modifiesSourceDrive": False,
+            "assumesJianyingDirectApi": False,
+        },
+    }
+    write_json(output_dir / "no_material_editor_smoke_report.json", report)
+    write_markdown(output_dir / "no_material_editor_smoke_report.md", report)
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run no-material editor smoke tests for travel-video-studio.")
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--duration-seconds", type=float, default=0.5)
+    parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--require-resolve-reachable", action="store_true")
+    parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    report = build_report(args)
+    payload = report if args.json else {"status": report["status"], "summary": report["summary"], "blockers": report["blockers"], "warnings": report["warnings"]}
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 2 if report["status"] == "blocked" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

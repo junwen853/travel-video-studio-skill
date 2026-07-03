@@ -41,6 +41,7 @@ REQUIRED_SCRIPTS = {
         "create_skill_benchmark_fixture.py",
         "audit_editor_integration_contract.py",
         "prepare_jianying_handoff_package.py",
+        "run_no_material_editor_smoke.py",
     ],
     "user_regression_gates": [
         "analyze_reference_video.py",
@@ -176,6 +177,7 @@ REQUIRED_SKILL_PATTERNS = {
     "benchmark_fixture_rule": "create_skill_benchmark_fixture.py",
     "editor_integration_contract_rule": "audit_editor_integration_contract.py",
     "jianying_handoff_rule": "prepare_jianying_handoff_package.py",
+    "no_material_editor_smoke_rule": "run_no_material_editor_smoke.py",
     "jianying_direct_api_guard": "direct Jianying API",
     "no_default_ollama": "Do not pull, install, or depend on local Ollama",
     "clean_title_rule": "TOKYO TOKYO",

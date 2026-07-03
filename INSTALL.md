@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.141.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.141/travel-video-studio-skill-v0.1.141.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.141.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.142.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.142/travel-video-studio-skill-v0.1.142.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.142.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,7 +96,11 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.141 \
+  --expected-version v0.1.142 \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
+  --output-dir /tmp/travel-video-studio-editor-smoke \
+  --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \
   --output-dir /tmp/travel-video-studio-benchmark \
@@ -116,6 +120,7 @@ python3 -m py_compile ~/.codex/skills/travel-video-studio/scripts/*.py
 test -f ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_editor_integration_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_package.py
+test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_rhythm_recut_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_effect_motion_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_bgm_musicality_contract.py

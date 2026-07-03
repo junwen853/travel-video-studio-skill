@@ -68,16 +68,17 @@ def build_report(require_resolve_reachable: bool = False, require_jianying: bool
     else:
         add_check(
             checks,
-            "DaVinci Resolve API is reachable now",
+            "DaVinci Resolve API is not reachable now",
             "blocked" if require_resolve_reachable else "warning",
             resolve_status,
             "Open Resolve and enable Local external scripting before actual timeline writes.",
         )
 
     jianying_apps = app_matches(JIANYING_NAMES)
+    jianying_check_name = "Jianying/CapCut app is installed" if jianying_apps else "Jianying/CapCut app is not installed"
     add_check(
         checks,
-        "Jianying/CapCut app is installed",
+        jianying_check_name,
         "passed" if jianying_apps else ("blocked" if require_jianying else "warning"),
         {"applications": jianying_apps},
         "No stable local public scripting API is assumed; use handoff or Computer Use if the app is present.",

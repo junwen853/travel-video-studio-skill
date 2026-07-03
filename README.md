@@ -23,6 +23,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
 - Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus Jianying/CapCut availability.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, and BGM assets while explicitly not claiming a direct Jianying API.
+- Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, and Jianying/CapCut handoff evidence in one JSON/MD report.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
 - Plans BGM, BGM phrase cues, subtitles, city/aerial establishing shots, chapter titles, transitions, typography, visual bridge material, and restrained effect-motion candidates with final application proof.
@@ -114,9 +115,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.141.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.141/travel-video-studio-skill-v0.1.141.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.141.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.142.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.142/travel-video-studio-skill-v0.1.142.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.142.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -171,6 +172,15 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_delivery_workflow.py \
 ```
 
 If you do not have footage yet, run a no-material self-test:
+
+```bash
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
+  --output-dir /tmp/travel-video-studio-editor-smoke \
+  --overwrite \
+  --json
+```
+
+For debugging individual sub-steps:
 
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \
@@ -394,7 +404,11 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.141 \
+  --expected-version v0.1.142 \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
+  --output-dir /tmp/travel-video-studio-editor-smoke \
+  --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \
   --output-dir /tmp/travel-video-studio-benchmark \
