@@ -61,6 +61,7 @@ INTEGRATION_TOKENS = {
         "readbackIdentityProof",
         "readbackIdentityAccepted",
         "sourcePathsMatch",
+        "resolveStructurePrerequisiteSourcePathsMatch",
         "gui_smoke_checklist.json",
         "guiSmokeChecklistPrepared",
     ],
@@ -82,6 +83,7 @@ INTEGRATION_TOKENS = {
         "--export-origin gui",
         "readbackIdentityProof",
         "sourcePathsMatch",
+        "resolveStructurePrerequisiteSourcePathsMatch",
         "gui_smoke_checklist.json",
     ],
     "INSTALL.md": [
@@ -101,6 +103,7 @@ INTEGRATION_TOKENS = {
         "--export-origin gui",
         "readbackIdentityProof",
         "sourcePathsMatch",
+        "resolveStructurePrerequisiteSourcePathsMatch",
         "gui_smoke_checklist.json",
     ],
     "scripts/audit_skill_maturity_contract.py": [
@@ -384,7 +387,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.156; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.157; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 

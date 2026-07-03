@@ -306,6 +306,12 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveSetRenderSettingsAccepted": (resolve_render_readiness_report.get("summary") or {}).get(
                 "resolveSetRenderSettingsAccepted"
             ),
+            "resolveRenderStructurePrerequisiteReadbackIdentityAccepted": (
+                resolve_render_readiness_report.get("summary") or {}
+            ).get("resolveStructurePrerequisiteReadbackIdentityAccepted"),
+            "resolveRenderStructurePrerequisiteSourcePathsMatch": (
+                resolve_render_readiness_report.get("summary") or {}
+            ).get("resolveStructurePrerequisiteSourcePathsMatch"),
             "resolveFullRenderSettingsReadbackAvailable": (resolve_render_readiness_report.get("summary") or {}).get(
                 "resolveFullRenderSettingsReadbackAvailable"
             ),

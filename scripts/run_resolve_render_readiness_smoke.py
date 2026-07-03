@@ -300,6 +300,35 @@ def audit_resolve_readback(
     return blockers, warnings, evidence
 
 
+def audit_structure_prerequisite(structure_report: dict[str, Any] | None, args: argparse.Namespace) -> tuple[list[str], dict[str, Any]]:
+    if not args.apply_resolve_settings:
+        return [], {}
+    if not structure_report:
+        return ["Resolve render-settings apply requires a structure prerequisite report."], {}
+    summary = structure_report.get("summary") or {}
+    proof = structure_report.get("readbackIdentityProof") or {}
+    identity_accepted = bool(summary.get("readbackIdentityAccepted") or proof.get("accepted"))
+    source_paths_match = bool(summary.get("readbackSourcePathsMatch") or proof.get("sourcePathsMatch"))
+    blockers: list[str] = []
+    if not identity_accepted:
+        blockers.append("Resolve render-settings prerequisite did not have accepted V1/V3/A3 readback identity proof.")
+    if not source_paths_match:
+        blockers.append("Resolve render-settings prerequisite did not prove V1/V3/A3 source path matches.")
+    evidence = {
+        "status": structure_report.get("status"),
+        "readbackIdentityAccepted": identity_accepted,
+        "sourcePathsMatch": source_paths_match,
+        "projectName": summary.get("projectName"),
+        "timelineName": summary.get("timelineName"),
+        "readbackV1ItemCount": summary.get("readbackV1ItemCount"),
+        "readbackV3ItemCount": summary.get("readbackV3ItemCount"),
+        "readbackA3ItemCount": summary.get("readbackA3ItemCount"),
+        "readbackA1ItemCount": summary.get("readbackA1ItemCount"),
+        "readbackA2ItemCount": summary.get("readbackA2ItemCount"),
+    }
+    return blockers, evidence
+
+
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
     lines = [
         "# Resolve Render Readiness Smoke",
@@ -362,6 +391,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     structure_report: dict[str, Any] | None = None
     resolve_settings_readback: dict[str, Any] | None = None
     resolve_readback_evidence: dict[str, Any] = {}
+    structure_prerequisite_evidence: dict[str, Any] = {}
     if args.apply_resolve_settings:
         structure_args = SimpleNamespace(
             output_dir=str(output_dir / "resolve_delivery_structure_for_render_settings"),
@@ -383,13 +413,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         if str(structure_report.get("status")).startswith("blocked"):
             blockers.extend(f"Resolve structure prerequisite: {item}" for item in structure_report.get("blockers", []))
         else:
+            structure_blockers, structure_prerequisite_evidence = audit_structure_prerequisite(structure_report, args)
+            blockers.extend(structure_blockers)
             try:
-                resolve_settings_readback = apply_resolve_render_settings(
-                    plan,
-                    structure_report=structure_report,
-                    render_format=args.render_format,
-                    codec=args.codec,
-                )
+                if not structure_blockers:
+                    resolve_settings_readback = apply_resolve_render_settings(
+                        plan,
+                        structure_report=structure_report,
+                        render_format=args.render_format,
+                        codec=args.codec,
+                    )
             except Exception as exc:  # noqa: BLE001
                 blockers.append(f"Resolve render settings apply/readback failed: {exc}")
             readback_blockers, readback_warnings, resolve_readback_evidence = audit_resolve_readback(
@@ -418,6 +451,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveCurrentFormat": resolve_readback_evidence.get("currentFormat"),
             "resolveCurrentCodec": resolve_readback_evidence.get("currentCodec"),
             "resolveSetRenderSettingsAccepted": resolve_readback_evidence.get("setRenderSettingsAccepted"),
+            "resolveStructurePrerequisiteReadbackIdentityAccepted": structure_prerequisite_evidence.get(
+                "readbackIdentityAccepted"
+            ),
+            "resolveStructurePrerequisiteSourcePathsMatch": structure_prerequisite_evidence.get("sourcePathsMatch"),
             "resolveFullRenderSettingsReadbackAvailable": resolve_readback_evidence.get(
                 "fullRenderSettingsReadbackAvailable"
             ),
@@ -443,11 +480,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "resolveStructurePrerequisite": {
             "status": structure_report.get("status") if structure_report else None,
             "summary": structure_report.get("summary") if structure_report else None,
+            "readbackIdentityProof": structure_report.get("readbackIdentityProof") if structure_report else None,
             "outputs": structure_report.get("outputs") if structure_report else None,
             "safety": structure_report.get("safety") if structure_report else None,
         },
         "resolveSettingsReadback": resolve_settings_readback,
         "evidence": evidence,
+        "structurePrerequisiteEvidence": structure_prerequisite_evidence,
         "resolveReadbackEvidence": resolve_readback_evidence,
         "qualityCaveats": [
             "This smoke validates render-plan settings only; it does not prove a real Resolve timeline or exported MP4.",
