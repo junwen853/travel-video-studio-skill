@@ -279,10 +279,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveLiveWriteReadbackIdentityAccepted": (resolve_live_write_report.get("summary") or {}).get(
                 "readbackIdentityAccepted"
             ),
+            "resolveLiveWriteReadbackSourcePathsMatch": (resolve_live_write_report.get("summary") or {}).get(
+                "readbackSourcePathsMatch"
+            ),
             "resolveDeliveryStructureStatus": resolve_structure_report.get("status"),
             "resolveDeliveryStructureApplied": bool(args.apply_resolve_delivery_structure),
             "resolveDeliveryStructureReadbackIdentityAccepted": (resolve_structure_report.get("summary") or {}).get(
                 "readbackIdentityAccepted"
+            ),
+            "resolveDeliveryStructureReadbackSourcePathsMatch": (resolve_structure_report.get("summary") or {}).get(
+                "readbackSourcePathsMatch"
             ),
             "resolveRenderReadinessStatus": resolve_render_readiness_report.get("status"),
             "resolveRenderSettingsApplied": bool(args.apply_resolve_render_settings),

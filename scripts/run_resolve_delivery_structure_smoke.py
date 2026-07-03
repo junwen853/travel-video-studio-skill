@@ -381,6 +381,61 @@ def track_items(readback: dict[str, Any], track_type: str, index: int) -> list[d
     ]
 
 
+def normalize_source_path(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        return str(Path(text).expanduser().resolve(strict=False))
+    except OSError:
+        return text
+
+
+def normalized_source_paths(values: list[Any]) -> list[str]:
+    return sorted({path for path in (normalize_source_path(value) for value in values) if path})
+
+
+def source_path_from_item(item: dict[str, Any]) -> str:
+    for key in ("sourceFilePath", "sourcePath", "mediaPath", "filePath", "path"):
+        path = normalize_source_path(item.get(key))
+        if path:
+            return path
+    return ""
+
+
+def source_path_proof(expected_paths: list[str], readback_items: list[dict[str, Any]]) -> dict[str, Any]:
+    readback_paths = normalized_source_paths([source_path_from_item(item) for item in readback_items])
+    readback_set = set(readback_paths)
+    missing = sorted(path for path in expected_paths if path not in readback_set)
+    return {
+        "expectedSourcePaths": expected_paths,
+        "readbackSourcePaths": readback_paths,
+        "missingSourcePaths": missing,
+        "sourcePathsMatch": bool(expected_paths) and not missing,
+    }
+
+
+def blueprint_video_source_paths(blueprint: dict[str, Any], track_index: int) -> list[str]:
+    return normalized_source_paths(
+        [
+            clip.get("sourcePath")
+            for clip in blueprint.get("clips", [])
+            if int(clip.get("trackIndex") or 0) == track_index and int(clip.get("mediaType") or 0) == 1
+        ]
+    )
+
+
+def blueprint_a3_source_paths(blueprint: dict[str, Any]) -> list[str]:
+    cues = [
+        cue.get("sourcePath")
+        for cue in ((blueprint.get("audioPlan") or {}).get("bgmCues") or [])
+        if int(cue.get("trackIndex") or 0) == 3
+    ]
+    if not cues:
+        cues = list((blueprint.get("assets") or {}).get("bgm") or [])
+    return normalized_source_paths(cues)
+
+
 def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any] | None, blueprint: dict[str, Any]) -> dict[str, Any]:
     if not summary or not readback:
         return {
@@ -388,22 +443,41 @@ def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any
             "accepted": False,
             "reason": "Resolve apply/readback did not run.",
         }
-    expected_v1 = sum(1 for clip in blueprint.get("clips", []) if int(clip.get("trackIndex") or 0) == 1)
-    expected_v3 = sum(1 for clip in blueprint.get("clips", []) if int(clip.get("trackIndex") or 0) == 3)
-    expected_a3 = len((blueprint.get("assets") or {}).get("bgm") or [])
-    readback_v1 = len(track_items(readback, "video", 1))
-    readback_v3 = len(track_items(readback, "video", 3))
+    expected_v1_paths = blueprint_video_source_paths(blueprint, 1)
+    expected_v3_paths = blueprint_video_source_paths(blueprint, 3)
+    expected_a3_paths = blueprint_a3_source_paths(blueprint)
+    readback_v1_items = track_items(readback, "video", 1)
+    readback_v3_items = track_items(readback, "video", 3)
+    readback_a3_items = track_items(readback, "audio", 3)
+    expected_v1 = len(expected_v1_paths)
+    expected_v3 = len(expected_v3_paths)
+    expected_a3 = len(expected_a3_paths)
+    readback_v1 = len(readback_v1_items)
+    readback_v3 = len(readback_v3_items)
     readback_a1 = len(track_items(readback, "audio", 1))
     readback_a2 = len(track_items(readback, "audio", 2))
-    readback_a3 = len(track_items(readback, "audio", 3))
+    readback_a3 = len(readback_a3_items)
     project_matches = readback.get("projectName") == summary.get("projectName")
     timeline_matches = readback.get("timelineName") == summary.get("timelineName")
     track_counts_match = readback_v1 >= expected_v1 and readback_v3 >= expected_v3 and readback_a3 >= expected_a3
+    source_path_proofs = {
+        "v1": source_path_proof(expected_v1_paths, readback_v1_items),
+        "v3": source_path_proof(expected_v3_paths, readback_v3_items),
+        "a3": source_path_proof(expected_a3_paths, readback_a3_items),
+    }
+    source_paths_match = all(proof["sourcePathsMatch"] for proof in source_path_proofs.values())
     forbidden_audio_absent = readback_a1 == 0 and readback_a2 == 0
     no_render_jobs = not bool(summary.get("renderJobsQueued"))
     return {
         "available": True,
-        "accepted": bool(project_matches and timeline_matches and track_counts_match and forbidden_audio_absent and no_render_jobs),
+        "accepted": bool(
+            project_matches
+            and timeline_matches
+            and track_counts_match
+            and source_paths_match
+            and forbidden_audio_absent
+            and no_render_jobs
+        ),
         "expectedProjectName": summary.get("projectName"),
         "readbackProjectName": readback.get("projectName"),
         "projectMatches": project_matches,
@@ -419,6 +493,8 @@ def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any
         "readbackA1ItemCount": readback_a1,
         "readbackA2ItemCount": readback_a2,
         "trackCountsMatch": track_counts_match,
+        "sourcePathsMatch": source_paths_match,
+        "sourcePathProof": source_path_proofs,
         "forbiddenAudioAbsent": forbidden_audio_absent,
         "renderJobsQueued": bool(summary.get("renderJobsQueued")),
         "noRenderJobsQueued": no_render_jobs,
@@ -431,9 +507,12 @@ def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any
 def verify_apply(summary: dict[str, Any], readback: dict[str, Any], blueprint: dict[str, Any]) -> tuple[list[str], list[str]]:
     blockers: list[str] = []
     warnings: list[str] = []
-    expected_v1 = sum(1 for clip in blueprint.get("clips", []) if int(clip.get("trackIndex") or 0) == 1)
-    expected_v3 = sum(1 for clip in blueprint.get("clips", []) if int(clip.get("trackIndex") or 0) == 3)
-    expected_a3 = len((blueprint.get("assets") or {}).get("bgm") or [])
+    expected_v1_paths = blueprint_video_source_paths(blueprint, 1)
+    expected_v3_paths = blueprint_video_source_paths(blueprint, 3)
+    expected_a3_paths = blueprint_a3_source_paths(blueprint)
+    expected_v1 = len(expected_v1_paths)
+    expected_v3 = len(expected_v3_paths)
+    expected_a3 = len(expected_a3_paths)
 
     if summary.get("renderJobsQueued"):
         blockers.append("Resolve structure smoke unexpectedly queued render jobs.")
@@ -451,6 +530,14 @@ def verify_apply(summary: dict[str, Any], readback: dict[str, Any], blueprint: d
         blockers.append("Resolve readback found A1 items, but structure smoke requires no source-camera audio.")
     if track_items(readback, "audio", 2):
         blockers.append("Resolve readback found A2 items, but structure smoke requires no voiceover.")
+    source_path_proofs = {
+        "V1": source_path_proof(expected_v1_paths, track_items(readback, "video", 1)),
+        "V3": source_path_proof(expected_v3_paths, track_items(readback, "video", 3)),
+        "A3": source_path_proof(expected_a3_paths, track_items(readback, "audio", 3)),
+    }
+    for track_name, proof in source_path_proofs.items():
+        if not proof["sourcePathsMatch"]:
+            blockers.append(f"Resolve readback {track_name} source paths do not match the current synthetic blueprint.")
 
     expected_names = {Path(clip["sourcePath"]).name for clip in blueprint.get("clips", [])}
     expected_names.update(Path(path).name for path in (blueprint.get("assets") or {}).get("bgm", []))
@@ -632,6 +719,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "readbackA2ItemCount": len(track_items(readback or {}, "audio", 2)) if readback else None,
             "readbackA3ItemCount": len(track_items(readback or {}, "audio", 3)) if readback else None,
             "readbackIdentityAccepted": (readback_identity_proof or {}).get("accepted"),
+            "readbackSourcePathsMatch": (readback_identity_proof or {}).get("sourcePathsMatch"),
             "createdNewProject": (apply_summary or {}).get("createdNewProject"),
             "projectCreationFallbackUsed": (apply_summary or {}).get("projectCreationFallbackUsed"),
             "blockers": len(blockers),

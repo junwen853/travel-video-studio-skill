@@ -191,6 +191,41 @@ def readback_video_items(readback: dict[str, Any]) -> list[dict[str, Any]]:
     return [item for item in items if isinstance(item, dict)]
 
 
+def normalize_source_path(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        return str(Path(text).expanduser().resolve(strict=False))
+    except OSError:
+        return text
+
+
+def source_path_from_item(item: dict[str, Any]) -> str:
+    for key in ("sourceFilePath", "sourcePath", "mediaPath", "filePath", "path"):
+        path = normalize_source_path(item.get(key))
+        if path:
+            return path
+    return ""
+
+
+def normalized_source_paths(values: list[Any]) -> list[str]:
+    paths = sorted({path for path in (normalize_source_path(value) for value in values) if path})
+    return paths
+
+
+def source_path_proof(expected_paths: list[str], readback_items: list[dict[str, Any]]) -> dict[str, Any]:
+    readback_paths = normalized_source_paths([source_path_from_item(item) for item in readback_items])
+    readback_set = set(readback_paths)
+    missing = sorted(path for path in expected_paths if path not in readback_set)
+    return {
+        "expectedSourcePaths": expected_paths,
+        "readbackSourcePaths": readback_paths,
+        "missingSourcePaths": missing,
+        "sourcePathsMatch": bool(expected_paths) and not missing,
+    }
+
+
 def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any] | None, blueprint: dict[str, Any]) -> dict[str, Any]:
     if not summary or not readback:
         return {
@@ -203,10 +238,17 @@ def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any
     project_matches = readback.get("projectName") == summary.get("projectName")
     timeline_matches = readback.get("timelineName") == summary.get("timelineName")
     clip_count_matches = len(video_items) >= expected_count
+    source_paths = source_path_proof(normalized_source_paths([clip.get("sourcePath") for clip in blueprint.get("clips", [])]), video_items)
     no_render_jobs = not bool(summary.get("renderJobsQueued"))
     return {
         "available": True,
-        "accepted": bool(project_matches and timeline_matches and clip_count_matches and no_render_jobs),
+        "accepted": bool(
+            project_matches
+            and timeline_matches
+            and clip_count_matches
+            and source_paths["sourcePathsMatch"]
+            and no_render_jobs
+        ),
         "expectedProjectName": summary.get("projectName"),
         "readbackProjectName": readback.get("projectName"),
         "projectMatches": project_matches,
@@ -216,6 +258,10 @@ def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any
         "expectedV1ItemCount": expected_count,
         "readbackV1ItemCount": len(video_items),
         "clipCountMatches": clip_count_matches,
+        "sourcePathsMatch": source_paths["sourcePathsMatch"],
+        "expectedSourcePaths": source_paths["expectedSourcePaths"],
+        "readbackSourcePaths": source_paths["readbackSourcePaths"],
+        "missingSourcePaths": source_paths["missingSourcePaths"],
         "renderJobsQueued": bool(summary.get("renderJobsQueued")),
         "noRenderJobsQueued": no_render_jobs,
         "createdNewProject": summary.get("createdNewProject"),
@@ -241,6 +287,10 @@ def verify_apply(summary: dict[str, Any], readback: dict[str, Any], blueprint: d
     video_items = readback_video_items(readback)
     if len(video_items) < expected:
         blockers.append("Resolve readback found fewer V1 video items than expected.")
+    expected_paths = normalized_source_paths([clip.get("sourcePath") for clip in blueprint.get("clips", [])])
+    source_paths = source_path_proof(expected_paths, video_items)
+    if not source_paths["sourcePathsMatch"]:
+        blockers.append("Resolve readback V1 source paths do not match the current synthetic blueprint.")
     expected_names = {Path(clip["sourcePath"]).name for clip in blueprint.get("clips", [])}
     readback_names = {str(item.get("sourceFileName") or item.get("name") or "") for item in video_items}
     missing_names = sorted(name for name in expected_names if name not in readback_names)
@@ -391,6 +441,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "appendedClipCount": (apply_summary or {}).get("appendedClipCount"),
             "readbackV1ItemCount": len(readback_video_items(readback or {})) if readback else None,
             "readbackIdentityAccepted": (readback_identity_proof or {}).get("accepted"),
+            "readbackSourcePathsMatch": (readback_identity_proof or {}).get("sourcePathsMatch"),
             "createdNewProject": (apply_summary or {}).get("createdNewProject"),
             "projectCreationFallbackUsed": (apply_summary or {}).get("projectCreationFallbackUsed"),
             "fallbackProjectNameRequested": args.fallback_project_name,
