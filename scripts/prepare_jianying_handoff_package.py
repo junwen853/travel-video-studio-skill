@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +17,7 @@ VIDEO_SUFFIXES = {".mp4", ".mov", ".m4v"}
 SRT_SUFFIXES = {".srt"}
 TEXT_SUFFIXES = {".txt", ".md"}
 AUDIO_SUFFIXES = {".wav", ".mp3", ".m4a", ".aac", ".flac"}
+SRT_TIMING_RE = re.compile(r"(?P<start>\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(?P<end>\d{2}:\d{2}:\d{2}[,.]\d{3})")
 
 
 def collect_files(root: Path, suffixes: set[str]) -> list[Path]:
@@ -33,6 +36,103 @@ def copy_files(files: list[Path], target_dir: Path, *, base: Path | None = None)
         shutil.copy2(path, dest)
         copied.append({"source": str(path), "path": str(dest), "relativePath": str(dest.relative_to(target_dir.parents[0]))})
     return copied
+
+
+def parse_srt_segments(path: Path) -> list[dict[str, Any]]:
+    segments: list[dict[str, Any]] = []
+    raw_text = path.read_text(encoding="utf-8", errors="ignore")
+    for raw in re.split(r"\n\s*\n", raw_text.strip()):
+        lines = [line.strip() for line in raw.splitlines() if line.strip()]
+        if not lines:
+            continue
+        timing = next((SRT_TIMING_RE.search(line) for line in lines if "-->" in line), None)
+        body = [line for line in lines if "-->" not in line and not line.isdigit()]
+        text = " ".join(body).strip()
+        if not text:
+            continue
+        segments.append(
+            {
+                "source": str(path),
+                "sourceType": "srt",
+                "start": timing.group("start").replace(",", ".") if timing else None,
+                "end": timing.group("end").replace(",", ".") if timing else None,
+                "text": text,
+            }
+        )
+    return segments
+
+
+def parse_text_segments(path: Path) -> list[dict[str, Any]]:
+    segments: list[dict[str, Any]] = []
+    for line_number, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), start=1):
+        text = line.strip()
+        if text:
+            segments.append(
+                {
+                    "source": str(path),
+                    "sourceType": "text",
+                    "line": line_number,
+                    "start": None,
+                    "end": None,
+                    "text": text,
+                }
+            )
+    return segments
+
+
+def build_tts_segments(text_sources: list[Path], subtitle_sources: list[Path]) -> list[dict[str, Any]]:
+    raw_segments: list[dict[str, Any]] = []
+    for path in text_sources:
+        raw_segments.extend(parse_text_segments(path))
+    if not raw_segments:
+        for path in subtitle_sources:
+            raw_segments.extend(parse_srt_segments(path))
+
+    segments: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in raw_segments:
+        text = str(row.get("text") or "").strip()
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        row = dict(row)
+        row["index"] = len(segments) + 1
+        segments.append(row)
+    return segments
+
+
+def write_tts_import(output_dir: Path, text_sources: list[Path], subtitle_sources: list[Path]) -> dict[str, Any]:
+    tts_dir = output_dir / "tts_import"
+    tts_dir.mkdir(parents=True, exist_ok=True)
+    segments = build_tts_segments(text_sources, subtitle_sources)
+
+    segments_json = tts_dir / "tts_segments.json"
+    script_txt = tts_dir / "tts_script.txt"
+    timing_csv = tts_dir / "tts_timing_reference.csv"
+    readme_md = tts_dir / "README.md"
+
+    segments_json.write_text(json.dumps({"segments": segments}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    script_txt.write_text("\n".join(str(row["text"]) for row in segments) + ("\n" if segments else ""), encoding="utf-8")
+    with timing_csv.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["index", "start", "end", "text", "source", "sourceType"])
+        writer.writeheader()
+        for row in segments:
+            writer.writerow({field: row.get(field) for field in writer.fieldnames})
+    readme_md.write_text(
+        "# Jianying TTS Import\n\n"
+        "Use `tts_script.txt` as the paste source for Jianying/CapCut text-to-speech.\n"
+        "`tts_segments.json` and `tts_timing_reference.csv` preserve source evidence for QA.\n"
+        "This package does not claim in-app TTS was generated; it only prepares input text.\n",
+        encoding="utf-8",
+    )
+    return {
+        "dir": str(tts_dir),
+        "segments": len(segments),
+        "segmentsJson": str(segments_json),
+        "scriptTxt": str(script_txt),
+        "timingCsv": str(timing_csv),
+        "readme": str(readme_md),
+    }
 
 
 def optional_file(path_value: str | None, field: str, missing: list[dict[str, str]]) -> Path | None:
@@ -83,6 +183,7 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
     copied_subtitles = copy_files(subtitle_sources, output_dir / "subtitles")
     copied_text = copy_files(text_sources, output_dir / "text_for_tts")
     copied_audio = copy_files(audio_sources, output_dir / "audio")
+    tts_import = write_tts_import(output_dir, text_sources, subtitle_sources)
 
     manifest = {
         "createdAt": datetime.now().isoformat(timespec="seconds"),
@@ -96,6 +197,7 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
             "subtitleFiles": len(copied_subtitles),
             "textForTtsFiles": len(copied_text),
             "audioFiles": len(copied_audio),
+            "ttsImportSegments": tts_import["segments"],
             "missingExplicitFiles": len(missing_explicit_files),
         },
         "files": {
@@ -103,11 +205,15 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
             "subtitles": copied_subtitles,
             "textForTts": copied_text,
             "audio": copied_audio,
+            "ttsImport": tts_import,
         },
         "capabilities": {
             "directApiAssumed": False,
             "stateAuditRecommended": True,
             "ttsRecommendedInJianying": bool(copied_text),
+            "ttsImportPackagePrepared": bool(tts_import["segments"]),
+            "ttsGeneratedInApp": False,
+            "exportVerified": False,
             "computerUseNeededForGuiImportOrTts": True,
             "sourceMediaCopied": True,
             "modifiesSourceFootage": False,

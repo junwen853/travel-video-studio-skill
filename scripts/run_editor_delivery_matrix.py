@@ -185,6 +185,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveReachable": (resolve_writeability_report.get("resolveStatus") or {}).get("reachable"),
             "jianyingInstalled": (((no_material_report.get("editorIntegration") or {}).get("jianyingState") or {}).get("summary") or {}).get("installed"),
             "jianyingHandoffStatus": (no_material_report.get("jianyingHandoff") or {}).get("status"),
+            "jianyingHandoffContractStatus": (no_material_report.get("jianyingHandoffContract") or {}).get("status"),
             "blockers": len(blockers),
             "warnings": len(warnings),
         },

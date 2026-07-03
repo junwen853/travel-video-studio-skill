@@ -119,9 +119,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.147.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.147/travel-video-studio-skill-v0.1.147.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.147.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.148.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.148/travel-video-studio-skill-v0.1.148.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.148.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -209,6 +209,9 @@ python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_pac
   --text-file /tmp/travel-video-studio-benchmark/text_only_narration_export.txt \
   --output-dir /tmp/travel-video-studio-benchmark/jianying_handoff \
   --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_jianying_handoff_contract.py \
+  --handoff-dir /tmp/travel-video-studio-benchmark/jianying_handoff \
   --json
 ```
 
@@ -418,7 +421,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.147 \
+  --expected-version v0.1.148 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
@@ -454,6 +457,9 @@ python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_pac
   --text-file /tmp/travel-video-studio-benchmark/text_only_narration_export.txt \
   --output-dir /tmp/travel-video-studio-benchmark/jianying_handoff \
   --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_jianying_handoff_contract.py \
+  --handoff-dir /tmp/travel-video-studio-benchmark/jianying_handoff \
   --json
 python3 -m py_compile ~/.codex/skills/travel-video-studio/scripts/*.py
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_large_source_unattended_readiness_contract.py \

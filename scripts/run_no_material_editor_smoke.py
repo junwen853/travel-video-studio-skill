@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import audit_editor_integration_contract
+import audit_jianying_handoff_contract
 import create_skill_benchmark_fixture
 import prepare_jianying_handoff_package
 
@@ -111,6 +112,15 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         json=True,
     )
     jianying_handoff = prepare_jianying_handoff_package.build_handoff(handoff_args)
+    jianying_handoff_contract = audit_jianying_handoff_contract.build_report(output_dir / "jianying_handoff")
+    audit_jianying_handoff_contract.write_json(
+        output_dir / "jianying_handoff" / "jianying_handoff_contract_audit.json",
+        jianying_handoff_contract,
+    )
+    audit_jianying_handoff_contract.write_markdown(
+        output_dir / "jianying_handoff" / "jianying_handoff_contract_audit.md",
+        jianying_handoff_contract,
+    )
 
     blockers: list[str] = []
     warnings: list[str] = []
@@ -122,6 +132,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         warnings.extend(f"editor: {item}" for item in editor_report["warnings"])
     if str(jianying_handoff.get("status", "")).startswith("blocked"):
         blockers.extend(f"jianying_handoff: {item}" for item in jianying_handoff.get("blockers", []))
+    if str(jianying_handoff_contract.get("status", "")).startswith("blocked"):
+        blockers.extend(f"jianying_handoff_contract: {item}" for item in jianying_handoff_contract.get("blockers", []))
+    elif jianying_handoff_contract.get("warnings"):
+        warnings.extend(f"jianying_handoff_contract: {item}" for item in jianying_handoff_contract.get("warnings", []))
 
     status = "blocked" if blockers else ("passed_with_warnings" if warnings else "passed")
     report = {
@@ -133,6 +147,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "editorStatus": editor_report["status"],
             "jianyingStateStatus": (editor_report.get("jianyingState") or {}).get("status"),
             "jianyingHandoffStatus": jianying_handoff.get("status"),
+            "jianyingHandoffContractStatus": jianying_handoff_contract.get("status"),
             "warnings": len(warnings),
             "blockers": len(blockers),
         },
@@ -152,12 +167,20 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "blockers": jianying_handoff.get("blockers", []),
             "capabilities": jianying_handoff.get("capabilities"),
         },
+        "jianyingHandoffContract": {
+            "status": jianying_handoff_contract.get("status"),
+            "summary": jianying_handoff_contract.get("summary"),
+            "warnings": jianying_handoff_contract.get("warnings", []),
+            "blockers": jianying_handoff_contract.get("blockers", []),
+            "capabilities": jianying_handoff_contract.get("capabilities"),
+        },
         "outputs": {
             "fixtureDir": str(fixture_dir),
             "fixtureManifest": str(fixture_dir / "benchmark_fixture_manifest.json"),
             "editorAuditJson": str(editor_output_dir / "editor_integration_contract_audit.json"),
             "jianyingHandoffDir": str(output_dir / "jianying_handoff"),
             "jianyingHandoffManifest": str(output_dir / "jianying_handoff" / "jianying_handoff_manifest.json"),
+            "jianyingHandoffContractJson": str(output_dir / "jianying_handoff" / "jianying_handoff_contract_audit.json"),
         },
         "safety": {
             "writesResolve": False,
