@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.153.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.153/travel-video-studio-skill-v0.1.153.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.153.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.154.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.154/travel-video-studio-skill-v0.1.154.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.154.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,7 +96,7 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.153 \
+  --expected-version v0.1.154 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
@@ -241,6 +241,8 @@ python3 ~/.codex/skills/travel-video-studio/scripts/check_project_state.py \
 ```
 
 After a real Jianying/CapCut GUI export, rerun `audit_jianying_tts_export_readiness.py` with `--export-file <mp4> --export-origin gui`. Do not use `--export-origin gui` for a synthetic fixture, Resolve export, or arbitrary MP4.
+
+Do not run Resolve `--apply` smoke tests in parallel. Resolve scripting is stateful; use the report's `readbackIdentityProof` field to confirm the readback project/timeline belongs to the current throwaway apply.
 
 Use in Codex:
 

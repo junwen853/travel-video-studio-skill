@@ -66,6 +66,7 @@ def compact_live_write(report: dict[str, Any]) -> dict[str, Any]:
         "summary": report.get("summary"),
         "warnings": report.get("warnings", []),
         "blockers": report.get("blockers", []),
+        "readbackIdentityProof": report.get("readbackIdentityProof"),
         "outputs": report.get("outputs"),
         "safety": report.get("safety"),
     }
@@ -77,6 +78,7 @@ def compact_structure_smoke(report: dict[str, Any]) -> dict[str, Any]:
         "summary": report.get("summary"),
         "warnings": report.get("warnings", []),
         "blockers": report.get("blockers", []),
+        "readbackIdentityProof": report.get("readbackIdentityProof"),
         "outputs": report.get("outputs"),
         "safety": report.get("safety"),
         "qualityCaveats": (report.get("writeContract") or {}).get("qualityCaveats", []),
@@ -274,8 +276,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
             "resolveLiveWriteApplied": bool(args.apply_resolve_live_write),
+            "resolveLiveWriteReadbackIdentityAccepted": (resolve_live_write_report.get("summary") or {}).get(
+                "readbackIdentityAccepted"
+            ),
             "resolveDeliveryStructureStatus": resolve_structure_report.get("status"),
             "resolveDeliveryStructureApplied": bool(args.apply_resolve_delivery_structure),
+            "resolveDeliveryStructureReadbackIdentityAccepted": (resolve_structure_report.get("summary") or {}).get(
+                "readbackIdentityAccepted"
+            ),
             "resolveRenderReadinessStatus": resolve_render_readiness_report.get("status"),
             "resolveRenderSettingsApplied": bool(args.apply_resolve_render_settings),
             "resolveRenderWidth": (resolve_render_readiness_report.get("summary") or {}).get("width"),

@@ -381,6 +381,53 @@ def track_items(readback: dict[str, Any], track_type: str, index: int) -> list[d
     ]
 
 
+def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any] | None, blueprint: dict[str, Any]) -> dict[str, Any]:
+    if not summary or not readback:
+        return {
+            "available": False,
+            "accepted": False,
+            "reason": "Resolve apply/readback did not run.",
+        }
+    expected_v1 = sum(1 for clip in blueprint.get("clips", []) if int(clip.get("trackIndex") or 0) == 1)
+    expected_v3 = sum(1 for clip in blueprint.get("clips", []) if int(clip.get("trackIndex") or 0) == 3)
+    expected_a3 = len((blueprint.get("assets") or {}).get("bgm") or [])
+    readback_v1 = len(track_items(readback, "video", 1))
+    readback_v3 = len(track_items(readback, "video", 3))
+    readback_a1 = len(track_items(readback, "audio", 1))
+    readback_a2 = len(track_items(readback, "audio", 2))
+    readback_a3 = len(track_items(readback, "audio", 3))
+    project_matches = readback.get("projectName") == summary.get("projectName")
+    timeline_matches = readback.get("timelineName") == summary.get("timelineName")
+    track_counts_match = readback_v1 >= expected_v1 and readback_v3 >= expected_v3 and readback_a3 >= expected_a3
+    forbidden_audio_absent = readback_a1 == 0 and readback_a2 == 0
+    no_render_jobs = not bool(summary.get("renderJobsQueued"))
+    return {
+        "available": True,
+        "accepted": bool(project_matches and timeline_matches and track_counts_match and forbidden_audio_absent and no_render_jobs),
+        "expectedProjectName": summary.get("projectName"),
+        "readbackProjectName": readback.get("projectName"),
+        "projectMatches": project_matches,
+        "expectedTimelineName": summary.get("timelineName"),
+        "readbackTimelineName": readback.get("timelineName"),
+        "timelineMatches": timeline_matches,
+        "expectedV1ItemCount": expected_v1,
+        "readbackV1ItemCount": readback_v1,
+        "expectedV3ItemCount": expected_v3,
+        "readbackV3ItemCount": readback_v3,
+        "expectedA3ItemCount": expected_a3,
+        "readbackA3ItemCount": readback_a3,
+        "readbackA1ItemCount": readback_a1,
+        "readbackA2ItemCount": readback_a2,
+        "trackCountsMatch": track_counts_match,
+        "forbiddenAudioAbsent": forbidden_audio_absent,
+        "renderJobsQueued": bool(summary.get("renderJobsQueued")),
+        "noRenderJobsQueued": no_render_jobs,
+        "createdNewProject": summary.get("createdNewProject"),
+        "projectCreationFallbackUsed": summary.get("projectCreationFallbackUsed"),
+        "readbackCreatedAt": readback.get("createdAt"),
+    }
+
+
 def verify_apply(summary: dict[str, Any], readback: dict[str, Any], blueprint: dict[str, Any]) -> tuple[list[str], list[str]]:
     blockers: list[str] = []
     warnings: list[str] = []
@@ -475,7 +522,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         encoding="utf-8",
     )
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     project_name = args.project_name or f"Travel Video Studio Delivery Structure Smoke {timestamp}"
     timeline_name = args.timeline_name or "No Material V1 V3 A3 Readback"
     blueprint = build_blueprint(
@@ -521,6 +568,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
 
     apply_summary: dict[str, Any] | None = None
     readback: dict[str, Any] | None = None
+    readback_identity_proof: dict[str, Any] | None = None
     dry_run_summary: dict[str, Any] | None = None
     if not blockers and args.apply:
         try:
@@ -532,13 +580,21 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             )
             if apply_summary.get("projectCreationFallbackUsed"):
                 warnings.append("Resolve CreateProject failed; structure smoke used the approved fallback project/current timeline path.")
-            readback = audit_resolve_timeline.audit(apply_summary["projectName"], apply_summary["timelineName"])
-            apply_blockers, apply_warnings = verify_apply(apply_summary, readback, blueprint)
-            blockers.extend(apply_blockers)
-            warnings.extend(apply_warnings)
+            if not apply_summary.get("projectName") or not apply_summary.get("timelineName"):
+                blockers.append("Resolve structure apply summary did not return projectName/timelineName; refusing to audit current timeline.")
+                readback_identity_proof = build_identity_proof(apply_summary, readback, blueprint)
+            else:
+                readback = audit_resolve_timeline.audit(apply_summary["projectName"], apply_summary["timelineName"])
+                readback_identity_proof = build_identity_proof(apply_summary, readback, blueprint)
+                apply_blockers, apply_warnings = verify_apply(apply_summary, readback, blueprint)
+                blockers.extend(apply_blockers)
+                warnings.extend(apply_warnings)
+                if not readback_identity_proof.get("accepted"):
+                    blockers.append("Resolve delivery-structure readback identity proof did not match the current apply.")
         except Exception as exc:  # noqa: BLE001
             blockers.append(f"Resolve structure apply/readback failed: {exc}")
             apply_summary = {"error": str(exc)}
+            readback_identity_proof = build_identity_proof(apply_summary, readback, blueprint)
     elif not args.apply:
         dry_run_summary = build_resolve_timeline.summarize_blueprint(blueprint)
         if dry_run_summary.get("missingSourceFiles") or dry_run_summary.get("pendingAudioAssets"):
@@ -575,6 +631,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "readbackA1ItemCount": len(track_items(readback or {}, "audio", 1)) if readback else None,
             "readbackA2ItemCount": len(track_items(readback or {}, "audio", 2)) if readback else None,
             "readbackA3ItemCount": len(track_items(readback or {}, "audio", 3)) if readback else None,
+            "readbackIdentityAccepted": (readback_identity_proof or {}).get("accepted"),
             "createdNewProject": (apply_summary or {}).get("createdNewProject"),
             "projectCreationFallbackUsed": (apply_summary or {}).get("projectCreationFallbackUsed"),
             "blockers": len(blockers),
@@ -604,6 +661,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "blueprintSummary": dry_run_summary,
         "applySummary": apply_summary,
         "resolveReadback": readback,
+        "readbackIdentityProof": readback_identity_proof,
         "outputs": {
             "outputDir": str(output_dir),
             "fixtureDir": str(fixture_dir),

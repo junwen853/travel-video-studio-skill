@@ -191,6 +191,39 @@ def readback_video_items(readback: dict[str, Any]) -> list[dict[str, Any]]:
     return [item for item in items if isinstance(item, dict)]
 
 
+def build_identity_proof(summary: dict[str, Any] | None, readback: dict[str, Any] | None, blueprint: dict[str, Any]) -> dict[str, Any]:
+    if not summary or not readback:
+        return {
+            "available": False,
+            "accepted": False,
+            "reason": "Resolve apply/readback did not run.",
+        }
+    expected_count = len(blueprint.get("clips") or [])
+    video_items = readback_video_items(readback)
+    project_matches = readback.get("projectName") == summary.get("projectName")
+    timeline_matches = readback.get("timelineName") == summary.get("timelineName")
+    clip_count_matches = len(video_items) >= expected_count
+    no_render_jobs = not bool(summary.get("renderJobsQueued"))
+    return {
+        "available": True,
+        "accepted": bool(project_matches and timeline_matches and clip_count_matches and no_render_jobs),
+        "expectedProjectName": summary.get("projectName"),
+        "readbackProjectName": readback.get("projectName"),
+        "projectMatches": project_matches,
+        "expectedTimelineName": summary.get("timelineName"),
+        "readbackTimelineName": readback.get("timelineName"),
+        "timelineMatches": timeline_matches,
+        "expectedV1ItemCount": expected_count,
+        "readbackV1ItemCount": len(video_items),
+        "clipCountMatches": clip_count_matches,
+        "renderJobsQueued": bool(summary.get("renderJobsQueued")),
+        "noRenderJobsQueued": no_render_jobs,
+        "createdNewProject": summary.get("createdNewProject"),
+        "projectCreationFallbackUsed": summary.get("projectCreationFallbackUsed"),
+        "readbackCreatedAt": readback.get("createdAt"),
+    }
+
+
 def verify_apply(summary: dict[str, Any], readback: dict[str, Any], blueprint: dict[str, Any]) -> tuple[list[str], list[str]]:
     blockers: list[str] = []
     warnings: list[str] = []
@@ -262,7 +295,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     fixture_dir = output_dir / "benchmark_fixture"
     manifest = create_skill_benchmark_fixture.build_fixture(fixture_dir, args.duration_seconds, overwrite=True)
     selected_videos = select_smoke_videos(manifest, args.clip_count)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     project_name = args.project_name or f"Travel Video Studio Resolve Smoke {timestamp}"
     timeline_name = args.timeline_name or "No Material API Write Readback"
     blueprint = build_blueprint(output_dir, selected_videos, project_name, timeline_name, args.clip_seconds, args.fps)
@@ -295,6 +328,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
 
     apply_summary: dict[str, Any] | None = None
     readback: dict[str, Any] | None = None
+    readback_identity_proof: dict[str, Any] | None = None
     dry_run_summary: dict[str, Any] | None = None
     if not blockers and args.apply:
         try:
@@ -312,13 +346,21 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                     )
                 else:
                     warnings.append("Resolve CreateProject failed; smoke used a new timeline in the current project.")
-            readback = audit_resolve_timeline.audit(apply_summary["projectName"], apply_summary["timelineName"])
-            apply_blockers, apply_warnings = verify_apply(apply_summary, readback, blueprint)
-            blockers.extend(apply_blockers)
-            warnings.extend(apply_warnings)
+            if not apply_summary.get("projectName") or not apply_summary.get("timelineName"):
+                blockers.append("Resolve apply summary did not return projectName/timelineName; refusing to audit current timeline.")
+                readback_identity_proof = build_identity_proof(apply_summary, readback, blueprint)
+            else:
+                readback = audit_resolve_timeline.audit(apply_summary["projectName"], apply_summary["timelineName"])
+                readback_identity_proof = build_identity_proof(apply_summary, readback, blueprint)
+                apply_blockers, apply_warnings = verify_apply(apply_summary, readback, blueprint)
+                blockers.extend(apply_blockers)
+                warnings.extend(apply_warnings)
+                if not readback_identity_proof.get("accepted"):
+                    blockers.append("Resolve live-write readback identity proof did not match the current apply.")
         except Exception as exc:  # noqa: BLE001
             blockers.append(f"Resolve apply/readback failed: {exc}")
             apply_summary = {"error": str(exc)}
+            readback_identity_proof = build_identity_proof(apply_summary, readback, blueprint)
     elif not args.apply:
         dry_run_summary = build_resolve_timeline.summarize_blueprint(blueprint)
         if dry_run_summary.get("missingSourceFiles"):
@@ -348,6 +390,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "requestedClipCount": len(blueprint.get("clips") or []),
             "appendedClipCount": (apply_summary or {}).get("appendedClipCount"),
             "readbackV1ItemCount": len(readback_video_items(readback or {})) if readback else None,
+            "readbackIdentityAccepted": (readback_identity_proof or {}).get("accepted"),
             "createdNewProject": (apply_summary or {}).get("createdNewProject"),
             "projectCreationFallbackUsed": (apply_summary or {}).get("projectCreationFallbackUsed"),
             "fallbackProjectNameRequested": args.fallback_project_name,
@@ -377,6 +420,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "blueprintSummary": dry_run_summary,
         "applySummary": apply_summary,
         "resolveReadback": readback,
+        "readbackIdentityProof": readback_identity_proof,
         "outputs": {
             "outputDir": str(output_dir),
             "fixtureDir": str(fixture_dir),
