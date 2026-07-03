@@ -37,6 +37,11 @@ REQUIRED_SCRIPTS = {
         "run_final_qa_suite.py",
         "audit_skill_forward_test_contract.py",
     ],
+    "editor_integration_selftest": [
+        "create_skill_benchmark_fixture.py",
+        "audit_editor_integration_contract.py",
+        "prepare_jianying_handoff_package.py",
+    ],
     "user_regression_gates": [
         "analyze_reference_video.py",
         "prepare_reference_batch_profile.py",
@@ -168,6 +173,10 @@ REQUIRED_SCRIPTS = {
 REQUIRED_SKILL_PATTERNS = {
     "regression_first": "Treat every live edit as Skill regression testing",
     "davinci_api_default": "DaVinci Resolve API editing",
+    "benchmark_fixture_rule": "create_skill_benchmark_fixture.py",
+    "editor_integration_contract_rule": "audit_editor_integration_contract.py",
+    "jianying_handoff_rule": "prepare_jianying_handoff_package.py",
+    "jianying_direct_api_guard": "direct Jianying API",
     "no_default_ollama": "Do not pull, install, or depend on local Ollama",
     "clean_title_rule": "TOKYO TOKYO",
     "title_stack_rule": "no stacked text or subtitle overlay layers",

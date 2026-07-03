@@ -20,6 +20,9 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Builds a reference-review repair plan so supplied creator/reference videos must be reviewed as full films before the Skill learns from them: full timeline strips, opening/title, chapter rhythm, transition language, ending, BGM/audio/caption behavior, and non-copying takeaways must be closed before final QA.
 - Audits the v0.1.2 baseline before release so the original Parallel World full-review, cover/hero title, title typography, and private-artifact cleanup lessons cannot regress while newer V14 gates are added.
 - Runs a portable Skill release audit before publishing so frontmatter, required release-gate files, Python compilation, v0.1.2 baseline preservation, and trip-generalization are checked in one command.
+- Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
+- Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus Jianying/CapCut availability.
+- Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, and BGM assets while explicitly not claiming a direct Jianying API.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
 - Plans BGM, BGM phrase cues, subtitles, city/aerial establishing shots, chapter titles, transitions, typography, visual bridge material, and restrained effect-motion candidates with final application proof.
@@ -111,9 +114,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.140.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.140/travel-video-studio-skill-v0.1.140.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.140.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.141.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.141/travel-video-studio-skill-v0.1.141.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.141.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -165,6 +168,25 @@ For a safe local workflow:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_delivery_workflow.py \
   --project-dir "$VIDEO_CLAW_STUDIO_DIR" \
   --target-duration-minutes 20
+```
+
+If you do not have footage yet, run a no-material self-test:
+
+```bash
+python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \
+  --output-dir /tmp/travel-video-studio-benchmark \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_editor_integration_contract.py \
+  --output-dir /tmp/travel-video-studio-benchmark/editor_integration \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_package.py \
+  --source-dir /tmp/travel-video-studio-benchmark/source_media_read_only \
+  --subtitle-file /tmp/travel-video-studio-benchmark/viewer_subtitles.srt \
+  --text-file /tmp/travel-video-studio-benchmark/text_only_narration_export.txt \
+  --output-dir /tmp/travel-video-studio-benchmark/jianying_handoff \
+  --overwrite \
+  --json
 ```
 
 For an optional local reference film:
@@ -372,7 +394,21 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.140 \
+  --expected-version v0.1.141 \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \
+  --output-dir /tmp/travel-video-studio-benchmark \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_editor_integration_contract.py \
+  --output-dir /tmp/travel-video-studio-benchmark/editor_integration \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_package.py \
+  --source-dir /tmp/travel-video-studio-benchmark/source_media_read_only \
+  --subtitle-file /tmp/travel-video-studio-benchmark/viewer_subtitles.srt \
+  --text-file /tmp/travel-video-studio-benchmark/text_only_narration_export.txt \
+  --output-dir /tmp/travel-video-studio-benchmark/jianying_handoff \
+  --overwrite \
   --json
 python3 -m py_compile ~/.codex/skills/travel-video-studio/scripts/*.py
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_large_source_unattended_readiness_contract.py \

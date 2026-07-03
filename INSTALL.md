@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.140.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.140/travel-video-studio-skill-v0.1.140.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.140.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.141.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.141/travel-video-studio-skill-v0.1.141.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.141.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,9 +96,26 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.140 \
+  --expected-version v0.1.141 \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \
+  --output-dir /tmp/travel-video-studio-benchmark \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_editor_integration_contract.py \
+  --output-dir /tmp/travel-video-studio-benchmark/editor_integration \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_package.py \
+  --source-dir /tmp/travel-video-studio-benchmark/source_media_read_only \
+  --subtitle-file /tmp/travel-video-studio-benchmark/viewer_subtitles.srt \
+  --text-file /tmp/travel-video-studio-benchmark/text_only_narration_export.txt \
+  --output-dir /tmp/travel-video-studio-benchmark/jianying_handoff \
+  --overwrite \
   --json
 python3 -m py_compile ~/.codex/skills/travel-video-studio/scripts/*.py
+test -f ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py
+test -f ~/.codex/skills/travel-video-studio/scripts/audit_editor_integration_contract.py
+test -f ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_package.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_rhythm_recut_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_effect_motion_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_bgm_musicality_contract.py

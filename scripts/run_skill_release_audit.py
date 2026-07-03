@@ -25,6 +25,9 @@ REQUIRED_FILES = {
     "skill_maturity_audit": "scripts/audit_skill_maturity_contract.py",
     "v14_baseline_audit": "scripts/audit_v14_baseline_contract.py",
     "final_qa_suite": "scripts/run_final_qa_suite.py",
+    "benchmark_fixture": "scripts/create_skill_benchmark_fixture.py",
+    "editor_integration_contract": "scripts/audit_editor_integration_contract.py",
+    "jianying_handoff": "scripts/prepare_jianying_handoff_package.py",
 }
 
 INTEGRATION_TOKENS = {
@@ -33,16 +36,28 @@ INTEGRATION_TOKENS = {
         "audit_v012_baseline_regression.py",
         "audit_trip_generalization_contract.py",
         "before publishing a release",
+        "create_skill_benchmark_fixture.py",
+        "audit_editor_integration_contract.py",
+        "prepare_jianying_handoff_package.py",
     ],
     "README.md": [
         "run_skill_release_audit.py",
         "audit_v012_baseline_regression.py",
+        "create_skill_benchmark_fixture.py",
+        "audit_editor_integration_contract.py",
+        "prepare_jianying_handoff_package.py",
     ],
     "INSTALL.md": [
         "run_skill_release_audit.py",
+        "create_skill_benchmark_fixture.py",
+        "audit_editor_integration_contract.py",
+        "prepare_jianying_handoff_package.py",
     ],
     "scripts/audit_skill_maturity_contract.py": [
         "run_skill_release_audit.py",
+        "create_skill_benchmark_fixture.py",
+        "audit_editor_integration_contract.py",
+        "prepare_jianying_handoff_package.py",
     ],
 }
 
@@ -310,7 +325,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.140; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.141; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
