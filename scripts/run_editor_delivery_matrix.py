@@ -327,6 +327,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "resolveFullRenderSettingsReadbackAvailable"
             ),
             "resolveReachable": (resolve_writeability_report.get("resolveStatus") or {}).get("reachable"),
+            "audienceCaptionCleanStatus": no_material_summary.get("audienceCaptionCleanStatus"),
+            "audienceCaptionBadProbeStatus": no_material_summary.get("audienceCaptionBadProbeStatus"),
+            "audienceCaptionBadProbeBlocked": no_material_summary.get("audienceCaptionBadProbeBlocked"),
+            "audienceCaptionBadProbeViolationCount": no_material_summary.get("audienceCaptionBadProbeViolationCount"),
             "jianyingInstalled": no_material_summary.get("jianyingInstalled"),
             "jianyingAppCount": no_material_summary.get("jianyingAppCount"),
             "jianyingExecutableAppCount": no_material_summary.get("jianyingExecutableAppCount"),

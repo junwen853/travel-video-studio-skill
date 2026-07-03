@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import audit_editor_integration_contract
+import audit_audience_caption_contract
 import audit_jianying_handoff_contract
 import audit_jianying_tts_export_readiness
 import create_skill_benchmark_fixture
@@ -40,6 +41,7 @@ def audit_fixture(manifest: dict[str, Any], fixture_dir: Path) -> dict[str, Any]
         "hasBlackSlateProbe": int(expected.get("blackSlateProbeCount") or 0) >= 1,
         "hasSourceAudioProbes": int(expected.get("sourceAudioProbeCount") or 0) >= 1,
         "viewerSubtitleExists": (fixture_dir / str(expected.get("viewerSubtitleFile", ""))).exists(),
+        "badCaptionProbeExists": (fixture_dir / str(expected.get("badCaptionProbeFile", ""))).exists(),
         "textOnlyNarrationExists": (fixture_dir / "text_only_narration_export.txt").exists(),
         "allSourceVideosExist": not missing,
         "allSourceVideosReadOnly0444": not writable,
@@ -94,6 +96,34 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     fixture_dir = output_dir / "benchmark_fixture"
     fixture_manifest = create_skill_benchmark_fixture.build_fixture(fixture_dir, args.duration_seconds, overwrite=True)
     fixture_audit = audit_fixture(fixture_manifest, fixture_dir)
+    audience_caption_clean_report = audit_audience_caption_contract.build_report(
+        fixture_dir,
+        [
+            str(fixture_dir / "viewer_subtitles.srt"),
+            str(fixture_dir / "text_only_narration_export.txt"),
+        ],
+    )
+    audience_caption_bad_probe_report = audit_audience_caption_contract.build_report(
+        fixture_dir,
+        [str(fixture_dir / "bad_user_report_subtitles.srt")],
+    )
+    audience_output_dir = output_dir / "audience_caption"
+    audit_audience_caption_contract.write_json(
+        audience_output_dir / "audience_caption_clean_probe_audit.json",
+        audience_caption_clean_report,
+    )
+    audit_audience_caption_contract.write_markdown(
+        audience_output_dir / "audience_caption_clean_probe_audit.md",
+        audience_caption_clean_report,
+    )
+    audit_audience_caption_contract.write_json(
+        audience_output_dir / "audience_caption_bad_probe_audit.json",
+        audience_caption_bad_probe_report,
+    )
+    audit_audience_caption_contract.write_markdown(
+        audience_output_dir / "audience_caption_bad_probe_audit.md",
+        audience_caption_bad_probe_report,
+    )
 
     editor_report = audit_editor_integration_contract.build_report(
         require_resolve_reachable=args.require_resolve_reachable,
@@ -167,6 +197,15 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     warnings: list[str] = []
     if fixture_audit["status"] == "blocked":
         blockers.extend(f"fixture: {item}" for item in fixture_audit["blockers"])
+    audience_caption_clean_passed = audience_caption_clean_report.get("status") == "passed"
+    if not audience_caption_clean_passed:
+        blockers.append(
+            f"audience_caption_clean_probe: expected viewer_subtitles/text_only_narration to pass, got {audience_caption_clean_report.get('status')}"
+        )
+    audience_caption_bad_probe_blocked = str(audience_caption_bad_probe_report.get("status", "")).startswith("blocked")
+    audience_caption_bad_probe_has_violation = int(audience_caption_bad_probe_report.get("violationCount") or 0) > 0
+    if not (audience_caption_bad_probe_blocked and audience_caption_bad_probe_has_violation):
+        blockers.append("audience_caption_bad_probe: editor-facing bad-caption fixture was not blocked")
     if editor_report["status"] == "blocked":
         blockers.extend(f"editor: {item}" for item in editor_report["blockers"])
     elif editor_report["warnings"]:
@@ -199,6 +238,18 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "summary": {
             "fixtureVideos": len(fixture_manifest.get("videos") or []),
             "fixtureStatus": fixture_audit["status"],
+            "audienceCaptionCleanStatus": audience_caption_clean_report.get("status"),
+            "audienceCaptionCleanViolationCount": audience_caption_clean_report.get("violationCount"),
+            "audienceCaptionBadProbeStatus": audience_caption_bad_probe_report.get("status"),
+            "audienceCaptionBadProbeBlocked": audience_caption_bad_probe_blocked,
+            "audienceCaptionBadProbeViolationCount": audience_caption_bad_probe_report.get("violationCount"),
+            "audienceCaptionBadProbeRules": sorted(
+                {
+                    str(row.get("rule"))
+                    for row in audience_caption_bad_probe_report.get("violations", [])
+                    if row.get("rule")
+                }
+            ),
             "editorStatus": editor_report["status"],
             "jianyingStateStatus": (editor_report.get("jianyingState") or {}).get("status"),
             "jianyingInstalled": bool(jianying_state_summary.get("installed")),
@@ -243,6 +294,18 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "blockers": blockers,
         "warnings": warnings,
         "fixtureAudit": fixture_audit,
+        "audienceCaptionCleanProbe": {
+            "status": audience_caption_clean_report.get("status"),
+            "checkedFiles": audience_caption_clean_report.get("checkedFiles", []),
+            "violationCount": audience_caption_clean_report.get("violationCount"),
+            "violations": audience_caption_clean_report.get("violations", []),
+        },
+        "audienceCaptionBadProbe": {
+            "status": audience_caption_bad_probe_report.get("status"),
+            "checkedFiles": audience_caption_bad_probe_report.get("checkedFiles", []),
+            "violationCount": audience_caption_bad_probe_report.get("violationCount"),
+            "violations": audience_caption_bad_probe_report.get("violations", []),
+        },
         "editorIntegration": {
             "status": editor_report["status"],
             "summary": editor_report["summary"],
@@ -297,6 +360,8 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "outputs": {
             "fixtureDir": str(fixture_dir),
             "fixtureManifest": str(fixture_dir / "benchmark_fixture_manifest.json"),
+            "audienceCaptionCleanProbeJson": str(audience_output_dir / "audience_caption_clean_probe_audit.json"),
+            "audienceCaptionBadProbeJson": str(audience_output_dir / "audience_caption_bad_probe_audit.json"),
             "editorAuditJson": str(editor_output_dir / "editor_integration_contract_audit.json"),
             "jianyingHandoffDir": str(output_dir / "jianying_handoff"),
             "jianyingHandoffManifest": str(output_dir / "jianying_handoff" / "jianying_handoff_manifest.json"),
