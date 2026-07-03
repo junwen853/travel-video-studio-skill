@@ -29,6 +29,7 @@ REQUIRED_FILES = {
     "editor_integration_contract": "scripts/audit_editor_integration_contract.py",
     "jianying_handoff": "scripts/prepare_jianying_handoff_package.py",
     "no_material_editor_smoke": "scripts/run_no_material_editor_smoke.py",
+    "resolve_live_write_smoke": "scripts/run_resolve_live_write_smoke.py",
 }
 
 INTEGRATION_TOKENS = {
@@ -41,6 +42,7 @@ INTEGRATION_TOKENS = {
         "audit_editor_integration_contract.py",
         "prepare_jianying_handoff_package.py",
         "run_no_material_editor_smoke.py",
+        "run_resolve_live_write_smoke.py",
     ],
     "README.md": [
         "run_skill_release_audit.py",
@@ -49,6 +51,7 @@ INTEGRATION_TOKENS = {
         "audit_editor_integration_contract.py",
         "prepare_jianying_handoff_package.py",
         "run_no_material_editor_smoke.py",
+        "run_resolve_live_write_smoke.py",
     ],
     "INSTALL.md": [
         "run_skill_release_audit.py",
@@ -56,6 +59,7 @@ INTEGRATION_TOKENS = {
         "audit_editor_integration_contract.py",
         "prepare_jianying_handoff_package.py",
         "run_no_material_editor_smoke.py",
+        "run_resolve_live_write_smoke.py",
     ],
     "scripts/audit_skill_maturity_contract.py": [
         "run_skill_release_audit.py",
@@ -63,6 +67,7 @@ INTEGRATION_TOKENS = {
         "audit_editor_integration_contract.py",
         "prepare_jianying_handoff_package.py",
         "run_no_material_editor_smoke.py",
+        "run_resolve_live_write_smoke.py",
     ],
 }
 
@@ -330,7 +335,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.142; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.143; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 

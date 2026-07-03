@@ -46,6 +46,21 @@ def item_range(item: Any) -> dict[str, Any]:
         out["track"] = item.GetTrackTypeAndIndex()
     except Exception:  # noqa: BLE001
         out["track"] = None
+    try:
+        media_item = item.GetMediaPoolItem()
+    except Exception:  # noqa: BLE001
+        media_item = None
+    if media_item:
+        for out_key, prop_key in {
+            "sourceFilePath": "File Path",
+            "sourceFileName": "File Name",
+            "sourceDuration": "Duration",
+            "sourceOffline": "Offline",
+        }.items():
+            try:
+                out[out_key] = media_item.GetClipProperty(prop_key)
+            except Exception:  # noqa: BLE001
+                out[out_key] = None
     return out
 
 

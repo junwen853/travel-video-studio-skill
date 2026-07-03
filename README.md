@@ -24,6 +24,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus Jianying/CapCut availability.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, and BGM assets while explicitly not claiming a direct Jianying API.
 - Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, and Jianying/CapCut handoff evidence in one JSON/MD report.
+- Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
 - Plans BGM, BGM phrase cues, subtitles, city/aerial establishing shots, chapter titles, transitions, typography, visual bridge material, and restrained effect-motion candidates with final application proof.
@@ -115,9 +116,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.142.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.142/travel-video-studio-skill-v0.1.142.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.142.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.143.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.143/travel-video-studio-skill-v0.1.143.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.143.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -178,7 +179,13 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke
   --output-dir /tmp/travel-video-studio-editor-smoke \
   --overwrite \
   --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py \
+  --output-dir /tmp/travel-video-studio-resolve-live-smoke \
+  --overwrite \
+  --json
 ```
+
+The Resolve live-write smoke defaults to dry-run. Add `--apply` only when you explicitly want a throwaway Resolve project/timeline created and read back.
 
 For debugging individual sub-steps:
 
@@ -404,10 +411,14 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.142 \
+  --expected-version v0.1.143 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py \
+  --output-dir /tmp/travel-video-studio-resolve-live-smoke \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \

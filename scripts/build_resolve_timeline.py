@@ -277,26 +277,49 @@ def append_markers(timeline: Any, blueprint: dict[str, Any], fps: float) -> tupl
     return appended, skipped
 
 
-def build_timeline(blueprint: dict[str, Any], render_jobs: bool = False) -> dict[str, Any]:
+def build_timeline(
+    blueprint: dict[str, Any],
+    render_jobs: bool = False,
+    *,
+    allow_current_project_fallback: bool = False,
+    fallback_project_name: str | None = None,
+) -> dict[str, Any]:
     resolve = get_resolve()
     project_manager = resolve.GetProjectManager()
     project_name = blueprint.get("projectName") or f"Travel Video {datetime.now():%Y%m%d_%H%M%S}"
+    project_creation_fallback_used = False
+    project_creation_fallback_reason = None
     project = project_manager.CreateProject(project_name)
     if not project:
         project_name = f"{project_name} {datetime.now():%H%M%S}"
         project = project_manager.CreateProject(project_name)
     if not project:
-        raise RuntimeError(f"Unable to create Resolve project: {project_name}")
+        project_creation_fallback_reason = f"Unable to create Resolve project: {project_name}"
+        if allow_current_project_fallback:
+            if fallback_project_name:
+                project = project_manager.LoadProject(fallback_project_name)
+            if not project:
+                project = project_manager.GetCurrentProject()
+            project_creation_fallback_used = bool(project)
+        if not project:
+            raise RuntimeError(project_creation_fallback_reason)
 
     fps = float(blueprint.get("fps") or 25)
     resolution = blueprint.get("resolution") or {}
-    project.SetSetting("timelineFrameRate", str(fps))
-    project.SetSetting("timelineResolutionWidth", str(int(resolution.get("width") or 3840)))
-    project.SetSetting("timelineResolutionHeight", str(int(resolution.get("height") or 2160)))
+    project_setting_notes = []
+    if project_creation_fallback_used:
+        project_setting_notes.append("current-project fallback used; project frame-rate/resolution settings were not modified")
+    else:
+        project.SetSetting("timelineFrameRate", str(fps))
+        project.SetSetting("timelineResolutionWidth", str(int(resolution.get("width") or 3840)))
+        project.SetSetting("timelineResolutionHeight", str(int(resolution.get("height") or 2160)))
 
     media_pool = project.GetMediaPool()
     timeline_name = blueprint.get("timelineName") or "Travel Video Master"
     timeline = media_pool.CreateEmptyTimeline(timeline_name)
+    if not timeline:
+        timeline_name = f"{timeline_name} {datetime.now():%H%M%S}"
+        timeline = media_pool.CreateEmptyTimeline(timeline_name)
     if not timeline:
         raise RuntimeError(f"Unable to create timeline: {timeline_name}")
     project.SetCurrentTimeline(timeline)
@@ -366,6 +389,10 @@ def build_timeline(blueprint: dict[str, Any], render_jobs: bool = False) -> dict
         "timelineName": timeline.GetName(),
         "timelineStartTimecode": timeline_start_timecode,
         "fps": fps,
+        "createdNewProject": not project_creation_fallback_used,
+        "projectCreationFallbackUsed": project_creation_fallback_used,
+        "projectCreationFallbackReason": project_creation_fallback_reason,
+        "fallbackProjectNameRequested": fallback_project_name,
         "sourceFileCount": len(source_paths),
         "sourceFps": source_fps_cache,
         "importedFileCount": len(imported),
@@ -380,7 +407,7 @@ def build_timeline(blueprint: dict[str, Any], render_jobs: bool = False) -> dict
         "subtitleSidecar": assets.get("subtitles"),
         "subtitleCueCount": len(blueprint.get("subtitleCues") or []),
         "skipped": skipped,
-        "trackNotes": track_notes,
+        "trackNotes": project_setting_notes + track_notes,
         "renderJobsQueued": bool(render_jobs),
     }
 
@@ -442,12 +469,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build a Resolve timeline from resolve_timeline_blueprint.json.")
     parser.add_argument("--blueprint", required=True, help="Path to resolve_timeline_blueprint.json.")
     parser.add_argument("--apply", action="store_true", help="Actually create project/timeline in Resolve.")
+    parser.add_argument(
+        "--allow-current-project-fallback",
+        action="store_true",
+        help="If Resolve refuses CreateProject, add a new timeline to the current project instead.",
+    )
+    parser.add_argument(
+        "--fallback-project-name",
+        help="When current-project fallback is allowed, load this existing project before creating the timeline.",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON.")
     args = parser.parse_args()
 
     blueprint = load_json(Path(args.blueprint).expanduser().resolve())
     if args.apply:
-        summary = build_timeline(blueprint)
+        summary = build_timeline(
+            blueprint,
+            allow_current_project_fallback=args.allow_current_project_fallback,
+            fallback_project_name=args.fallback_project_name,
+        )
     else:
         summary = summarize_blueprint(blueprint)
     if args.json:
