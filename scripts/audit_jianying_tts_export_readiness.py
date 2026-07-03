@@ -34,9 +34,15 @@ def ffprobe_export(path: Path | None, *, origin: str = "unknown") -> dict[str, A
     if not path:
         return {"provided": False, "origin": "none", "countsAsGuiExportProof": False}
     path = path.expanduser().resolve()
-    if not path.exists():
-        return {"provided": True, "exists": False, "path": str(path), "origin": origin, "countsAsGuiExportProof": False}
     counts_as_gui_export_proof = origin == "gui"
+    if not path.exists():
+        return {
+            "provided": True,
+            "exists": False,
+            "path": str(path),
+            "origin": origin,
+            "countsAsGuiExportProof": counts_as_gui_export_proof,
+        }
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
         return {
@@ -116,6 +122,49 @@ def export_file_matches_gui_checklist(export_probe: dict[str, Any], proof_fields
     }
 
 
+GUI_PATH_PROOF_FIELDS = [
+    "appPath",
+    "stateAuditJson",
+    "importedFromHandoffDir",
+    "ttsScriptSource",
+    "exportFile",
+    "postExportAuditJson",
+]
+
+
+def proof_path_report(proof_fields: dict[str, Any], handoff_dir: Path | None) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    missing_or_invalid: list[str] = []
+    mismatched_handoff_fields: list[str] = []
+    for field in GUI_PATH_PROOF_FIELDS:
+        path = resolve_proof_path(proof_fields.get(field), handoff_dir)
+        exists = bool(path and path.exists())
+        is_handoff_field = field == "importedFromHandoffDir"
+        handoff_matches = True
+        if is_handoff_field and path and handoff_dir:
+            handoff_matches = path == handoff_dir.resolve()
+        row = {
+            "field": field,
+            "value": proof_fields.get(field),
+            "resolvedPath": str(path) if path else None,
+            "exists": exists,
+            "handoffMatches": handoff_matches,
+        }
+        rows.append(row)
+        if not exists:
+            missing_or_invalid.append(field)
+        if not handoff_matches:
+            mismatched_handoff_fields.append(field)
+    return {
+        "requiredPathFields": GUI_PATH_PROOF_FIELDS,
+        "rows": rows,
+        "missingOrInvalidPathFields": missing_or_invalid,
+        "mismatchedHandoffFields": mismatched_handoff_fields,
+        "allRequiredPathsExist": not missing_or_invalid,
+        "handoffPathMatches": not mismatched_handoff_fields,
+    }
+
+
 def add_check(
     checks: list[dict[str, Any]],
     name: str,
@@ -148,6 +197,7 @@ def build_gui_contract(
     missing_required_gui_proof_fields = handoff_gui_proof_contract.get("missingRequiredFields")
     proof_fields = handoff_gui_proof_contract.get("proofFields") if isinstance(handoff_gui_proof_contract.get("proofFields"), dict) else {}
     export_identity = export_file_matches_gui_checklist(export_probe, proof_fields, handoff_dir)
+    paths = proof_path_report(proof_fields, handoff_dir)
     return {
         "contractType": "jianying-capcut-gui-tts-export-smoke",
         "appInstalled": bool((state.get("summary") or {}).get("installed")),
@@ -155,8 +205,10 @@ def build_gui_contract(
         "guiSmokeChecklistPrepared": bool(
             handoff_summary.get("guiSmokeChecklistPrepared") or handoff_capabilities.get("guiSmokeChecklistPrepared")
         ),
+        "guiProofStatus": handoff_gui_proof_contract.get("proofStatus"),
         "guiProofPendingFields": gui_proof_pending_fields if isinstance(gui_proof_pending_fields, list) else [],
         "missingRequiredGuiProofFields": missing_required_gui_proof_fields if isinstance(missing_required_gui_proof_fields, list) else [],
+        "proofPathReport": paths,
         "exportProvided": bool(export_probe.get("provided")),
         "exportOrigin": export_probe.get("origin"),
         "exportCountsAsGuiProof": bool(export_probe.get("countsAsGuiExportProof")),
@@ -228,6 +280,12 @@ def build_report(
     gui_proof_complete_for_claim = not gui_proof_pending_fields and not missing_required_gui_proof_fields
     export_identity = export_file_matches_gui_checklist(export_probe, gui_proof_fields, handoff_dir)
     export_file_matches_checklist = bool(export_identity["matches"])
+    proof_status = handoff_gui_proof_contract.get("proofStatus")
+    proof_paths = proof_path_report(gui_proof_fields, handoff_dir)
+    gui_proof_status_completed = proof_status == "completed_gui_proof"
+    gui_proof_paths_accepted = bool(
+        proof_paths["allRequiredPathsExist"] and proof_paths["handoffPathMatches"]
+    )
     app_required_for_gui_claim = require_installed or export_counts_as_gui_proof
     video_check_name = (
         "GUI export proof is provided and ffprobe-readable"
@@ -285,6 +343,29 @@ def build_report(
         },
         warning=not export_counts_as_gui_proof,
         detail="Fill gui_smoke_checklist.json proof fields during the real Jianying/CapCut GUI run before claiming TTS/export success.",
+    )
+    add_check(
+        checks,
+        "GUI proof status is completed before any GUI export claim",
+        (not export_counts_as_gui_proof) or gui_proof_status_completed,
+        {
+            "exportCountsAsGuiProof": export_counts_as_gui_proof,
+            "proofStatus": proof_status,
+            "requiredProofStatus": "completed_gui_proof",
+        },
+        warning=not export_counts_as_gui_proof,
+        detail="Set gui_smoke_checklist.json proofStatus to completed_gui_proof only after the real GUI import/TTS/export run is complete.",
+    )
+    add_check(
+        checks,
+        "GUI proof path fields exist before any GUI export claim",
+        (not export_counts_as_gui_proof) or gui_proof_paths_accepted,
+        {
+            "exportCountsAsGuiProof": export_counts_as_gui_proof,
+            "proofPathReport": proof_paths,
+        },
+        warning=not export_counts_as_gui_proof,
+        detail="Proof paths such as appPath, stateAuditJson, ttsScriptSource, exportFile, and postExportAuditJson must exist and importedFromHandoffDir must match the audited handoff folder.",
     )
     add_check(
         checks,
@@ -367,6 +448,11 @@ def build_report(
             "guiProofPendingFields": gui_proof_pending_fields,
             "missingRequiredGuiProofFields": missing_required_gui_proof_fields,
             "guiProofCompleteForClaim": gui_proof_complete_for_claim,
+            "guiProofStatus": proof_status,
+            "guiProofStatusCompleted": gui_proof_status_completed,
+            "guiProofPathFieldsAccepted": gui_proof_paths_accepted,
+            "guiProofMissingPathFields": proof_paths["missingOrInvalidPathFields"],
+            "guiProofMismatchedPathFields": proof_paths["mismatchedHandoffFields"],
             "exportFileMatchesChecklist": export_file_matches_checklist,
             "guiExportVideoProofAccepted": export_video_ok,
             "guiExportAudioProofAccepted": export_audio_ok,
@@ -390,6 +476,7 @@ def build_report(
         },
         "exportProbe": export_probe,
         "exportIdentity": export_identity,
+        "proofPathReport": proof_paths,
         "guiSmokeContract": build_gui_contract(state, handoff, export_probe, handoff_dir),
         "safety": {
             "launchesJianyingOrCapCut": False,

@@ -344,6 +344,8 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingGuiProofCompleteForClaim": (no_material_report.get("summary") or {}).get(
                 "jianyingGuiProofCompleteForClaim"
             ),
+            "jianyingFalseGuiClaimTrapStatus": no_material_summary.get("jianyingFalseGuiClaimTrapStatus"),
+            "jianyingFalseGuiClaimTrapBlocked": no_material_summary.get("jianyingFalseGuiClaimTrapBlocked"),
             "jianyingExportOrigin": (no_material_report.get("summary") or {}).get("jianyingExportOrigin"),
             "jianyingExportCountsAsGuiProof": (no_material_report.get("summary") or {}).get("jianyingExportCountsAsGuiProof"),
             "jianyingGuiExportFileMatchesChecklist": (no_material_report.get("summary") or {}).get(

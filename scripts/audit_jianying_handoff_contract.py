@@ -279,6 +279,8 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
             "guiRequiredForTtsOrExport": True,
         },
         "guiProofContract": {
+            "checklistPath": str(gui_checklist_path),
+            "proofStatus": gui_checklist.get("proofStatus"),
             "requiredProofFields": required_gui_proof_fields,
             "pendingFields": gui_proof_pending_fields,
             "missingRequiredFields": missing_required_gui_proof_fields,

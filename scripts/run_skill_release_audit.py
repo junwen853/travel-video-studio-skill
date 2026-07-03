@@ -66,6 +66,9 @@ INTEGRATION_TOKENS = {
         "guiSmokeChecklistPrepared",
         "guiProofPendingFields",
         "exportFileMatchesChecklist",
+        "completed_gui_proof",
+        "postExportAuditJson",
+        "false GUI",
     ],
     "README.md": [
         "run_skill_release_audit.py",
@@ -90,6 +93,8 @@ INTEGRATION_TOKENS = {
         "guiProofPendingFields",
         "exportFileMatchesChecklist",
         "system and user Applications",
+        "completed_gui_proof",
+        "false GUI",
     ],
     "INSTALL.md": [
         "run_skill_release_audit.py",
@@ -113,6 +118,8 @@ INTEGRATION_TOKENS = {
         "guiProofPendingFields",
         "exportFileMatchesChecklist",
         "system and user Applications",
+        "completed_gui_proof",
+        "false GUI",
     ],
     "scripts/audit_skill_maturity_contract.py": [
         "run_skill_release_audit.py",
@@ -139,11 +146,20 @@ INTEGRATION_TOKENS = {
         "jianyingSearchRoots",
         "jianyingKnownAppNames",
         "jianyingExecutableAppCount",
+        "jianyingFalseGuiClaimTrapBlocked",
+        "export_origin=\"gui\"",
     ],
     "scripts/run_editor_delivery_matrix.py": [
         "jianyingSearchRoots",
         "jianyingKnownAppNames",
         "jianyingExecutableAppCount",
+        "jianyingFalseGuiClaimTrapBlocked",
+    ],
+    "scripts/audit_jianying_tts_export_readiness.py": [
+        "completed_gui_proof",
+        "proofPathReport",
+        "missingOrInvalidPathFields",
+        "mismatchedHandoffFields",
     ],
 }
 
@@ -411,7 +427,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.161; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.162; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 

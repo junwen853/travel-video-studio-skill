@@ -126,6 +126,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         output_dir / "jianying_handoff",
         require_installed=args.require_jianying,
     )
+    fake_gui_export_path = str((fixture_manifest.get("videos") or [{}])[0].get("path") or "")
+    fake_gui_export_file = Path(fake_gui_export_path) if fake_gui_export_path else None
+    jianying_false_gui_claim_readiness = audit_jianying_tts_export_readiness.build_report(
+        output_dir / "jianying_handoff",
+        export_file=fake_gui_export_file if fake_gui_export_file and fake_gui_export_file.exists() else None,
+        export_origin="gui",
+        require_installed=False,
+    )
     tts_export_dir = output_dir / "jianying_tts_export_readiness"
     audit_jianying_tts_export_readiness.write_json(
         tts_export_dir / "jianying_tts_export_readiness_audit.json",
@@ -154,6 +162,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"jianying_tts_export_readiness: {item}" for item in jianying_tts_export_readiness.get("blockers", []))
     elif jianying_tts_export_readiness.get("warnings"):
         warnings.extend(f"jianying_tts_export_readiness: {item}" for item in jianying_tts_export_readiness.get("warnings", []))
+    false_gui_claim_blocked = str(jianying_false_gui_claim_readiness.get("status", "")).startswith("blocked")
+    if not false_gui_claim_blocked:
+        blockers.append("jianying_false_gui_claim_trap: synthetic fixture export-origin gui was not blocked")
 
     jianying_state_summary = ((editor_report.get("jianyingState") or {}).get("summary") or {})
     status = "blocked" if blockers else ("passed_with_warnings" if warnings else "passed")
@@ -182,6 +193,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingGuiProofCompleteForClaim": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "guiProofCompleteForClaim"
             ),
+            "jianyingFalseGuiClaimTrapStatus": jianying_false_gui_claim_readiness.get("status"),
+            "jianyingFalseGuiClaimTrapBlocked": false_gui_claim_blocked,
+            "jianyingFalseGuiClaimTrapBlockers": jianying_false_gui_claim_readiness.get("blockers", []),
             "jianyingExportOrigin": (jianying_tts_export_readiness.get("summary") or {}).get("exportOrigin"),
             "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "exportCountsAsGuiProof"
@@ -225,6 +239,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "warnings": jianying_tts_export_readiness.get("warnings", []),
             "blockers": jianying_tts_export_readiness.get("blockers", []),
             "guiSmokeContract": jianying_tts_export_readiness.get("guiSmokeContract"),
+        },
+        "jianyingFalseGuiClaimTrap": {
+            "status": jianying_false_gui_claim_readiness.get("status"),
+            "summary": jianying_false_gui_claim_readiness.get("summary"),
+            "warnings": jianying_false_gui_claim_readiness.get("warnings", []),
+            "blockers": jianying_false_gui_claim_readiness.get("blockers", []),
+            "exportProbe": jianying_false_gui_claim_readiness.get("exportProbe"),
+            "proofPathReport": jianying_false_gui_claim_readiness.get("proofPathReport"),
         },
         "outputs": {
             "fixtureDir": str(fixture_dir),
