@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +14,7 @@ from typing import Any
 
 import audit_editor_integration_contract
 import audit_audience_caption_contract
+import audit_bgm_musicality_contract
 import audit_jianying_handoff_contract
 import audit_jianying_tts_export_readiness
 import create_skill_benchmark_fixture
@@ -56,6 +58,125 @@ def audit_fixture(manifest: dict[str, Any], fixture_dir: Path) -> dict[str, Any]
     }
 
 
+def bgm_audit_args() -> SimpleNamespace:
+    return SimpleNamespace(
+        blueprint=None,
+        bgm_manifest=None,
+        bgm_output=None,
+        sample_rate=11025,
+        sample_seconds=12.0,
+        window_seconds=0.5,
+        band_window_seconds=1.0,
+        silent_window_db=-52.0,
+        clip_peak_threshold=0.985,
+        min_band_relative_energy=0.08,
+        min_duration_seconds=10.0,
+        min_analyzed_seconds=8.0,
+        min_dynamic_range_db=3.0,
+        max_silent_window_ratio=0.2,
+        max_clipped_window_ratio=0.05,
+        min_active_bands=4,
+        min_median_window_active_bands=3.0,
+        max_single_band_dominance=0.7,
+        min_centroid_range_hz=120.0,
+        min_manifest_tracks=1,
+        min_named_tracks=1,
+        min_license_tracks=1,
+        min_descriptive_tracks=1,
+        min_phrase_rows=3,
+        min_section_rows=3,
+    )
+
+
+def build_bgm_hum_trap(output_dir: Path) -> tuple[Path, dict[str, Any]]:
+    package_dir = output_dir / "bgm_hum_trap_package"
+    bgm_dir = package_dir / "bgm"
+    selection_dir = package_dir / "bgm_selection_package"
+    phrase_dir = package_dir / "bgm_phrase_blueprint"
+    bgm_dir.mkdir(parents=True, exist_ok=True)
+    selection_dir.mkdir(parents=True, exist_ok=True)
+    phrase_dir.mkdir(parents=True, exist_ok=True)
+
+    hum_path = bgm_dir / "procedural_sine_hum_placeholder.wav"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=220:duration=12",
+            "-af",
+            "volume=0.16",
+            str(hum_path),
+        ],
+        check=True,
+    )
+    write_json(
+        package_dir / "resolve_timeline_blueprint.json",
+        {
+            "timeline": {"fps": 59.94, "width": 3840, "height": 2160},
+            "assets": {
+                "bgmManifest": "bgm/hum_trap_manifest.json",
+                "bgm": ["bgm/procedural_sine_hum_placeholder.wav"],
+            },
+            "audioPlan": {"bgmCues": [{"track": "A3", "manifest": "bgm/hum_trap_manifest.json"}]},
+        },
+    )
+    write_json(
+        bgm_dir / "hum_trap_manifest.json",
+        {
+            "output": "bgm/procedural_sine_hum_placeholder.wav",
+            "tracks": [
+                {
+                    "name": "Procedural sine hum placeholder",
+                    "artist": "Generated tone fixture",
+                    "genre": "tone",
+                    "mood": "hum",
+                    "path": "bgm/procedural_sine_hum_placeholder.wav",
+                    "license": "local-original-audio://no-material-hum-trap",
+                }
+            ],
+        },
+    )
+    write_json(
+        selection_dir / "bgm_selection_package.json",
+        {
+            "status": "ready_with_materialized_bgm_selection_package",
+            "selectedMaterializedBeds": [
+                {
+                    "name": "Procedural sine hum placeholder",
+                    "artist": "Generated tone fixture",
+                    "genre": "tone",
+                    "role": "no-material BGM hum regression trap",
+                    "localPath": "bgm/procedural_sine_hum_placeholder.wav",
+                    "licenseUrl": "local-original-audio://no-material-hum-trap",
+                }
+            ],
+        },
+    )
+    write_json(
+        phrase_dir / "bgm_phrase_blueprint_report.json",
+        {
+            "status": "ready_with_bgm_phrase_blueprint",
+            "summary": {
+                "phraseRowCount": 3,
+                "sectionRowCount": 3,
+                "candidateTransitionCount": 1,
+                "transitionsWithPhraseCue": 1,
+            },
+        },
+    )
+
+    report = audit_bgm_musicality_contract.build_report(package_dir, bgm_audit_args())
+    audit_bgm_musicality_contract.write_json(package_dir / "bgm_musicality_contract_audit.json", report)
+    audit_bgm_musicality_contract.write_markdown(package_dir / "bgm_musicality_contract_audit.md", report)
+    return package_dir, report
+
+
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
     lines = [
         "# No-Material Editor Smoke Test",
@@ -80,6 +201,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             "## Outputs",
             "",
             f"- Fixture: `{report['outputs']['fixtureDir']}`",
+            f"- BGM hum trap: `{report['outputs']['bgmHumTrapPackageDir']}`",
             f"- Editor audit: `{report['outputs']['editorAuditJson']}`",
             f"- Jianying handoff: `{report['outputs']['jianyingHandoffDir']}`",
         ]
@@ -107,6 +229,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         fixture_dir,
         [str(fixture_dir / "bad_user_report_subtitles.srt")],
     )
+    bgm_hum_trap_dir, bgm_hum_trap_report = build_bgm_hum_trap(output_dir)
     audience_output_dir = output_dir / "audience_caption"
     audit_audience_caption_contract.write_json(
         audience_output_dir / "audience_caption_clean_probe_audit.json",
@@ -206,6 +329,23 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     audience_caption_bad_probe_has_violation = int(audience_caption_bad_probe_report.get("violationCount") or 0) > 0
     if not (audience_caption_bad_probe_blocked and audience_caption_bad_probe_has_violation):
         blockers.append("audience_caption_bad_probe: editor-facing bad-caption fixture was not blocked")
+    bgm_hum_trap_blocked = str(bgm_hum_trap_report.get("status", "")).startswith("blocked")
+    bgm_hum_trap_summary = bgm_hum_trap_report.get("summary") or {}
+    bgm_hum_trap_bad_terms = set(bgm_hum_trap_summary.get("badIdentityTerms") or [])
+    bgm_hum_trap_blocker_text = " ".join(str(item).lower() for item in bgm_hum_trap_report.get("blockers", []))
+    bgm_hum_trap_rejected_as_hum = bool(
+        bgm_hum_trap_bad_terms.intersection({"sine", "tone", "hum", "procedural", "placeholder"})
+        and (
+            "hum/tone" in bgm_hum_trap_blocker_text
+            or "frequency band" in bgm_hum_trap_blocker_text
+            or "single-band" in bgm_hum_trap_blocker_text
+            or "one frequency band" in bgm_hum_trap_blocker_text
+        )
+    )
+    if not bgm_hum_trap_blocked:
+        blockers.append("bgm_hum_trap: procedural sine hum fixture was not blocked")
+    if not bgm_hum_trap_rejected_as_hum:
+        blockers.append("bgm_hum_trap: procedural sine hum fixture was not rejected as tone/hum audio")
     if editor_report["status"] == "blocked":
         blockers.extend(f"editor: {item}" for item in editor_report["blockers"])
     elif editor_report["warnings"]:
@@ -250,6 +390,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                     if row.get("rule")
                 }
             ),
+            "bgmHumTrapStatus": bgm_hum_trap_report.get("status"),
+            "bgmHumTrapBlocked": bgm_hum_trap_blocked,
+            "bgmHumTrapRejectedAsHumTone": bgm_hum_trap_rejected_as_hum,
+            "bgmHumTrapBadIdentityTerms": sorted(bgm_hum_trap_bad_terms),
+            "bgmHumTrapDynamicRangeDb": (bgm_hum_trap_summary.get("audio") or {}).get("dynamicRangeDb"),
+            "bgmHumTrapActiveBandCount": (bgm_hum_trap_summary.get("audio") or {}).get("activeBandCount"),
+            "bgmHumTrapSingleBandDominance": (bgm_hum_trap_summary.get("audio") or {}).get("singleBandDominance"),
             "editorStatus": editor_report["status"],
             "jianyingStateStatus": (editor_report.get("jianyingState") or {}).get("status"),
             "jianyingInstalled": bool(jianying_state_summary.get("installed")),
@@ -305,6 +452,12 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "checkedFiles": audience_caption_bad_probe_report.get("checkedFiles", []),
             "violationCount": audience_caption_bad_probe_report.get("violationCount"),
             "violations": audience_caption_bad_probe_report.get("violations", []),
+        },
+        "bgmHumTrap": {
+            "status": bgm_hum_trap_report.get("status"),
+            "summary": bgm_hum_trap_summary,
+            "warnings": bgm_hum_trap_report.get("warnings", []),
+            "blockers": bgm_hum_trap_report.get("blockers", []),
         },
         "editorIntegration": {
             "status": editor_report["status"],
@@ -362,6 +515,8 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "fixtureManifest": str(fixture_dir / "benchmark_fixture_manifest.json"),
             "audienceCaptionCleanProbeJson": str(audience_output_dir / "audience_caption_clean_probe_audit.json"),
             "audienceCaptionBadProbeJson": str(audience_output_dir / "audience_caption_bad_probe_audit.json"),
+            "bgmHumTrapPackageDir": str(bgm_hum_trap_dir),
+            "bgmHumTrapJson": str(bgm_hum_trap_dir / "bgm_musicality_contract_audit.json"),
             "editorAuditJson": str(editor_output_dir / "editor_integration_contract_audit.json"),
             "jianyingHandoffDir": str(output_dir / "jianying_handoff"),
             "jianyingHandoffManifest": str(output_dir / "jianying_handoff" / "jianying_handoff_manifest.json"),
