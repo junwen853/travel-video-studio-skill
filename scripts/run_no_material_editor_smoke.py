@@ -155,6 +155,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     elif jianying_tts_export_readiness.get("warnings"):
         warnings.extend(f"jianying_tts_export_readiness: {item}" for item in jianying_tts_export_readiness.get("warnings", []))
 
+    jianying_state_summary = ((editor_report.get("jianyingState") or {}).get("summary") or {})
     status = "blocked" if blockers else ("passed_with_warnings" if warnings else "passed")
     report = {
         "createdAt": datetime.now().isoformat(timespec="seconds"),
@@ -164,6 +165,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "fixtureStatus": fixture_audit["status"],
             "editorStatus": editor_report["status"],
             "jianyingStateStatus": (editor_report.get("jianyingState") or {}).get("status"),
+            "jianyingInstalled": bool(jianying_state_summary.get("installed")),
+            "jianyingAppCount": jianying_state_summary.get("appCount"),
+            "jianyingExecutableAppCount": jianying_state_summary.get("executableAppCount"),
+            "jianyingSearchRoots": jianying_state_summary.get("searchRoots", []),
+            "jianyingKnownAppNames": jianying_state_summary.get("knownAppNames", []),
             "jianyingHandoffStatus": jianying_handoff.get("status"),
             "jianyingHandoffContractStatus": jianying_handoff_contract.get("status"),
             "jianyingTtsExportReadinessStatus": jianying_tts_export_readiness.get("status"),

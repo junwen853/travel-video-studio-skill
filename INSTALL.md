@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.160.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.160/travel-video-studio-skill-v0.1.160.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.160.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.161.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.161/travel-video-studio-skill-v0.1.161.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.161.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,7 +96,7 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.160 \
+  --expected-version v0.1.161 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \

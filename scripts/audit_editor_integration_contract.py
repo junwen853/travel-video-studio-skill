@@ -5,43 +5,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import audit_jianying_capcut_state
 import check_resolve_api
-
-
-APP_DIRS = [Path("/Applications"), Path.home() / "Applications"]
-JIANYING_NAMES = ("剪映", "Jianying", "CapCut")
-
-
-def app_matches(names: tuple[str, ...]) -> list[str]:
-    matches: list[str] = []
-    for app_dir in APP_DIRS:
-        if not app_dir.exists():
-            continue
-        for path in sorted(app_dir.glob("*.app")):
-            if any(name.lower() in path.name.lower() for name in names):
-                matches.append(str(path))
-    try:
-        result = subprocess.run(
-            [
-                "mdfind",
-                "kMDItemKind == 'Application' && (kMDItemFSName == '*剪映*' || kMDItemFSName == '*CapCut*' || kMDItemFSName == '*Jianying*')",
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        for line in result.stdout.splitlines():
-            if line and line not in matches:
-                matches.append(line)
-    except FileNotFoundError:
-        pass
-    return matches
 
 
 def add_check(checks: list[dict[str, Any]], name: str, status: str, evidence: Any, detail: str = "") -> None:
@@ -76,6 +45,7 @@ def build_report(require_resolve_reachable: bool = False, require_jianying: bool
         )
 
     jianying_state = audit_jianying_capcut_state.build_report(require_installed=require_jianying)
+    jianying_summary = jianying_state.get("summary") or {}
     jianying_apps = [app["path"] for app in jianying_state.get("applications", []) if isinstance(app, dict) and app.get("path")]
     jianying_check_name = "Jianying/CapCut app is installed" if jianying_apps else "Jianying/CapCut app is not installed"
     add_check(
@@ -118,6 +88,12 @@ def build_report(require_resolve_reachable: bool = False, require_jianying: bool
             "blocked": len(blockers),
             "warnings": len(warnings),
             "total": len(checks),
+            "resolveReachable": bool(resolve_status.get("reachable")),
+            "jianyingInstalled": bool(jianying_summary.get("installed")),
+            "jianyingAppCount": jianying_summary.get("appCount"),
+            "jianyingExecutableAppCount": jianying_summary.get("executableAppCount"),
+            "jianyingSearchRoots": jianying_summary.get("searchRoots", []),
+            "jianyingKnownAppNames": jianying_summary.get("knownAppNames", []),
         },
         "jianyingState": {
             "status": jianying_state["status"],

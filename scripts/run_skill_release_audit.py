@@ -129,6 +129,22 @@ INTEGRATION_TOKENS = {
         "run_resolve_delivery_structure_smoke.py",
         "run_resolve_render_readiness_smoke.py",
     ],
+    "scripts/audit_editor_integration_contract.py": [
+        "audit_jianying_capcut_state.build_report",
+        "jianyingSearchRoots",
+        "jianyingKnownAppNames",
+        "jianyingExecutableAppCount",
+    ],
+    "scripts/run_no_material_editor_smoke.py": [
+        "jianyingSearchRoots",
+        "jianyingKnownAppNames",
+        "jianyingExecutableAppCount",
+    ],
+    "scripts/run_editor_delivery_matrix.py": [
+        "jianyingSearchRoots",
+        "jianyingKnownAppNames",
+        "jianyingExecutableAppCount",
+    ],
 }
 
 DESCRIPTION_TOKENS = [
@@ -395,7 +411,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.160; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.161; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 

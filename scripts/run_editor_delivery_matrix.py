@@ -278,6 +278,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     else:
         status = "passed"
 
+    no_material_summary = no_material_report.get("summary") or {}
     report = {
         "createdAt": datetime.now().isoformat(timespec="seconds"),
         "status": status,
@@ -326,7 +327,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "resolveFullRenderSettingsReadbackAvailable"
             ),
             "resolveReachable": (resolve_writeability_report.get("resolveStatus") or {}).get("reachable"),
-            "jianyingInstalled": (((no_material_report.get("editorIntegration") or {}).get("jianyingState") or {}).get("summary") or {}).get("installed"),
+            "jianyingInstalled": no_material_summary.get("jianyingInstalled"),
+            "jianyingAppCount": no_material_summary.get("jianyingAppCount"),
+            "jianyingExecutableAppCount": no_material_summary.get("jianyingExecutableAppCount"),
+            "jianyingSearchRoots": no_material_summary.get("jianyingSearchRoots", []),
+            "jianyingKnownAppNames": no_material_summary.get("jianyingKnownAppNames", []),
             "jianyingHandoffStatus": (no_material_report.get("jianyingHandoff") or {}).get("status"),
             "jianyingHandoffContractStatus": (no_material_report.get("jianyingHandoffContract") or {}).get("status"),
             "jianyingTtsExportReadinessStatus": (no_material_report.get("jianyingTtsExportReadiness") or {}).get("status"),
