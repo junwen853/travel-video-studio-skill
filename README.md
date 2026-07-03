@@ -22,6 +22,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Runs a portable Skill release audit before publishing so frontmatter, required release-gate files, Python compilation, v0.1.2 baseline preservation, and trip-generalization are checked in one command.
 - Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
 - Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus Jianying/CapCut availability.
+- Audits DaVinci Resolve writeability without writing timelines, catching states where the API is reachable but a foreground modal or hidden project-library state blocks project/timeline creation.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, and BGM assets while explicitly not claiming a direct Jianying API.
 - Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, and Jianying/CapCut handoff evidence in one JSON/MD report.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
@@ -116,9 +117,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.144.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.144/travel-video-studio-skill-v0.1.144.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.144.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.145.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.145/travel-video-studio-skill-v0.1.145.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.145.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -178,6 +179,9 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
   --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_resolve_writeability_state.py \
+  --output-dir /tmp/travel-video-studio-resolve-writeability \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py \
   --output-dir /tmp/travel-video-studio-resolve-live-smoke \
@@ -318,12 +322,13 @@ A delivery package usually contains:
 The skill prefers DaVinci Resolve API control:
 
 1. Inspect Resolve availability with `check_resolve_api.py`.
-2. Build or refresh the package blueprint.
-3. Run `audit_resolve_blueprint.py` before any apply.
-4. Prepare `prepare_resolve_apply_contract.py`.
-5. Apply only after explicit approval.
-6. Read back the actual Resolve timeline.
-7. Render at high quality and run final QA.
+2. Inspect Resolve writeability with `audit_resolve_writeability_state.py`; if the API is reachable but the project database is not exposed, dismiss foreground Resolve modals such as Software Update and rerun the audit.
+3. Build or refresh the package blueprint.
+4. Run `audit_resolve_blueprint.py` before any apply.
+5. Prepare `prepare_resolve_apply_contract.py`.
+6. Apply only after explicit approval.
+7. Read back the actual Resolve timeline.
+8. Render at high quality and run final QA.
 
 This is intentionally stricter than simply making an FFMPEG montage. The skill is designed for repeatable, auditable finishing.
 
@@ -411,11 +416,14 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.144 \
+  --expected-version v0.1.145 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
   --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_resolve_writeability_state.py \
+  --output-dir /tmp/travel-video-studio-resolve-writeability \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py \
   --output-dir /tmp/travel-video-studio-resolve-live-smoke \

@@ -31,6 +31,7 @@ REQUIRED_SCRIPTS = {
     ],
     "davinci_delivery": [
         "check_resolve_api.py",
+        "audit_resolve_writeability_state.py",
         "build_resolve_timeline.py",
         "audit_resolve_timeline.py",
         "run_resolve_live_write_smoke.py",
@@ -177,6 +178,7 @@ REQUIRED_SKILL_PATTERNS = {
     "davinci_api_default": "DaVinci Resolve API editing",
     "benchmark_fixture_rule": "create_skill_benchmark_fixture.py",
     "editor_integration_contract_rule": "audit_editor_integration_contract.py",
+    "resolve_writeability_state_rule": "audit_resolve_writeability_state.py",
     "jianying_handoff_rule": "prepare_jianying_handoff_package.py",
     "no_material_editor_smoke_rule": "run_no_material_editor_smoke.py",
     "resolve_live_write_smoke_rule": "run_resolve_live_write_smoke.py",

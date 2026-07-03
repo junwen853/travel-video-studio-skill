@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import audit_resolve_timeline
+import audit_resolve_writeability_state
 import build_resolve_timeline
 import check_resolve_api
 import create_skill_benchmark_fixture
@@ -277,6 +278,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     write_json(output_dir / "resolve_live_write_contract.json", contract)
 
     resolve_status = check_resolve_api.build_status()
+    writeability_report = audit_resolve_writeability_state.build_report() if args.apply else None
     blockers: list[str] = []
     warnings: list[str] = []
     if len(selected_videos) < min(args.clip_count, 1):
@@ -287,6 +289,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             blockers.append(message)
         else:
             warnings.append(message)
+    if args.apply and writeability_report and writeability_report.get("status") == "blocked":
+        blockers.extend(f"Resolve writeability: {item}" for item in writeability_report.get("blockers", []))
+        warnings.extend(writeability_report.get("warnings", []))
 
     apply_summary: dict[str, Any] | None = None
     readback: dict[str, Any] | None = None
@@ -359,6 +364,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "currentTimeline": resolve_status.get("currentTimeline"),
             "error": resolve_status.get("error"),
         },
+        "resolveWriteabilityState": {
+            "status": (writeability_report or {}).get("status"),
+            "summary": (writeability_report or {}).get("summary"),
+            "warnings": (writeability_report or {}).get("warnings", []),
+            "blockers": (writeability_report or {}).get("blockers", []),
+        }
+        if writeability_report
+        else None,
         "writeContract": contract,
         "fixtureManifest": manifest,
         "blueprintSummary": dry_run_summary,
