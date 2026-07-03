@@ -23,10 +23,10 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
 - Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus no-GUI Jianying/CapCut app readiness across system, user, and Spotlight application locations; the top-level editor audit surfaces the exact Jianying/CapCut search roots and known app bundle names used.
 - Audits DaVinci Resolve writeability without writing timelines, catching states where the API is reachable but a foreground modal or hidden project-library state blocks project/timeline creation.
-- Separates Jianying/CapCut handoff readiness from actual in-app TTS/export proof, requiring completed `guiProofPendingFields`, `proofStatus=completed_gui_proof`, existing proof paths including `postExportAuditJson`, `exportFileMatchesChecklist=true`, GUI export readback, and explicit `--export-origin gui` before any success claim.
+- Separates Jianying/CapCut handoff readiness from actual in-app TTS/export proof, requiring completed `guiProofPendingFields`, `proofStatus=completed_gui_proof`, existing proof paths including `postExportAuditJson`, `exportFileMatchesChecklist=true`, GUI export readback, explicit `--export-origin gui`, and a real `--export-file` before any success claim.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, BGM assets, and a machine-readable `gui_smoke_checklist.json` while explicitly not claiming a direct Jianying API.
 - Adds Resolve readback identity proof for live-write and V1/V3/A3 structure smokes, so a report must prove the readback project/timeline, item counts, and source paths match the current throwaway apply instead of an older Resolve state.
-- Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, Jianying/CapCut handoff evidence, and a false GUI export-origin trap in one JSON/MD report.
+- Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, Jianying/CapCut handoff evidence, a false GUI export-origin trap, and a no-file GUI export-origin trap in one JSON/MD report.
 - Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render; the apply path now requires the nested V1/V3/A3 structure prerequisite to have accepted identity and `sourcePathsMatch` proof before render settings are trusted.
@@ -121,9 +121,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.162.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.162/travel-video-studio-skill-v0.1.162.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.162.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.163.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.163/travel-video-studio-skill-v0.1.163.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.163.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -230,7 +230,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/audit_jianying_tts_export_re
   --json
 ```
 
-The handoff package writes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md`; use those proof fields when a GUI operator imports media, generates in-app TTS, and exports a test render. The no-material smoke and matrix surface `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof-path checks including `postExportAuditJson`, `exportFileMatchesChecklist`, and a false GUI export-origin trap; pending fields must be empty, proof paths must exist, and the supplied export must match the checklist `exportFile` before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, rerun the readiness audit with both `--export-file <mp4>` and `--export-origin gui`. A synthetic fixture, Resolve export, or arbitrary MP4 must not be counted as Jianying TTS/export proof.
+The handoff package writes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md`; use those proof fields when a GUI operator imports media, generates in-app TTS, and exports a test render. The no-material smoke and matrix surface `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof-path checks including `postExportAuditJson`, `exportFileMatchesChecklist`, a false GUI export-origin trap, and a no-file GUI export-origin trap; pending fields must be empty, proof paths must exist, and the supplied export must match the checklist `exportFile` before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, rerun the readiness audit with both `--export-file <mp4>` and `--export-origin gui`. A synthetic fixture, Resolve export, arbitrary MP4, or `--export-origin gui` without an export file must not be counted as Jianying TTS/export proof.
 
 For an optional local reference film:
 
@@ -438,7 +438,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.162 \
+  --expected-version v0.1.163 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \

@@ -69,6 +69,8 @@ INTEGRATION_TOKENS = {
         "completed_gui_proof",
         "postExportAuditJson",
         "false GUI",
+        "no-file GUI",
+        "missingExportFileForGuiOrigin",
     ],
     "README.md": [
         "run_skill_release_audit.py",
@@ -95,6 +97,7 @@ INTEGRATION_TOKENS = {
         "system and user Applications",
         "completed_gui_proof",
         "false GUI",
+        "no-file GUI",
     ],
     "INSTALL.md": [
         "run_skill_release_audit.py",
@@ -120,6 +123,7 @@ INTEGRATION_TOKENS = {
         "system and user Applications",
         "completed_gui_proof",
         "false GUI",
+        "no-file GUI",
     ],
     "scripts/audit_skill_maturity_contract.py": [
         "run_skill_release_audit.py",
@@ -147,19 +151,23 @@ INTEGRATION_TOKENS = {
         "jianyingKnownAppNames",
         "jianyingExecutableAppCount",
         "jianyingFalseGuiClaimTrapBlocked",
+        "jianyingFalseGuiNoFileClaimTrapBlocked",
         "export_origin=\"gui\"",
+        "export_file=None",
     ],
     "scripts/run_editor_delivery_matrix.py": [
         "jianyingSearchRoots",
         "jianyingKnownAppNames",
         "jianyingExecutableAppCount",
         "jianyingFalseGuiClaimTrapBlocked",
+        "jianyingFalseGuiNoFileClaimTrapBlocked",
     ],
     "scripts/audit_jianying_tts_export_readiness.py": [
         "completed_gui_proof",
         "proofPathReport",
         "missingOrInvalidPathFields",
         "mismatchedHandoffFields",
+        "missingExportFileForGuiOrigin",
     ],
 }
 

@@ -31,10 +31,15 @@ def load_json(path: Path | None) -> dict[str, Any]:
 
 
 def ffprobe_export(path: Path | None, *, origin: str = "unknown") -> dict[str, Any]:
-    if not path:
-        return {"provided": False, "origin": "none", "countsAsGuiExportProof": False}
-    path = path.expanduser().resolve()
     counts_as_gui_export_proof = origin == "gui"
+    if not path:
+        return {
+            "provided": False,
+            "origin": origin if counts_as_gui_export_proof else "none",
+            "countsAsGuiExportProof": counts_as_gui_export_proof,
+            "missingExportFileForGuiOrigin": counts_as_gui_export_proof,
+        }
+    path = path.expanduser().resolve()
     if not path.exists():
         return {
             "provided": True,
@@ -212,6 +217,7 @@ def build_gui_contract(
         "exportProvided": bool(export_probe.get("provided")),
         "exportOrigin": export_probe.get("origin"),
         "exportCountsAsGuiProof": bool(export_probe.get("countsAsGuiExportProof")),
+        "missingExportFileForGuiOrigin": bool(export_probe.get("missingExportFileForGuiOrigin")),
         "exportFileMatchesChecklist": export_identity["matches"],
         "exportIdentity": export_identity,
         "allowedClaimsBeforeGui": {
@@ -390,6 +396,19 @@ def build_report(
     )
     add_check(
         checks,
+        "GUI export file is supplied when GUI origin is claimed",
+        (not export_counts_as_gui_proof) or bool(export_probe.get("provided")),
+        {
+            "exportProvided": bool(export_probe.get("provided")),
+            "exportOrigin": export_probe.get("origin"),
+            "countsAsGuiExportProof": export_counts_as_gui_proof,
+            "missingExportFileForGuiOrigin": bool(export_probe.get("missingExportFileForGuiOrigin")),
+        },
+        warning=not export_counts_as_gui_proof,
+        detail="Do not pass --export-origin gui without the actual Jianying/CapCut GUI export file.",
+    )
+    add_check(
+        checks,
         "GUI export file matches checklist identity",
         (not export_counts_as_gui_proof) or export_file_matches_checklist,
         {
@@ -409,7 +428,7 @@ def build_report(
             "ffprobeVideoReadable": export_video_readable,
             "exportProbe": export_probe,
         },
-        warning=not export_probe.get("provided"),
+        warning=not export_probe.get("provided") and not export_counts_as_gui_proof,
         detail="After GUI export, pass --export-file and --export-origin gui before claiming Jianying delivery.",
     )
     add_check(
@@ -422,7 +441,7 @@ def build_report(
             "ffprobeAudioDetected": export_audio_detected,
             "exportProbe": export_probe,
         },
-        warning=not export_probe.get("provided"),
+        warning=not export_probe.get("provided") and not export_counts_as_gui_proof,
         detail="A Jianying TTS/export claim needs an exported file with an audio stream.",
     )
 
@@ -443,6 +462,7 @@ def build_report(
             "exportProvided": bool(export_probe.get("provided")),
             "exportOrigin": export_probe.get("origin"),
             "exportCountsAsGuiProof": export_counts_as_gui_proof,
+            "missingExportFileForGuiOrigin": bool(export_probe.get("missingExportFileForGuiOrigin")),
             "exportVideoReadable": export_video_readable,
             "exportHasAudio": export_audio_detected,
             "guiProofPendingFields": gui_proof_pending_fields,
