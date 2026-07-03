@@ -12,6 +12,37 @@ from typing import Any
 from audience_text_policy import file_violations
 
 
+GUI_REQUIRED_PROOF_FIELDS = [
+    "appPath",
+    "stateAuditJson",
+    "importOrigin",
+    "importedFromHandoffDir",
+    "importedMediaCount",
+    "ttsScriptSource",
+    "ttsVoicePreset",
+    "ttsGeneratedInApp",
+    "ttsAudioAuditioned",
+    "bgmImported",
+    "sourceMediaUntouched",
+    "exportFile",
+    "exportOrigin",
+    "ffprobeVideoAccepted",
+    "ffprobeAudioAccepted",
+    "subtitleVisibilityChecked",
+    "postExportAuditJson",
+]
+GUI_TRUE_PROOF_FIELDS = {
+    "ttsGeneratedInApp",
+    "ttsAudioAuditioned",
+    "sourceMediaUntouched",
+    "ffprobeVideoAccepted",
+    "ffprobeAudioAccepted",
+    "subtitleVisibilityChecked",
+}
+GUI_ORIGIN_PROOF_FIELDS = {"importOrigin", "exportOrigin"}
+GUI_POSITIVE_INT_FIELDS = {"importedMediaCount"}
+
+
 def read_json(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
@@ -44,6 +75,25 @@ def path_exists(path_value: Any) -> bool:
 def add_check(checks: list[dict[str, Any]], name: str, passed: bool, evidence: Any, *, warning: bool = False, detail: str = "") -> None:
     status = "passed" if passed else ("warning" if warning else "blocked")
     checks.append({"name": name, "status": status, "detail": detail, "evidence": evidence})
+
+
+def gui_pending_proof_fields(fields: dict[str, Any], required_fields: list[str]) -> list[str]:
+    pending: list[str] = []
+    for field in required_fields:
+        value = fields.get(field)
+        if field not in fields or value in (None, "", [], {}):
+            pending.append(field)
+        elif field in GUI_TRUE_PROOF_FIELDS and value is not True:
+            pending.append(field)
+        elif field in GUI_ORIGIN_PROOF_FIELDS and value != "gui":
+            pending.append(field)
+        elif field in GUI_POSITIVE_INT_FIELDS:
+            try:
+                if int(value) <= 0:
+                    pending.append(field)
+            except (TypeError, ValueError):
+                pending.append(field)
+    return pending
 
 
 def text_policy_files(handoff_dir: Path, manifest: dict[str, Any]) -> list[Path]:
@@ -97,6 +147,16 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
     gui_checklist = read_json(gui_checklist_path)
     gui_steps = gui_checklist.get("requiredSteps") if isinstance(gui_checklist.get("requiredSteps"), list) else []
     gui_proof_fields = gui_checklist.get("proofFieldsToFillAfterGui") if isinstance(gui_checklist.get("proofFieldsToFillAfterGui"), dict) else {}
+    required_gui_proof_fields = (
+        gui_checklist.get("requiredProofFieldsForGuiClaim")
+        if isinstance(gui_checklist.get("requiredProofFieldsForGuiClaim"), list)
+        else GUI_REQUIRED_PROOF_FIELDS
+    )
+    required_gui_proof_fields = [str(field) for field in required_gui_proof_fields]
+    missing_required_gui_proof_fields = [
+        field for field in GUI_REQUIRED_PROOF_FIELDS if field not in required_gui_proof_fields or field not in gui_proof_fields
+    ]
+    gui_proof_pending_fields = gui_pending_proof_fields(gui_proof_fields, required_gui_proof_fields)
 
     checks: list[dict[str, Any]] = []
     add_check(checks, "Jianying handoff manifest exists", bool(manifest), {"path": str(manifest_path)})
@@ -127,14 +187,28 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
         gui_checklist.get("contractType") == "jianying-capcut-gui-smoke-checklist"
         and path_exists(gui_checklist_path)
         and len(gui_steps) >= 6
-        and gui_proof_fields.get("exportOrigin") == "gui",
+        and gui_proof_fields.get("exportOrigin") == "gui"
+        and not missing_required_gui_proof_fields,
         {
             "path": str(gui_checklist_path),
             "contractType": gui_checklist.get("contractType"),
             "requiredSteps": len(gui_steps),
+            "requiredProofFields": required_gui_proof_fields,
+            "missingRequiredProofFields": missing_required_gui_proof_fields,
             "proofFields": gui_proof_fields,
         },
         detail="Regenerate the handoff package so GUI import/TTS/export proof fields are auditable.",
+    )
+    add_check(
+        checks,
+        "GUI proof field state is explicit",
+        gui_checklist.get("proofStatus") in {"pending_gui_proof", "completed_gui_proof"} and bool(required_gui_proof_fields),
+        {
+            "proofStatus": gui_checklist.get("proofStatus"),
+            "pendingFields": gui_proof_pending_fields,
+            "initialPendingFields": gui_checklist.get("guiProofPendingFields"),
+        },
+        detail="Do not treat prepared proof fields as completed GUI TTS/export evidence.",
     )
     add_check(
         checks,
@@ -181,6 +255,8 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
             "ttsImportSegments": len(tts_segments),
             "guiSmokeChecklistPrepared": bool(gui_checklist),
             "guiSmokeRequiredSteps": len(gui_steps),
+            "guiProofPendingFields": gui_proof_pending_fields,
+            "missingRequiredGuiProofFields": missing_required_gui_proof_fields,
             "checkedTextFiles": len(text_files),
             "textViolationCount": len(violations),
             "passed": sum(1 for check in checks if check["status"] == "passed"),
@@ -196,9 +272,17 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
             "directApiAssumed": False,
             "ttsInputPrepared": bool(tts_segments),
             "guiSmokeChecklistPrepared": bool(gui_checklist),
+            "guiProofPendingFields": gui_proof_pending_fields,
+            "missingRequiredGuiProofFields": missing_required_gui_proof_fields,
             "ttsGeneratedInApp": False,
             "exportVerified": False,
             "guiRequiredForTtsOrExport": True,
+        },
+        "guiProofContract": {
+            "requiredProofFields": required_gui_proof_fields,
+            "pendingFields": gui_proof_pending_fields,
+            "missingRequiredFields": missing_required_gui_proof_fields,
+            "proofFields": gui_proof_fields,
         },
         "safety": {
             "launchesJianyingOrCapCut": False,

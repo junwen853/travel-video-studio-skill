@@ -323,6 +323,12 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingGuiSmokeChecklistPrepared": (no_material_report.get("summary") or {}).get(
                 "jianyingGuiSmokeChecklistPrepared"
             ),
+            "jianyingGuiProofPendingFields": (no_material_report.get("summary") or {}).get(
+                "jianyingGuiProofPendingFields"
+            ),
+            "jianyingGuiProofCompleteForClaim": (no_material_report.get("summary") or {}).get(
+                "jianyingGuiProofCompleteForClaim"
+            ),
             "jianyingExportOrigin": (no_material_report.get("summary") or {}).get("jianyingExportOrigin"),
             "jianyingExportCountsAsGuiProof": (no_material_report.get("summary") or {}).get("jianyingExportCountsAsGuiProof"),
             "jianyingGuiExportVideoProofAccepted": (no_material_report.get("summary") or {}).get(

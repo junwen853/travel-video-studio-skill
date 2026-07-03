@@ -18,6 +18,25 @@ SRT_SUFFIXES = {".srt"}
 TEXT_SUFFIXES = {".txt", ".md"}
 AUDIO_SUFFIXES = {".wav", ".mp3", ".m4a", ".aac", ".flac"}
 SRT_TIMING_RE = re.compile(r"(?P<start>\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(?P<end>\d{2}:\d{2}:\d{2}[,.]\d{3})")
+GUI_REQUIRED_PROOF_FIELDS = [
+    "appPath",
+    "stateAuditJson",
+    "importOrigin",
+    "importedFromHandoffDir",
+    "importedMediaCount",
+    "ttsScriptSource",
+    "ttsVoicePreset",
+    "ttsGeneratedInApp",
+    "ttsAudioAuditioned",
+    "bgmImported",
+    "sourceMediaUntouched",
+    "exportFile",
+    "exportOrigin",
+    "ffprobeVideoAccepted",
+    "ffprobeAudioAccepted",
+    "subtitleVisibilityChecked",
+    "postExportAuditJson",
+]
 
 
 def collect_files(root: Path, suffixes: set[str]) -> list[Path]:
@@ -146,9 +165,34 @@ def write_gui_smoke_checklist(
 ) -> dict[str, Any]:
     checklist_path = output_dir / "gui_smoke_checklist.json"
     markdown_path = output_dir / "Jianying_GUI_SMOKE_CHECKLIST.md"
+    proof_fields = {
+        "appPath": None,
+        "stateAuditJson": None,
+        "importOrigin": "gui",
+        "importedFromHandoffDir": str(output_dir),
+        "importedMediaCount": None,
+        "ttsScriptSource": tts_import.get("scriptTxt"),
+        "ttsVoicePreset": None,
+        "ttsGeneratedInApp": None,
+        "ttsAudioAuditioned": None,
+        "bgmImported": None,
+        "sourceMediaUntouched": None,
+        "exportFile": None,
+        "exportOrigin": "gui",
+        "ffprobeVideoAccepted": None,
+        "ffprobeAudioAccepted": None,
+        "subtitleVisibilityChecked": None,
+        "postExportAuditJson": None,
+    }
+    pending_proof_fields = [
+        field
+        for field in GUI_REQUIRED_PROOF_FIELDS
+        if proof_fields.get(field) in (None, "", [], {})
+    ]
     checklist = {
         "contractType": "jianying-capcut-gui-smoke-checklist",
         "status": "pending_gui_smoke",
+        "proofStatus": "pending_gui_proof",
         "createdFor": "Jianying/CapCut GUI import, in-app TTS, and export proof",
         "handoffDir": str(output_dir),
         "preparedInputs": {
@@ -204,17 +248,9 @@ def write_gui_smoke_checklist(
                 "requiredEvidence": ["guiExportVideoProofAccepted=true", "guiExportAudioProofAccepted=true"],
             },
         ],
-        "proofFieldsToFillAfterGui": {
-            "appPath": None,
-            "stateAuditJson": None,
-            "importedMediaCount": None,
-            "ttsVoiceName": None,
-            "ttsGeneratedInApp": None,
-            "bgmImported": None,
-            "exportFile": None,
-            "exportOrigin": "gui",
-            "postExportAuditJson": None,
-        },
+        "requiredProofFieldsForGuiClaim": GUI_REQUIRED_PROOF_FIELDS,
+        "proofFieldsToFillAfterGui": proof_fields,
+        "guiProofPendingFields": pending_proof_fields,
         "forbiddenClaimsUntilPostExportAuditPasses": [
             "Jianying generated TTS",
             "Jianying effects were applied",
@@ -229,6 +265,8 @@ def write_gui_smoke_checklist(
         "Do not claim in-app TTS or Jianying export until the exported file is audited with `--export-origin gui`.\n\n"
         "## Required Steps\n\n"
         + "\n".join(f"- `{row['id']}` {row['label']}" for row in checklist["requiredSteps"])
+        + "\n\n## Pending Proof Fields\n\n"
+        + "\n".join(f"- `{field}`" for field in pending_proof_fields)
         + "\n\n## Proof Fields To Fill After GUI\n\n```json\n"
         + json.dumps(checklist["proofFieldsToFillAfterGui"], ensure_ascii=False, indent=2)
         + "\n```\n",
@@ -238,7 +276,10 @@ def write_gui_smoke_checklist(
         "path": str(checklist_path),
         "markdown": str(markdown_path),
         "status": checklist["status"],
+        "proofStatus": checklist["proofStatus"],
         "requiredSteps": len(checklist["requiredSteps"]),
+        "requiredProofFields": len(GUI_REQUIRED_PROOF_FIELDS),
+        "guiProofPendingFields": pending_proof_fields,
     }
 
 
@@ -314,6 +355,7 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
             "audioFiles": len(copied_audio),
             "ttsImportSegments": tts_import["segments"],
             "guiSmokeChecklistPrepared": bool(gui_smoke_checklist.get("path")),
+            "guiProofPendingFields": gui_smoke_checklist.get("guiProofPendingFields", []),
             "missingExplicitFiles": len(missing_explicit_files),
         },
         "files": {

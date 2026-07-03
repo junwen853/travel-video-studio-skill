@@ -118,6 +118,9 @@ def add_check(
 def build_gui_contract(state: dict[str, Any], handoff: dict[str, Any], export_probe: dict[str, Any]) -> dict[str, Any]:
     handoff_summary = handoff.get("summary") if isinstance(handoff.get("summary"), dict) else {}
     handoff_capabilities = handoff.get("capabilities") if isinstance(handoff.get("capabilities"), dict) else {}
+    handoff_gui_proof_contract = handoff.get("guiProofContract") if isinstance(handoff.get("guiProofContract"), dict) else {}
+    gui_proof_pending_fields = handoff_gui_proof_contract.get("pendingFields")
+    missing_required_gui_proof_fields = handoff_gui_proof_contract.get("missingRequiredFields")
     return {
         "contractType": "jianying-capcut-gui-tts-export-smoke",
         "appInstalled": bool((state.get("summary") or {}).get("installed")),
@@ -125,6 +128,8 @@ def build_gui_contract(state: dict[str, Any], handoff: dict[str, Any], export_pr
         "guiSmokeChecklistPrepared": bool(
             handoff_summary.get("guiSmokeChecklistPrepared") or handoff_capabilities.get("guiSmokeChecklistPrepared")
         ),
+        "guiProofPendingFields": gui_proof_pending_fields if isinstance(gui_proof_pending_fields, list) else [],
+        "missingRequiredGuiProofFields": missing_required_gui_proof_fields if isinstance(missing_required_gui_proof_fields, list) else [],
         "exportProvided": bool(export_probe.get("provided")),
         "exportOrigin": export_probe.get("origin"),
         "exportCountsAsGuiProof": bool(export_probe.get("countsAsGuiExportProof")),
@@ -168,6 +173,15 @@ def build_report(
     state_summary = state.get("summary") if isinstance(state.get("summary"), dict) else {}
     handoff_summary = handoff.get("summary") if isinstance(handoff.get("summary"), dict) else {}
     handoff_capabilities = handoff.get("capabilities") if isinstance(handoff.get("capabilities"), dict) else {}
+    handoff_gui_proof_contract = handoff.get("guiProofContract") if isinstance(handoff.get("guiProofContract"), dict) else {}
+    gui_proof_pending_fields = (
+        handoff_gui_proof_contract.get("pendingFields") if isinstance(handoff_gui_proof_contract.get("pendingFields"), list) else []
+    )
+    missing_required_gui_proof_fields = (
+        handoff_gui_proof_contract.get("missingRequiredFields")
+        if isinstance(handoff_gui_proof_contract.get("missingRequiredFields"), list)
+        else []
+    )
     installed = bool(state_summary.get("installed"))
     handoff_ready = str(handoff.get("status") or "").startswith("passed")
     tts_input_prepared = bool((handoff.get("capabilities") or {}).get("ttsInputPrepared"))
@@ -179,6 +193,7 @@ def build_report(
     export_audio_detected = bool(export_probe.get("audioStreams"))
     export_video_ok = export_counts_as_gui_proof and export_video_readable
     export_audio_ok = export_counts_as_gui_proof and export_audio_detected
+    gui_proof_complete_for_claim = not gui_proof_pending_fields and not missing_required_gui_proof_fields
     app_required_for_gui_claim = require_installed or export_counts_as_gui_proof
     video_check_name = (
         "GUI export proof is provided and ffprobe-readable"
@@ -224,6 +239,18 @@ def build_report(
             "handoffCapabilities": handoff_capabilities,
         },
         detail="Regenerate the handoff with prepare_jianying_handoff_package.py so GUI import/TTS/export proof is auditable.",
+    )
+    add_check(
+        checks,
+        "GUI proof fields are complete before any GUI export claim",
+        (not export_counts_as_gui_proof) or gui_proof_complete_for_claim,
+        {
+            "exportCountsAsGuiProof": export_counts_as_gui_proof,
+            "guiProofPendingFields": gui_proof_pending_fields,
+            "missingRequiredGuiProofFields": missing_required_gui_proof_fields,
+        },
+        warning=not export_counts_as_gui_proof,
+        detail="Fill gui_smoke_checklist.json proof fields during the real Jianying/CapCut GUI run before claiming TTS/export success.",
     )
     add_check(
         checks,
@@ -292,6 +319,9 @@ def build_report(
             "exportCountsAsGuiProof": export_counts_as_gui_proof,
             "exportVideoReadable": export_video_readable,
             "exportHasAudio": export_audio_detected,
+            "guiProofPendingFields": gui_proof_pending_fields,
+            "missingRequiredGuiProofFields": missing_required_gui_proof_fields,
+            "guiProofCompleteForClaim": gui_proof_complete_for_claim,
             "guiExportVideoProofAccepted": export_video_ok,
             "guiExportAudioProofAccepted": export_audio_ok,
             "passed": sum(1 for check in checks if check["status"] == "passed"),

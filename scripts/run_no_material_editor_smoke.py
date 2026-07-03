@@ -170,6 +170,12 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingGuiSmokeChecklistPrepared": (jianying_handoff_contract.get("summary") or {}).get(
                 "guiSmokeChecklistPrepared"
             ),
+            "jianyingGuiProofPendingFields": (jianying_tts_export_readiness.get("summary") or {}).get(
+                "guiProofPendingFields"
+            ),
+            "jianyingGuiProofCompleteForClaim": (jianying_tts_export_readiness.get("summary") or {}).get(
+                "guiProofCompleteForClaim"
+            ),
             "jianyingExportOrigin": (jianying_tts_export_readiness.get("summary") or {}).get("exportOrigin"),
             "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "exportCountsAsGuiProof"
@@ -202,6 +208,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "warnings": jianying_handoff_contract.get("warnings", []),
             "blockers": jianying_handoff_contract.get("blockers", []),
             "capabilities": jianying_handoff_contract.get("capabilities"),
+            "guiProofContract": jianying_handoff_contract.get("guiProofContract"),
         },
         "jianyingTtsExportReadiness": {
             "status": jianying_tts_export_readiness.get("status"),
