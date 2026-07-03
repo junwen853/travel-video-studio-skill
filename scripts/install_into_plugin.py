@@ -33,6 +33,14 @@ def install(staging: Path, target: Path) -> list[str]:
     shutil.copy2(skill_src, skill_md)
     actions.append(f"copied {skill_src} -> {skill_md}")
 
+    for file_name in ["README.md", "INSTALL.md", "LICENSE"]:
+        src = staging / file_name
+        if not src.exists():
+            continue
+        dst = target / file_name
+        shutil.copy2(src, dst)
+        actions.append(f"copied {src} -> {dst}")
+
     for folder in ["references", "scripts"]:
         src_root = staging / folder
         if not src_root.exists():

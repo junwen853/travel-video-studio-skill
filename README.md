@@ -116,9 +116,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.143.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.143/travel-video-studio-skill-v0.1.143.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.143.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.144.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.144/travel-video-studio-skill-v0.1.144.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.144.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -411,7 +411,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.143 \
+  --expected-version v0.1.144 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
