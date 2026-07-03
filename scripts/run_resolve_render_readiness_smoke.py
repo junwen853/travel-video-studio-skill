@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import prepare_resolve_render
+import run_resolve_delivery_structure_smoke
 
 
 EXPECTED_SYNTHETIC_GATE_BLOCKER_TOKENS = (
@@ -131,6 +132,174 @@ def audit_plan(plan: dict[str, Any], args: argparse.Namespace) -> tuple[list[str
     return blockers, warnings, evidence
 
 
+def render_job_count(project: Any) -> int | None:
+    for method_name in ("GetRenderJobList", "GetRenderJobs"):
+        method = getattr(project, method_name, None)
+        if not method:
+            continue
+        try:
+            jobs = method()
+        except Exception:  # noqa: BLE001
+            continue
+        if isinstance(jobs, dict):
+            return len(jobs)
+        if isinstance(jobs, list):
+            return len(jobs)
+    return None
+
+
+def current_format_codec(project: Any) -> dict[str, Any]:
+    try:
+        value = project.GetCurrentRenderFormatAndCodec()
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)}
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, (list, tuple)) and len(value) >= 2:
+        return {"format": value[0], "codec": value[1]}
+    return {"raw": value}
+
+
+def read_render_settings(project: Any) -> dict[str, Any]:
+    method = getattr(project, "GetRenderSettings", None)
+    if not callable(method):
+        return {"error": "GetRenderSettings is not callable in this Resolve scripting environment."}
+    try:
+        value = method()
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)}
+    return value if isinstance(value, dict) else {"raw": value}
+
+
+def apply_resolve_render_settings(
+    plan: dict[str, Any],
+    *,
+    structure_report: dict[str, Any],
+    render_format: str,
+    codec: str,
+) -> dict[str, Any]:
+    resolve = prepare_resolve_render.get_resolve()
+    project_manager = resolve.GetProjectManager()
+    project_name = ((structure_report.get("summary") or {}).get("projectName")) or plan["projectName"]
+    timeline_name = ((structure_report.get("summary") or {}).get("timelineName")) or plan["timelineName"]
+    project = project_manager.LoadProject(project_name)
+    if not project:
+        raise RuntimeError(f"Resolve project not found for render-settings smoke: {project_name}")
+    timeline = prepare_resolve_render.find_timeline(project, timeline_name)
+    if not timeline:
+        raise RuntimeError(f"Resolve timeline not found for render-settings smoke: {timeline_name}")
+    project.SetCurrentTimeline(timeline)
+
+    before_job_count = render_job_count(project)
+    try:
+        resolve.OpenPage("deliver")
+    except Exception as exc:  # noqa: BLE001
+        plan.setdefault("resolveWarnings", []).append(f"Unable to switch to Deliver page: {exc}")
+
+    resolved_format, resolved_codec, available = prepare_resolve_render.resolve_format_and_codec(project, render_format, codec)
+    if not project.SetCurrentRenderFormatAndCodec(resolved_format, resolved_codec):
+        raise RuntimeError(f"Resolve rejected render format/codec: {resolved_format}/{resolved_codec}")
+    if not project.SetCurrentRenderMode(1):
+        plan.setdefault("resolveWarnings", []).append("Resolve rejected single-clip render mode.")
+    if not project.SetRenderSettings(plan["renderSettings"]):
+        raise RuntimeError("Resolve rejected render settings.")
+    after_job_count = render_job_count(project)
+    readback_settings = read_render_settings(project)
+    readback_format_codec = current_format_codec(project)
+    try:
+        current_render_mode = project.GetCurrentRenderMode()
+    except Exception as exc:  # noqa: BLE001
+        current_render_mode = {"error": str(exc)}
+    project_manager.SaveProject()
+    return {
+        "projectName": project.GetName(),
+        "timelineName": timeline.GetName(),
+        "resolvedFormat": resolved_format,
+        "resolvedCodec": resolved_codec,
+        "availableFormats": available["formats"],
+        "availableCodecs": available["codecs"],
+        "beforeRenderJobCount": before_job_count,
+        "afterRenderJobCount": after_job_count,
+        "renderJobCountDelta": None
+        if before_job_count is None or after_job_count is None
+        else after_job_count - before_job_count,
+        "currentRenderFormatAndCodec": readback_format_codec,
+        "currentRenderMode": current_render_mode,
+        "setRenderSettingsAccepted": True,
+        "renderSettingsReadback": readback_settings,
+    }
+
+
+def audit_resolve_readback(
+    plan: dict[str, Any],
+    readback: dict[str, Any] | None,
+    args: argparse.Namespace,
+) -> tuple[list[str], list[str], dict[str, Any]]:
+    blockers: list[str] = []
+    warnings: list[str] = []
+    if not readback:
+        if args.apply_resolve_settings:
+            blockers.append("Resolve render-settings apply was requested but no readback exists.")
+        return blockers, warnings, {}
+    settings = readback.get("renderSettingsReadback") or {}
+    requested = plan.get("renderSettings") or {}
+    format_codec = readback.get("currentRenderFormatAndCodec") or {}
+    settings_error = settings.get("error")
+    has_settings_readback = not settings_error
+    width = int(settings.get("FormatWidth") or 0) if has_settings_readback else None
+    height = int(settings.get("FormatHeight") or 0) if has_settings_readback else None
+    fps = float(settings.get("FrameRate") or 0) if has_settings_readback else None
+    quality = numeric_quality(settings.get("VideoQuality")) if has_settings_readback else None
+    job_delta = readback.get("renderJobCountDelta")
+
+    if not readback.get("setRenderSettingsAccepted"):
+        blockers.append("Resolve did not accept SetRenderSettings.")
+    if format_codec.get("error"):
+        blockers.append(f"Resolve current render format/codec readback failed: {format_codec['error']}")
+    elif format_codec.get("format") != readback.get("resolvedFormat") or format_codec.get("codec") != readback.get("resolvedCodec"):
+        blockers.append(
+            "Resolve current render format/codec readback mismatch: "
+            f"{format_codec} != {readback.get('resolvedFormat')}/{readback.get('resolvedCodec')}"
+        )
+    if settings_error:
+        warnings.append(f"Resolve full render settings readback unavailable: {settings_error}")
+    else:
+        if width != int(requested.get("FormatWidth") or 0):
+            blockers.append(f"Resolve render settings readback width mismatch: {width} != {requested.get('FormatWidth')}.")
+        if height != int(requested.get("FormatHeight") or 0):
+            blockers.append(f"Resolve render settings readback height mismatch: {height} != {requested.get('FormatHeight')}.")
+        if abs(float(fps or 0) - float(requested.get("FrameRate") or 0)) > 0.01:
+            blockers.append(f"Resolve render settings readback fps mismatch: {fps:g} != {requested.get('FrameRate')}.")
+        if quality != numeric_quality(requested.get("VideoQuality")):
+            blockers.append(
+                f"Resolve render settings readback VideoQuality mismatch: {quality} != {requested.get('VideoQuality')}."
+            )
+        if not settings.get("ExportVideo"):
+            blockers.append("Resolve render settings readback did not keep ExportVideo enabled.")
+        if not settings.get("ExportAudio"):
+            blockers.append("Resolve render settings readback did not keep ExportAudio enabled.")
+    if job_delta not in (0, None):
+        blockers.append(f"Resolve render-settings smoke changed render job count by {job_delta}.")
+    if job_delta is None:
+        warnings.append("Resolve render job count could not be read; no render job id was created by this script.")
+
+    evidence = {
+        "readbackWidth": width,
+        "readbackHeight": height,
+        "readbackFps": fps,
+        "readbackVideoQuality": quality,
+        "renderJobCountDelta": job_delta,
+        "resolvedFormat": readback.get("resolvedFormat"),
+        "resolvedCodec": readback.get("resolvedCodec"),
+        "currentFormat": format_codec.get("format"),
+        "currentCodec": format_codec.get("codec"),
+        "currentRenderMode": readback.get("currentRenderMode"),
+        "setRenderSettingsAccepted": bool(readback.get("setRenderSettingsAccepted")),
+        "fullRenderSettingsReadbackAvailable": has_settings_readback,
+    }
+    return blockers, warnings, evidence
+
+
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
     lines = [
         "# Resolve Render Readiness Smoke",
@@ -190,16 +359,68 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     write_json(render_plan_path, plan)
 
     blockers, warnings, evidence = audit_plan(plan, args)
+    structure_report: dict[str, Any] | None = None
+    resolve_settings_readback: dict[str, Any] | None = None
+    resolve_readback_evidence: dict[str, Any] = {}
+    if args.apply_resolve_settings:
+        structure_args = SimpleNamespace(
+            output_dir=str(output_dir / "resolve_delivery_structure_for_render_settings"),
+            overwrite=True,
+            apply=True,
+            allow_current_project_fallback=False,
+            fallback_project_name=None,
+            project_name=args.resolve_project_name,
+            timeline_name=args.resolve_timeline_name,
+            duration_seconds=args.duration_seconds,
+            clip_seconds=args.clip_seconds,
+            clip_count=args.clip_count,
+            fps=args.timeline_fps,
+            width=args.timeline_width,
+            height=args.timeline_height,
+            json=True,
+        )
+        structure_report = run_resolve_delivery_structure_smoke.build_report(structure_args)
+        if str(structure_report.get("status")).startswith("blocked"):
+            blockers.extend(f"Resolve structure prerequisite: {item}" for item in structure_report.get("blockers", []))
+        else:
+            try:
+                resolve_settings_readback = apply_resolve_render_settings(
+                    plan,
+                    structure_report=structure_report,
+                    render_format=args.render_format,
+                    codec=args.codec,
+                )
+            except Exception as exc:  # noqa: BLE001
+                blockers.append(f"Resolve render settings apply/readback failed: {exc}")
+            readback_blockers, readback_warnings, resolve_readback_evidence = audit_resolve_readback(
+                plan,
+                resolve_settings_readback,
+                args,
+            )
+            blockers.extend(readback_blockers)
+            warnings.extend(readback_warnings)
     status = "blocked" if blockers else "passed_with_warnings" if warnings else "passed"
     report = {
         "createdAt": datetime.now().isoformat(timespec="seconds"),
         "status": status,
         "summary": {
             "renderSettingsStatus": "blocked" if blockers else "ready",
+            "applyResolveSettings": bool(args.apply_resolve_settings),
             "width": evidence["width"],
             "height": evidence["height"],
             "fps": evidence["fps"],
             "videoQuality": evidence["videoQuality"],
+            "resolveReadbackWidth": resolve_readback_evidence.get("readbackWidth"),
+            "resolveReadbackHeight": resolve_readback_evidence.get("readbackHeight"),
+            "resolveReadbackFps": resolve_readback_evidence.get("readbackFps"),
+            "resolveReadbackVideoQuality": resolve_readback_evidence.get("readbackVideoQuality"),
+            "resolveRenderJobCountDelta": resolve_readback_evidence.get("renderJobCountDelta"),
+            "resolveCurrentFormat": resolve_readback_evidence.get("currentFormat"),
+            "resolveCurrentCodec": resolve_readback_evidence.get("currentCodec"),
+            "resolveSetRenderSettingsAccepted": resolve_readback_evidence.get("setRenderSettingsAccepted"),
+            "resolveFullRenderSettingsReadbackAvailable": resolve_readback_evidence.get(
+                "fullRenderSettingsReadbackAvailable"
+            ),
             "expectedRealPackageGateBlockers": len(evidence["expectedSyntheticGateBlockers"]),
             "unexpectedGateBlockers": len(evidence["unexpectedGateBlockers"]),
             "blockers": len(blockers),
@@ -219,10 +440,19 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "started": plan.get("started"),
             "jobId": plan.get("jobId"),
         },
+        "resolveStructurePrerequisite": {
+            "status": structure_report.get("status") if structure_report else None,
+            "summary": structure_report.get("summary") if structure_report else None,
+            "outputs": structure_report.get("outputs") if structure_report else None,
+            "safety": structure_report.get("safety") if structure_report else None,
+        },
+        "resolveSettingsReadback": resolve_settings_readback,
         "evidence": evidence,
+        "resolveReadbackEvidence": resolve_readback_evidence,
         "qualityCaveats": [
             "This smoke validates render-plan settings only; it does not prove a real Resolve timeline or exported MP4.",
             "The missing delivery_audit.json and resolve_audit.json blockers are expected for the synthetic no-material package.",
+            "With --apply-resolve-settings it writes only a throwaway Resolve project/timeline and applies/read backs render settings; it still must not queue or start a render.",
             "Real delivery still requires Resolve timeline readback, explicit render approval, render verification, and final MP4 QA.",
         ],
         "outputs": {
@@ -232,9 +462,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "renderPlan": str(render_plan_path),
             "reportJson": str(output_dir / "resolve_render_readiness_smoke_report.json"),
             "reportMd": str(output_dir / "resolve_render_readiness_smoke_report.md"),
+            "resolveStructurePrerequisiteDir": str(output_dir / "resolve_delivery_structure_for_render_settings")
+            if structure_report
+            else None,
         },
         "safety": {
-            "writesResolve": False,
+            "writesResolve": bool(args.apply_resolve_settings),
+            "createsNewResolveProjectOnly": bool(args.apply_resolve_settings),
+            "setsResolveRenderSettings": bool(args.apply_resolve_settings and resolve_settings_readback),
             "queuesRender": False,
             "startsRender": False,
             "downloadsExternalAssets": False,
@@ -262,6 +497,15 @@ def main() -> int:
     parser.add_argument("--min-video-quality", type=int, default=80000)
     parser.add_argument("--format", dest="render_format", default="mp4")
     parser.add_argument("--codec", default="H.264")
+    parser.add_argument("--apply-resolve-settings", action="store_true")
+    parser.add_argument("--resolve-project-name")
+    parser.add_argument("--resolve-timeline-name")
+    parser.add_argument("--duration-seconds", type=float, default=0.8)
+    parser.add_argument("--clip-seconds", type=float, default=0.45)
+    parser.add_argument("--clip-count", type=int, default=3)
+    parser.add_argument("--timeline-fps", type=float, default=59.94)
+    parser.add_argument("--timeline-width", type=int, default=3840)
+    parser.add_argument("--timeline-height", type=int, default=2160)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     report = build_report(args)

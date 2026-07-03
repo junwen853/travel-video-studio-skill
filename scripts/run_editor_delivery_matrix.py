@@ -203,6 +203,15 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         min_video_quality=args.render_min_video_quality,
         render_format=args.render_format,
         codec=args.render_codec,
+        apply_resolve_settings=args.apply_resolve_render_settings,
+        resolve_project_name=args.resolve_render_project_name,
+        resolve_timeline_name=args.resolve_render_timeline_name,
+        duration_seconds=args.duration_seconds,
+        clip_seconds=args.clip_seconds,
+        clip_count=args.clip_count,
+        timeline_fps=args.render_fps,
+        timeline_width=args.render_settings_timeline_width,
+        timeline_height=args.render_settings_timeline_height,
         json=True,
     )
     resolve_render_readiness_report = run_resolve_render_readiness_smoke.build_report(render_readiness_args)
@@ -244,6 +253,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"resolve_render_readiness_smoke: {item}" for item in resolve_render_readiness_report.get("blockers", []))
     elif status_has_warning(resolve_render_readiness_report.get("status"), resolve_render_readiness_report.get("warnings", [])):
         warnings.extend(f"resolve_render_readiness_smoke: {item}" for item in resolve_render_readiness_report.get("warnings", []))
+    elif not args.apply_resolve_render_settings and str(resolve_render_readiness_report.get("status")) == "passed":
+        warnings.append(
+            "resolve_render_readiness_smoke: dry-run settings only; add --apply-resolve-render-settings "
+            "to prove Resolve SetRenderSettings/GetRenderSettings readback without queueing a render."
+        )
 
     if blockers:
         status = "blocked"
@@ -263,10 +277,24 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveDeliveryStructureStatus": resolve_structure_report.get("status"),
             "resolveDeliveryStructureApplied": bool(args.apply_resolve_delivery_structure),
             "resolveRenderReadinessStatus": resolve_render_readiness_report.get("status"),
+            "resolveRenderSettingsApplied": bool(args.apply_resolve_render_settings),
             "resolveRenderWidth": (resolve_render_readiness_report.get("summary") or {}).get("width"),
             "resolveRenderHeight": (resolve_render_readiness_report.get("summary") or {}).get("height"),
             "resolveRenderFps": (resolve_render_readiness_report.get("summary") or {}).get("fps"),
             "resolveRenderVideoQuality": (resolve_render_readiness_report.get("summary") or {}).get("videoQuality"),
+            "resolveReadbackWidth": (resolve_render_readiness_report.get("summary") or {}).get("resolveReadbackWidth"),
+            "resolveReadbackHeight": (resolve_render_readiness_report.get("summary") or {}).get("resolveReadbackHeight"),
+            "resolveReadbackFps": (resolve_render_readiness_report.get("summary") or {}).get("resolveReadbackFps"),
+            "resolveReadbackVideoQuality": (resolve_render_readiness_report.get("summary") or {}).get("resolveReadbackVideoQuality"),
+            "resolveRenderJobCountDelta": (resolve_render_readiness_report.get("summary") or {}).get("resolveRenderJobCountDelta"),
+            "resolveCurrentFormat": (resolve_render_readiness_report.get("summary") or {}).get("resolveCurrentFormat"),
+            "resolveCurrentCodec": (resolve_render_readiness_report.get("summary") or {}).get("resolveCurrentCodec"),
+            "resolveSetRenderSettingsAccepted": (resolve_render_readiness_report.get("summary") or {}).get(
+                "resolveSetRenderSettingsAccepted"
+            ),
+            "resolveFullRenderSettingsReadbackAvailable": (resolve_render_readiness_report.get("summary") or {}).get(
+                "resolveFullRenderSettingsReadbackAvailable"
+            ),
             "resolveReachable": (resolve_writeability_report.get("resolveStatus") or {}).get("reachable"),
             "jianyingInstalled": (((no_material_report.get("editorIntegration") or {}).get("jianyingState") or {}).get("summary") or {}).get("installed"),
             "jianyingHandoffStatus": (no_material_report.get("jianyingHandoff") or {}).get("status"),
@@ -293,8 +321,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveRenderReadinessDir": str(output_dir / "resolve_render_readiness_smoke"),
         },
         "safety": {
-            "writesResolve": bool(args.apply_resolve_live_write or args.apply_resolve_delivery_structure),
-            "createsNewResolveProjectOnly": bool(args.apply_resolve_live_write or args.apply_resolve_delivery_structure),
+            "writesResolve": bool(
+                args.apply_resolve_live_write or args.apply_resolve_delivery_structure or args.apply_resolve_render_settings
+            ),
+            "setsResolveRenderSettings": bool(args.apply_resolve_render_settings),
+            "createsNewResolveProjectOnly": bool(
+                args.apply_resolve_live_write or args.apply_resolve_delivery_structure or args.apply_resolve_render_settings
+            ),
             "queuesRender": False,
             "startsRender": False,
             "launchesJianyingOrCapCut": False,
@@ -336,6 +369,11 @@ def main() -> int:
     parser.add_argument("--render-min-video-quality", type=int, default=80000)
     parser.add_argument("--render-format", default="mp4")
     parser.add_argument("--render-codec", default="H.264")
+    parser.add_argument("--apply-resolve-render-settings", action="store_true")
+    parser.add_argument("--resolve-render-project-name")
+    parser.add_argument("--resolve-render-timeline-name")
+    parser.add_argument("--render-settings-timeline-width", type=int, default=3840)
+    parser.add_argument("--render-settings-timeline-height", type=int, default=2160)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     report = build_report(args)

@@ -28,7 +28,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, and Jianying/CapCut handoff evidence in one JSON/MD report.
 - Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
-- Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults are guarded without queueing or starting a render.
+- Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
 - Plans BGM, BGM phrase cues, subtitles, city/aerial establishing shots, chapter titles, transitions, typography, visual bridge material, and restrained effect-motion candidates with final application proof.
@@ -120,9 +120,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.151.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.151/travel-video-studio-skill-v0.1.151.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.151.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.152.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.152/travel-video-studio-skill-v0.1.152.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.152.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -200,7 +200,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_readiness
   --json
 ```
 
-The Resolve live-write and delivery-structure smokes default to dry-run. Add `--apply` only when you explicitly want a throwaway Resolve project/timeline created and read back. The delivery-structure smoke proves V1/V3/A3 placement only; it is not real BGM musicality or final subtitle visibility proof. The render-readiness smoke proves only the render-plan settings contract; it does not prove a real Resolve timeline or final MP4 exists.
+The Resolve live-write and delivery-structure smokes default to dry-run. Add `--apply` only when you explicitly want a throwaway Resolve project/timeline created and read back. The delivery-structure smoke proves V1/V3/A3 placement only; it is not real BGM musicality or final subtitle visibility proof. The render-readiness smoke proves only the render-plan settings contract by default; add `--apply-resolve-settings` only when you want a throwaway Resolve project/timeline created so Resolve `SetRenderSettings`/`GetRenderSettings` readback is proven without render queue/start.
 
 For debugging individual sub-steps:
 
@@ -433,7 +433,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.151 \
+  --expected-version v0.1.152 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
