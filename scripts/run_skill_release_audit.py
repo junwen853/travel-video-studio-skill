@@ -34,6 +34,7 @@ REQUIRED_FILES = {
     "editor_delivery_matrix": "scripts/run_editor_delivery_matrix.py",
     "no_material_editor_smoke": "scripts/run_no_material_editor_smoke.py",
     "resolve_live_write_smoke": "scripts/run_resolve_live_write_smoke.py",
+    "resolve_delivery_structure_smoke": "scripts/run_resolve_delivery_structure_smoke.py",
 }
 
 INTEGRATION_TOKENS = {
@@ -51,6 +52,7 @@ INTEGRATION_TOKENS = {
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
+        "run_resolve_delivery_structure_smoke.py",
     ],
     "README.md": [
         "run_skill_release_audit.py",
@@ -64,6 +66,7 @@ INTEGRATION_TOKENS = {
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
+        "run_resolve_delivery_structure_smoke.py",
     ],
     "INSTALL.md": [
         "run_skill_release_audit.py",
@@ -76,6 +79,7 @@ INTEGRATION_TOKENS = {
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
+        "run_resolve_delivery_structure_smoke.py",
     ],
     "scripts/audit_skill_maturity_contract.py": [
         "run_skill_release_audit.py",
@@ -88,6 +92,7 @@ INTEGRATION_TOKENS = {
         "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
+        "run_resolve_delivery_structure_smoke.py",
     ],
 }
 
@@ -355,7 +360,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.148; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.149; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 

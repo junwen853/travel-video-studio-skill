@@ -13,6 +13,7 @@ from typing import Any
 
 import audit_resolve_writeability_state
 import run_no_material_editor_smoke
+import run_resolve_delivery_structure_smoke
 import run_resolve_live_write_smoke
 
 
@@ -69,6 +70,18 @@ def compact_live_write(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def compact_structure_smoke(report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "status": report.get("status"),
+        "summary": report.get("summary"),
+        "warnings": report.get("warnings", []),
+        "blockers": report.get("blockers", []),
+        "outputs": report.get("outputs"),
+        "safety": report.get("safety"),
+        "qualityCaveats": (report.get("writeContract") or {}).get("qualityCaveats", []),
+    }
+
+
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
     lines = [
         "# Editor Delivery Matrix",
@@ -95,6 +108,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- No-material smoke: `{report['outputs']['noMaterialSmokeDir']}`",
             f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
             f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
+            f"- Resolve delivery-structure smoke: `{report['outputs']['resolveDeliveryStructureDir']}`",
         ]
     )
     lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
@@ -111,7 +125,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         output_dir=str(output_dir / "no_material_editor_smoke"),
         duration_seconds=args.duration_seconds,
         overwrite=True,
-        require_resolve_reachable=args.require_resolve_reachable or args.apply_resolve_live_write,
+        require_resolve_reachable=args.require_resolve_reachable or args.apply_resolve_live_write or args.apply_resolve_delivery_structure,
         require_jianying=args.require_jianying,
         json=True,
     )
@@ -144,6 +158,24 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     )
     resolve_live_write_report = run_resolve_live_write_smoke.build_report(live_write_args)
 
+    structure_args = SimpleNamespace(
+        output_dir=str(output_dir / "resolve_delivery_structure_smoke"),
+        overwrite=True,
+        apply=args.apply_resolve_delivery_structure,
+        allow_current_project_fallback=False,
+        fallback_project_name=None,
+        project_name=args.resolve_structure_project_name,
+        timeline_name=args.resolve_structure_timeline_name,
+        duration_seconds=args.duration_seconds,
+        clip_seconds=args.clip_seconds,
+        clip_count=args.clip_count,
+        fps=args.fps,
+        width=1920,
+        height=1080,
+        json=True,
+    )
+    resolve_structure_report = run_resolve_delivery_structure_smoke.build_report(structure_args)
+
     blockers: list[str] = []
     warnings: list[str] = []
     if status_is_blocked(no_material_report.get("status")):
@@ -153,7 +185,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
 
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
-        if args.apply_resolve_live_write or args.require_resolve_reachable:
+        if args.apply_resolve_live_write or args.apply_resolve_delivery_structure or args.require_resolve_reachable:
             blockers.extend(f"{prefix}: {item}" for item in resolve_writeability_report.get("blockers", []))
         else:
             warnings.extend(f"{prefix}: {item}" for item in resolve_writeability_report.get("blockers", []))
@@ -166,6 +198,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         warnings.extend(f"resolve_live_write_smoke: {item}" for item in resolve_live_write_report.get("warnings", []))
     elif not args.apply_resolve_live_write and str(resolve_live_write_report.get("status")) == "ready_for_apply":
         warnings.append("resolve_live_write_smoke: dry-run only; add --apply-resolve-live-write to prove Resolve write/readback.")
+
+    if status_is_blocked(resolve_structure_report.get("status")):
+        blockers.extend(f"resolve_delivery_structure_smoke: {item}" for item in resolve_structure_report.get("blockers", []))
+    elif status_has_warning(resolve_structure_report.get("status"), resolve_structure_report.get("warnings", [])):
+        warnings.extend(f"resolve_delivery_structure_smoke: {item}" for item in resolve_structure_report.get("warnings", []))
+    elif not args.apply_resolve_delivery_structure and str(resolve_structure_report.get("status")) == "ready_for_apply":
+        warnings.append(
+            "resolve_delivery_structure_smoke: dry-run only; add --apply-resolve-delivery-structure "
+            "to prove V1/V3/A3 Resolve write/readback."
+        )
 
     if blockers:
         status = "blocked"
@@ -182,6 +224,8 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
             "resolveLiveWriteApplied": bool(args.apply_resolve_live_write),
+            "resolveDeliveryStructureStatus": resolve_structure_report.get("status"),
+            "resolveDeliveryStructureApplied": bool(args.apply_resolve_delivery_structure),
             "resolveReachable": (resolve_writeability_report.get("resolveStatus") or {}).get("reachable"),
             "jianyingInstalled": (((no_material_report.get("editorIntegration") or {}).get("jianyingState") or {}).get("summary") or {}).get("installed"),
             "jianyingHandoffStatus": (no_material_report.get("jianyingHandoff") or {}).get("status"),
@@ -194,6 +238,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "noMaterialEditorSmoke": compact_smoke(no_material_report),
         "resolveWriteability": compact_writeability(resolve_writeability_report),
         "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
+        "resolveDeliveryStructureSmoke": compact_structure_smoke(resolve_structure_report),
         "outputs": {
             "outputDir": str(output_dir),
             "reportJson": str(output_dir / "editor_delivery_matrix_report.json"),
@@ -201,10 +246,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "noMaterialSmokeDir": str(output_dir / "no_material_editor_smoke"),
             "resolveWriteabilityDir": str(resolve_writeability_dir),
             "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
+            "resolveDeliveryStructureDir": str(output_dir / "resolve_delivery_structure_smoke"),
         },
         "safety": {
-            "writesResolve": bool(args.apply_resolve_live_write),
-            "createsNewResolveProjectOnly": bool(args.apply_resolve_live_write),
+            "writesResolve": bool(args.apply_resolve_live_write or args.apply_resolve_delivery_structure),
+            "createsNewResolveProjectOnly": bool(args.apply_resolve_live_write or args.apply_resolve_delivery_structure),
             "queuesRender": False,
             "startsRender": False,
             "launchesJianyingOrCapCut": False,
@@ -227,8 +273,11 @@ def main() -> int:
     parser.add_argument("--require-resolve-reachable", action="store_true")
     parser.add_argument("--require-jianying", action="store_true")
     parser.add_argument("--apply-resolve-live-write", action="store_true")
+    parser.add_argument("--apply-resolve-delivery-structure", action="store_true")
     parser.add_argument("--resolve-project-name")
     parser.add_argument("--resolve-timeline-name")
+    parser.add_argument("--resolve-structure-project-name")
+    parser.add_argument("--resolve-structure-timeline-name")
     parser.add_argument("--duration-seconds", type=float, default=0.8)
     parser.add_argument("--clip-seconds", type=float, default=0.45)
     parser.add_argument("--clip-count", type=int, default=3)

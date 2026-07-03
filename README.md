@@ -119,9 +119,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.148.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.148/travel-video-studio-skill-v0.1.148.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.148.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.149.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.149/travel-video-studio-skill-v0.1.149.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.149.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -189,9 +189,13 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke
   --output-dir /tmp/travel-video-studio-resolve-live-smoke \
   --overwrite \
   --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_delivery_structure_smoke.py \
+  --output-dir /tmp/travel-video-studio-resolve-structure-smoke \
+  --overwrite \
+  --json
 ```
 
-The Resolve live-write smoke defaults to dry-run. Add `--apply` only when you explicitly want a throwaway Resolve project/timeline created and read back.
+The Resolve live-write and delivery-structure smokes default to dry-run. Add `--apply` only when you explicitly want a throwaway Resolve project/timeline created and read back. The delivery-structure smoke proves V1/V3/A3 placement only; it is not real BGM musicality or final subtitle visibility proof.
 
 For debugging individual sub-steps:
 
@@ -421,7 +425,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.148 \
+  --expected-version v0.1.149 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
@@ -439,6 +443,10 @@ python3 ~/.codex/skills/travel-video-studio/scripts/audit_jianying_capcut_state.
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py \
   --output-dir /tmp/travel-video-studio-resolve-live-smoke \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_delivery_structure_smoke.py \
+  --output-dir /tmp/travel-video-studio-resolve-structure-smoke \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \

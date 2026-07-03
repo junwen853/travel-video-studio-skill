@@ -35,6 +35,7 @@ REQUIRED_SCRIPTS = {
         "build_resolve_timeline.py",
         "audit_resolve_timeline.py",
         "run_resolve_live_write_smoke.py",
+        "run_resolve_delivery_structure_smoke.py",
         "verify_render_delivery.py",
         "run_final_qa_suite.py",
         "audit_skill_forward_test_contract.py",

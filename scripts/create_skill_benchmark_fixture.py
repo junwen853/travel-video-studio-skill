@@ -228,6 +228,7 @@ def build_fixture(output_dir: Path, duration: float, overwrite: bool) -> dict[st
             "python3 <skill-dir>/scripts/prepare_jianying_handoff_package.py --source-dir <fixture>/source_media_read_only --subtitle-file <fixture>/viewer_subtitles.srt --text-file <fixture>/text_only_narration_export.txt --output-dir <fixture>/jianying_handoff --json",
             "python3 <skill-dir>/scripts/audit_jianying_handoff_contract.py --handoff-dir <fixture>/jianying_handoff --json",
             "python3 <skill-dir>/scripts/run_resolve_live_write_smoke.py --output-dir /tmp/travel-video-studio-resolve-live-smoke --overwrite --json",
+            "python3 <skill-dir>/scripts/run_resolve_delivery_structure_smoke.py --output-dir /tmp/travel-video-studio-resolve-structure-smoke --overwrite --json",
         ],
     }
     (output_dir / "benchmark_fixture_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
