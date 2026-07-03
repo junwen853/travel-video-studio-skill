@@ -106,17 +106,19 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
         },
         "capabilities": {
             "directApiAssumed": False,
+            "stateAuditRecommended": True,
             "ttsRecommendedInJianying": bool(copied_text),
             "computerUseNeededForGuiImportOrTts": True,
             "sourceMediaCopied": True,
             "modifiesSourceFootage": False,
         },
         "importChecklist": [
+            "Run audit_jianying_capcut_state.py before GUI import, in-app TTS, or export work.",
             "Open Jianying/CapCut only after the user approves GUI use.",
             "Import media/ as source clips.",
             "Import subtitles/ if using external SRT, or paste text_for_tts/ into Jianying text-to-speech.",
             "Import audio/ only when licensing and BGM selection are approved.",
-            "Export a test render and run the normal travel-video QA gates before claiming delivery.",
+            "Export a test render, read it back with ffprobe, and run the normal travel-video QA gates before claiming delivery.",
         ],
     }
     (output_dir / "jianying_handoff_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -124,7 +126,8 @@ def build_handoff(args: argparse.Namespace) -> dict[str, Any]:
         "# Jianying/CapCut Handoff\n\n"
         f"Status: `{manifest['status']}`\n\n"
         "This package is a safe handoff folder. It does not claim direct Jianying API control.\n"
-        "Use GUI import or Computer Use only after approval.\n\n"
+        "Run audit_jianying_capcut_state.py before GUI import, in-app TTS, or export work.\n"
+        "Use GUI import or Computer Use only after approval, then read back the exported file before claiming delivery.\n\n"
         "## Summary\n\n"
         "```json\n"
         + json.dumps(manifest["summary"], ensure_ascii=False, indent=2)

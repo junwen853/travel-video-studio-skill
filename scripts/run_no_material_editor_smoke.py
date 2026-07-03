@@ -131,6 +131,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "fixtureVideos": len(fixture_manifest.get("videos") or []),
             "fixtureStatus": fixture_audit["status"],
             "editorStatus": editor_report["status"],
+            "jianyingStateStatus": (editor_report.get("jianyingState") or {}).get("status"),
             "jianyingHandoffStatus": jianying_handoff.get("status"),
             "warnings": len(warnings),
             "blockers": len(blockers),
@@ -143,6 +144,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "summary": editor_report["summary"],
             "warnings": editor_report["warnings"],
             "blockers": editor_report["blockers"],
+            "jianyingState": editor_report.get("jianyingState"),
         },
         "jianyingHandoff": {
             "status": jianying_handoff.get("status"),

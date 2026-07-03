@@ -21,8 +21,9 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Audits the v0.1.2 baseline before release so the original Parallel World full-review, cover/hero title, title typography, and private-artifact cleanup lessons cannot regress while newer V14 gates are added.
 - Runs a portable Skill release audit before publishing so frontmatter, required release-gate files, Python compilation, v0.1.2 baseline preservation, and trip-generalization are checked in one command.
 - Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
-- Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus Jianying/CapCut availability.
+- Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus no-GUI Jianying/CapCut app readiness.
 - Audits DaVinci Resolve writeability without writing timelines, catching states where the API is reachable but a foreground modal or hidden project-library state blocks project/timeline creation.
+- Separates Jianying/CapCut handoff readiness from actual in-app TTS/export proof, requiring GUI export readback before any success claim.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, and BGM assets while explicitly not claiming a direct Jianying API.
 - Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, and Jianying/CapCut handoff evidence in one JSON/MD report.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
@@ -117,9 +118,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.145.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.145/travel-video-studio-skill-v0.1.145.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.145.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.146.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.146/travel-video-studio-skill-v0.1.146.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.146.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -416,7 +417,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.145 \
+  --expected-version v0.1.146 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
@@ -424,6 +425,9 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_resolve_writeability_state.py \
   --output-dir /tmp/travel-video-studio-resolve-writeability \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_jianying_capcut_state.py \
+  --output-dir /tmp/travel-video-studio-jianying-state \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py \
   --output-dir /tmp/travel-video-studio-resolve-live-smoke \
@@ -435,6 +439,9 @@ python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixtu
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_editor_integration_contract.py \
   --output-dir /tmp/travel-video-studio-benchmark/editor_integration \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/audit_jianying_capcut_state.py \
+  --output-dir /tmp/travel-video-studio-benchmark/jianying_state \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_package.py \
   --source-dir /tmp/travel-video-studio-benchmark/source_media_read_only \

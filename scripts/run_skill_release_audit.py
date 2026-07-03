@@ -28,6 +28,7 @@ REQUIRED_FILES = {
     "benchmark_fixture": "scripts/create_skill_benchmark_fixture.py",
     "editor_integration_contract": "scripts/audit_editor_integration_contract.py",
     "resolve_writeability_state": "scripts/audit_resolve_writeability_state.py",
+    "jianying_capcut_state": "scripts/audit_jianying_capcut_state.py",
     "jianying_handoff": "scripts/prepare_jianying_handoff_package.py",
     "no_material_editor_smoke": "scripts/run_no_material_editor_smoke.py",
     "resolve_live_write_smoke": "scripts/run_resolve_live_write_smoke.py",
@@ -42,6 +43,7 @@ INTEGRATION_TOKENS = {
         "create_skill_benchmark_fixture.py",
         "audit_editor_integration_contract.py",
         "audit_resolve_writeability_state.py",
+        "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
@@ -52,6 +54,7 @@ INTEGRATION_TOKENS = {
         "create_skill_benchmark_fixture.py",
         "audit_editor_integration_contract.py",
         "audit_resolve_writeability_state.py",
+        "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
@@ -61,6 +64,7 @@ INTEGRATION_TOKENS = {
         "create_skill_benchmark_fixture.py",
         "audit_editor_integration_contract.py",
         "audit_resolve_writeability_state.py",
+        "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
@@ -70,6 +74,7 @@ INTEGRATION_TOKENS = {
         "create_skill_benchmark_fixture.py",
         "audit_editor_integration_contract.py",
         "audit_resolve_writeability_state.py",
+        "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
         "run_no_material_editor_smoke.py",
         "run_resolve_live_write_smoke.py",
@@ -340,7 +345,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.145; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.146; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 

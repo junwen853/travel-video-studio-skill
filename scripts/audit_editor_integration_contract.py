@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import audit_jianying_capcut_state
 import check_resolve_api
 
 
@@ -74,13 +75,20 @@ def build_report(require_resolve_reachable: bool = False, require_jianying: bool
             "Open Resolve and enable Local external scripting before actual timeline writes.",
         )
 
-    jianying_apps = app_matches(JIANYING_NAMES)
+    jianying_state = audit_jianying_capcut_state.build_report(require_installed=require_jianying)
+    jianying_apps = [app["path"] for app in jianying_state.get("applications", []) if isinstance(app, dict) and app.get("path")]
     jianying_check_name = "Jianying/CapCut app is installed" if jianying_apps else "Jianying/CapCut app is not installed"
     add_check(
         checks,
         jianying_check_name,
-        "passed" if jianying_apps else ("blocked" if require_jianying else "warning"),
-        {"applications": jianying_apps},
+        "blocked" if jianying_state["status"] == "blocked" else ("warning" if jianying_state["warnings"] else "passed"),
+        {
+            "stateStatus": jianying_state["status"],
+            "summary": jianying_state["summary"],
+            "applications": jianying_apps,
+            "warnings": jianying_state["warnings"],
+            "blockers": jianying_state["blockers"],
+        },
         "No stable local public scripting API is assumed; use handoff or Computer Use if the app is present.",
     )
     add_check(
@@ -110,6 +118,13 @@ def build_report(require_resolve_reachable: bool = False, require_jianying: bool
             "blocked": len(blockers),
             "warnings": len(warnings),
             "total": len(checks),
+        },
+        "jianyingState": {
+            "status": jianying_state["status"],
+            "summary": jianying_state["summary"],
+            "warnings": jianying_state["warnings"],
+            "blockers": jianying_state["blockers"],
+            "capabilities": jianying_state["capabilities"],
         },
         "recommendation": {
             "resolve": "Use Resolve API for finished timelines once reachable; do not use Computer Use for normal Resolve editing.",
