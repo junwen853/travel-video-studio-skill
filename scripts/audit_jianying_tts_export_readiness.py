@@ -30,15 +30,23 @@ def load_json(path: Path | None) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def ffprobe_export(path: Path | None) -> dict[str, Any]:
+def ffprobe_export(path: Path | None, *, origin: str = "unknown") -> dict[str, Any]:
     if not path:
-        return {"provided": False}
+        return {"provided": False, "origin": "none", "countsAsGuiExportProof": False}
     path = path.expanduser().resolve()
     if not path.exists():
-        return {"provided": True, "exists": False, "path": str(path)}
+        return {"provided": True, "exists": False, "path": str(path), "origin": origin, "countsAsGuiExportProof": False}
+    counts_as_gui_export_proof = origin == "gui"
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
-        return {"provided": True, "exists": True, "path": str(path), "error": "ffprobe not found"}
+        return {
+            "provided": True,
+            "exists": True,
+            "path": str(path),
+            "origin": origin,
+            "countsAsGuiExportProof": counts_as_gui_export_proof,
+            "error": "ffprobe not found",
+        }
     result = subprocess.run(
         [
             ffprobe,
@@ -59,17 +67,28 @@ def ffprobe_export(path: Path | None) -> dict[str, Any]:
             "provided": True,
             "exists": True,
             "path": str(path),
+            "origin": origin,
+            "countsAsGuiExportProof": counts_as_gui_export_proof,
             "error": result.stderr.strip() or result.stdout.strip(),
         }
     try:
         data = json.loads(result.stdout)
     except json.JSONDecodeError as exc:
-        return {"provided": True, "exists": True, "path": str(path), "error": str(exc)}
+        return {
+            "provided": True,
+            "exists": True,
+            "path": str(path),
+            "origin": origin,
+            "countsAsGuiExportProof": counts_as_gui_export_proof,
+            "error": str(exc),
+        }
     streams = data.get("streams") or []
     return {
         "provided": True,
         "exists": True,
         "path": str(path),
+        "origin": origin,
+        "countsAsGuiExportProof": counts_as_gui_export_proof,
         "durationSeconds": float((data.get("format") or {}).get("duration") or 0),
         "bitRate": (data.get("format") or {}).get("bit_rate"),
         "videoStreams": [stream for stream in streams if stream.get("codec_type") == "video"],
@@ -102,6 +121,8 @@ def build_gui_contract(state: dict[str, Any], handoff: dict[str, Any], export_pr
         "appInstalled": bool((state.get("summary") or {}).get("installed")),
         "handoffReady": str(handoff.get("status") or "").startswith("passed"),
         "exportProvided": bool(export_probe.get("provided")),
+        "exportOrigin": export_probe.get("origin"),
+        "exportCountsAsGuiProof": bool(export_probe.get("countsAsGuiExportProof")),
         "allowedClaimsBeforeGui": {
             "handoffPackagePrepared": str(handoff.get("status") or "").startswith("passed"),
             "inAppTtsGenerated": False,
@@ -116,6 +137,7 @@ def build_gui_contract(state: dict[str, Any], handoff: dict[str, Any], export_pr
             "selected in-app voice and generated audio are visible in the project",
             "BGM/audio assets are imported only if approved/licensed",
             "a short test export is completed",
+            "the exported file is audited with --export-origin gui",
             "the exported file is read back with ffprobe and normal travel-video QA",
         ],
         "forbiddenClaimsWithoutExportProbe": [
@@ -132,18 +154,33 @@ def build_report(
     *,
     state_json: Path | None = None,
     export_file: Path | None = None,
+    export_origin: str = "unknown",
     require_installed: bool = False,
 ) -> dict[str, Any]:
     state = load_json(state_json) if state_json else audit_jianying_capcut_state.build_report(require_installed=False)
     handoff = audit_jianying_handoff_contract.build_report(handoff_dir) if handoff_dir else {}
-    export_probe = ffprobe_export(export_file)
+    export_probe = ffprobe_export(export_file, origin=export_origin)
     state_summary = state.get("summary") if isinstance(state.get("summary"), dict) else {}
     handoff_summary = handoff.get("summary") if isinstance(handoff.get("summary"), dict) else {}
     installed = bool(state_summary.get("installed"))
     handoff_ready = str(handoff.get("status") or "").startswith("passed")
     tts_input_prepared = bool((handoff.get("capabilities") or {}).get("ttsInputPrepared"))
-    export_video_ok = bool(export_probe.get("videoStreams")) and float(export_probe.get("durationSeconds") or 0) > 0
-    export_audio_ok = bool(export_probe.get("audioStreams"))
+    export_counts_as_gui_proof = bool(export_probe.get("countsAsGuiExportProof"))
+    export_video_readable = bool(export_probe.get("videoStreams")) and float(export_probe.get("durationSeconds") or 0) > 0
+    export_audio_detected = bool(export_probe.get("audioStreams"))
+    export_video_ok = export_counts_as_gui_proof and export_video_readable
+    export_audio_ok = export_counts_as_gui_proof and export_audio_detected
+    app_required_for_gui_claim = require_installed or export_counts_as_gui_proof
+    video_check_name = (
+        "GUI export proof is provided and ffprobe-readable"
+        if export_probe.get("provided")
+        else "GUI export proof is not supplied yet"
+    )
+    audio_check_name = (
+        "GUI export proof contains audio after Jianying TTS/BGM work"
+        if export_probe.get("provided")
+        else "GUI export audio proof is not supplied yet"
+    )
 
     checks: list[dict[str, Any]] = []
     add_check(
@@ -151,7 +188,7 @@ def build_report(
         "Jianying/CapCut app availability for GUI TTS/export",
         installed,
         {"stateStatus": state.get("status"), "summary": state_summary},
-        warning=not require_installed,
+        warning=not app_required_for_gui_claim,
         detail="Install Jianying/CapCut before in-app TTS or GUI export can be tested.",
     )
     add_check(
@@ -180,17 +217,38 @@ def build_report(
     )
     add_check(
         checks,
-        "Export file was provided and ffprobe-readable",
-        export_video_ok,
-        export_probe,
-        warning=not export_probe.get("provided"),
-        detail="After GUI export, pass --export-file and rerun this audit before claiming Jianying delivery.",
+        "GUI export proof origin is explicit when an export file is supplied",
+        not export_probe.get("provided") or export_counts_as_gui_proof,
+        {
+            "exportProvided": bool(export_probe.get("provided")),
+            "exportOrigin": export_probe.get("origin"),
+            "countsAsGuiExportProof": export_counts_as_gui_proof,
+        },
+        detail="Pass --export-origin gui only for a file actually exported from Jianying/CapCut after GUI import/TTS/export.",
     )
     add_check(
         checks,
-        "Export contains audio after Jianying TTS/BGM work",
+        video_check_name,
+        export_video_ok,
+        {
+            "exportProvided": bool(export_probe.get("provided")),
+            "countsAsGuiExportProof": export_counts_as_gui_proof,
+            "ffprobeVideoReadable": export_video_readable,
+            "exportProbe": export_probe,
+        },
+        warning=not export_probe.get("provided"),
+        detail="After GUI export, pass --export-file and --export-origin gui before claiming Jianying delivery.",
+    )
+    add_check(
+        checks,
+        audio_check_name,
         export_audio_ok,
-        export_probe,
+        {
+            "exportProvided": bool(export_probe.get("provided")),
+            "countsAsGuiExportProof": export_counts_as_gui_proof,
+            "ffprobeAudioDetected": export_audio_detected,
+            "exportProbe": export_probe,
+        },
         warning=not export_probe.get("provided"),
         detail="A Jianying TTS/export claim needs an exported file with an audio stream.",
     )
@@ -209,8 +267,12 @@ def build_report(
             "handoffReady": handoff_ready,
             "ttsInputPrepared": tts_input_prepared,
             "exportProvided": bool(export_probe.get("provided")),
-            "exportVideoReadable": export_video_ok,
-            "exportHasAudio": export_audio_ok,
+            "exportOrigin": export_probe.get("origin"),
+            "exportCountsAsGuiProof": export_counts_as_gui_proof,
+            "exportVideoReadable": export_video_readable,
+            "exportHasAudio": export_audio_detected,
+            "guiExportVideoProofAccepted": export_video_ok,
+            "guiExportAudioProofAccepted": export_audio_ok,
             "passed": sum(1 for check in checks if check["status"] == "passed"),
             "blocked": len(blockers),
             "warnings": len(warnings),
@@ -272,6 +334,12 @@ def main() -> int:
     parser.add_argument("--handoff-dir")
     parser.add_argument("--state-json")
     parser.add_argument("--export-file")
+    parser.add_argument(
+        "--export-origin",
+        default="unknown",
+        choices=["gui", "synthetic_fixture", "unknown"],
+        help="Use 'gui' only for a file actually exported from Jianying/CapCut after GUI import/TTS/export.",
+    )
     parser.add_argument("--output-dir")
     parser.add_argument("--require-installed", action="store_true")
     parser.add_argument("--json", action="store_true")
@@ -280,6 +348,7 @@ def main() -> int:
         Path(args.handoff_dir).expanduser().resolve() if args.handoff_dir else None,
         state_json=Path(args.state_json).expanduser().resolve() if args.state_json else None,
         export_file=Path(args.export_file).expanduser().resolve() if args.export_file else None,
+        export_origin=args.export_origin,
         require_installed=args.require_installed,
     )
     if args.output_dir:

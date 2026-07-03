@@ -167,6 +167,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingHandoffStatus": jianying_handoff.get("status"),
             "jianyingHandoffContractStatus": jianying_handoff_contract.get("status"),
             "jianyingTtsExportReadinessStatus": jianying_tts_export_readiness.get("status"),
+            "jianyingExportOrigin": (jianying_tts_export_readiness.get("summary") or {}).get("exportOrigin"),
+            "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
+                "exportCountsAsGuiProof"
+            ),
+            "jianyingGuiExportVideoProofAccepted": (jianying_tts_export_readiness.get("summary") or {}).get(
+                "guiExportVideoProofAccepted"
+            ),
             "warnings": len(warnings),
             "blockers": len(blockers),
         },

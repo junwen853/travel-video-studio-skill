@@ -23,7 +23,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
 - Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus no-GUI Jianying/CapCut app readiness.
 - Audits DaVinci Resolve writeability without writing timelines, catching states where the API is reachable but a foreground modal or hidden project-library state blocks project/timeline creation.
-- Separates Jianying/CapCut handoff readiness from actual in-app TTS/export proof, requiring GUI export readback before any success claim.
+- Separates Jianying/CapCut handoff readiness from actual in-app TTS/export proof, requiring GUI export readback with explicit `--export-origin gui` before any success claim.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, and BGM assets while explicitly not claiming a direct Jianying API.
 - Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, and Jianying/CapCut handoff evidence in one JSON/MD report.
 - Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
@@ -120,9 +120,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.152.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.152/travel-video-studio-skill-v0.1.152.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.152.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.153.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.153/travel-video-studio-skill-v0.1.153.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.153.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -226,6 +226,8 @@ python3 ~/.codex/skills/travel-video-studio/scripts/audit_jianying_tts_export_re
   --handoff-dir /tmp/travel-video-studio-benchmark/jianying_handoff \
   --json
 ```
+
+After a real Jianying/CapCut GUI export, rerun the readiness audit with both `--export-file <mp4>` and `--export-origin gui`. A synthetic fixture, Resolve export, or arbitrary MP4 must not be counted as Jianying TTS/export proof.
 
 For an optional local reference film:
 
@@ -433,7 +435,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.152 \
+  --expected-version v0.1.153 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \

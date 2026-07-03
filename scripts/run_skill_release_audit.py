@@ -57,6 +57,7 @@ INTEGRATION_TOKENS = {
         "run_resolve_live_write_smoke.py",
         "run_resolve_delivery_structure_smoke.py",
         "run_resolve_render_readiness_smoke.py",
+        "--export-origin gui",
     ],
     "README.md": [
         "run_skill_release_audit.py",
@@ -73,6 +74,7 @@ INTEGRATION_TOKENS = {
         "run_resolve_live_write_smoke.py",
         "run_resolve_delivery_structure_smoke.py",
         "run_resolve_render_readiness_smoke.py",
+        "--export-origin gui",
     ],
     "INSTALL.md": [
         "run_skill_release_audit.py",
@@ -88,6 +90,7 @@ INTEGRATION_TOKENS = {
         "run_resolve_live_write_smoke.py",
         "run_resolve_delivery_structure_smoke.py",
         "run_resolve_render_readiness_smoke.py",
+        "--export-origin gui",
     ],
     "scripts/audit_skill_maturity_contract.py": [
         "run_skill_release_audit.py",
@@ -370,7 +373,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run portable Skill-level pre-release audits.")
     parser.add_argument("--skill-dir", default=str(skill_dir_from_script()))
     parser.add_argument("--output-dir")
-    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.152; checks versioned README/INSTALL asset URLs when provided.")
+    parser.add_argument("--expected-version", help="Expected release tag such as v0.1.153; checks versioned README/INSTALL asset URLs when provided.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
