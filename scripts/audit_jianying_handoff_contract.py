@@ -72,6 +72,12 @@ def path_exists(path_value: Any) -> bool:
     return bool(path_value and Path(str(path_value)).expanduser().exists())
 
 
+def resolve_path_value(path_value: Any) -> Path | None:
+    if not path_value:
+        return None
+    return Path(str(path_value)).expanduser().resolve()
+
+
 def add_check(checks: list[dict[str, Any]], name: str, passed: bool, evidence: Any, *, warning: bool = False, detail: str = "") -> None:
     status = "passed" if passed else ("warning" if warning else "blocked")
     checks.append({"name": name, "status": status, "detail": detail, "evidence": evidence})
@@ -143,7 +149,11 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
     tts_segments_json = read_json(Path(str(tts_import.get("segmentsJson") or handoff_dir / "tts_import" / "tts_segments.json")))
     tts_segments = tts_segments_json.get("segments") if isinstance(tts_segments_json.get("segments"), list) else []
     empty_tts_segments = [row for row in tts_segments if not str(row.get("text") or "").strip()] if isinstance(tts_segments, list) else []
-    gui_checklist_path = Path(str(gui_smoke_checklist.get("path") or handoff_dir / "gui_smoke_checklist.json")).expanduser()
+    local_gui_checklist_path = (handoff_dir / "gui_smoke_checklist.json").resolve()
+    manifest_gui_checklist_path = resolve_path_value(gui_smoke_checklist.get("path"))
+    gui_checklist_path = local_gui_checklist_path if local_gui_checklist_path.exists() else (manifest_gui_checklist_path or local_gui_checklist_path)
+    manifest_gui_checklist_path_matches_local = manifest_gui_checklist_path is None or manifest_gui_checklist_path == local_gui_checklist_path
+    gui_checklist_path_is_local = gui_checklist_path == local_gui_checklist_path
     gui_checklist = read_json(gui_checklist_path)
     gui_steps = gui_checklist.get("requiredSteps") if isinstance(gui_checklist.get("requiredSteps"), list) else []
     gui_proof_fields = gui_checklist.get("proofFieldsToFillAfterGui") if isinstance(gui_checklist.get("proofFieldsToFillAfterGui"), dict) else {}
@@ -201,6 +211,19 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
     )
     add_check(
         checks,
+        "GUI smoke checklist path is package-local",
+        bool(gui_checklist) and gui_checklist_path_is_local and manifest_gui_checklist_path_matches_local,
+        {
+            "selectedChecklistPath": str(gui_checklist_path),
+            "localChecklistPath": str(local_gui_checklist_path),
+            "manifestChecklistPath": str(manifest_gui_checklist_path) if manifest_gui_checklist_path else None,
+            "selectedChecklistPathIsLocal": gui_checklist_path_is_local,
+            "manifestChecklistPathMatchesLocal": manifest_gui_checklist_path_matches_local,
+        },
+        detail="Regenerate or repair the handoff manifest before using a copied Jianying/CapCut handoff folder; stale absolute checklist paths can bind GUI proof to the wrong package.",
+    )
+    add_check(
+        checks,
         "GUI proof field state is explicit",
         gui_checklist.get("proofStatus") in {"pending_gui_proof", "completed_gui_proof"} and bool(required_gui_proof_fields),
         {
@@ -255,6 +278,7 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
             "ttsImportSegments": len(tts_segments),
             "guiSmokeChecklistPrepared": bool(gui_checklist),
             "guiSmokeRequiredSteps": len(gui_steps),
+            "guiSmokeChecklistPathMatchesLocal": manifest_gui_checklist_path_matches_local,
             "guiProofPendingFields": gui_proof_pending_fields,
             "missingRequiredGuiProofFields": missing_required_gui_proof_fields,
             "checkedTextFiles": len(text_files),
@@ -272,6 +296,7 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
             "directApiAssumed": False,
             "ttsInputPrepared": bool(tts_segments),
             "guiSmokeChecklistPrepared": bool(gui_checklist),
+            "guiSmokeChecklistPathMatchesLocal": manifest_gui_checklist_path_matches_local,
             "guiProofPendingFields": gui_proof_pending_fields,
             "missingRequiredGuiProofFields": missing_required_gui_proof_fields,
             "ttsGeneratedInApp": False,
@@ -280,6 +305,10 @@ def build_report(handoff_dir: Path, require_bgm: bool = False) -> dict[str, Any]
         },
         "guiProofContract": {
             "checklistPath": str(gui_checklist_path),
+            "localChecklistPath": str(local_gui_checklist_path),
+            "manifestChecklistPath": str(manifest_gui_checklist_path) if manifest_gui_checklist_path else None,
+            "checklistPathIsLocal": gui_checklist_path_is_local,
+            "checklistPathMatchesLocal": manifest_gui_checklist_path_matches_local,
             "proofStatus": gui_checklist.get("proofStatus"),
             "requiredProofFields": required_gui_proof_fields,
             "pendingFields": gui_proof_pending_fields,

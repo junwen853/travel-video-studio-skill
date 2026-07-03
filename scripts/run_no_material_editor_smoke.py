@@ -122,6 +122,19 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         output_dir / "jianying_handoff" / "jianying_handoff_contract_audit.md",
         jianying_handoff_contract,
     )
+    stale_manifest_copy_dir = output_dir / "jianying_stale_manifest_copy_trap"
+    if stale_manifest_copy_dir.exists():
+        shutil.rmtree(stale_manifest_copy_dir)
+    shutil.copytree(output_dir / "jianying_handoff", stale_manifest_copy_dir)
+    jianying_stale_manifest_copy_contract = audit_jianying_handoff_contract.build_report(stale_manifest_copy_dir)
+    audit_jianying_handoff_contract.write_json(
+        stale_manifest_copy_dir / "jianying_handoff_contract_audit.json",
+        jianying_stale_manifest_copy_contract,
+    )
+    audit_jianying_handoff_contract.write_markdown(
+        stale_manifest_copy_dir / "jianying_handoff_contract_audit.md",
+        jianying_stale_manifest_copy_contract,
+    )
     jianying_tts_export_readiness = audit_jianying_tts_export_readiness.build_report(
         output_dir / "jianying_handoff",
         require_installed=args.require_jianying,
@@ -174,6 +187,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     false_gui_no_file_claim_blocked = str(jianying_false_gui_no_file_claim_readiness.get("status", "")).startswith("blocked")
     if not false_gui_no_file_claim_blocked:
         blockers.append("jianying_false_gui_no_file_claim_trap: export-origin gui without export-file was not blocked")
+    stale_manifest_copy_blocked = str(jianying_stale_manifest_copy_contract.get("status", "")).startswith("blocked")
+    if not stale_manifest_copy_blocked:
+        blockers.append("jianying_stale_manifest_copy_trap: copied handoff with stale manifest checklist path was not blocked")
 
     jianying_state_summary = ((editor_report.get("jianyingState") or {}).get("summary") or {})
     status = "blocked" if blockers else ("passed_with_warnings" if warnings else "passed")
@@ -208,6 +224,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingFalseGuiNoFileClaimTrapStatus": jianying_false_gui_no_file_claim_readiness.get("status"),
             "jianyingFalseGuiNoFileClaimTrapBlocked": false_gui_no_file_claim_blocked,
             "jianyingFalseGuiNoFileClaimTrapBlockers": jianying_false_gui_no_file_claim_readiness.get("blockers", []),
+            "jianyingStaleManifestCopyTrapStatus": jianying_stale_manifest_copy_contract.get("status"),
+            "jianyingStaleManifestCopyTrapBlocked": stale_manifest_copy_blocked,
+            "jianyingStaleManifestCopyTrapBlockers": jianying_stale_manifest_copy_contract.get("blockers", []),
             "jianyingExportOrigin": (jianying_tts_export_readiness.get("summary") or {}).get("exportOrigin"),
             "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "exportCountsAsGuiProof"
@@ -268,6 +287,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "exportProbe": jianying_false_gui_no_file_claim_readiness.get("exportProbe"),
             "proofPathReport": jianying_false_gui_no_file_claim_readiness.get("proofPathReport"),
         },
+        "jianyingStaleManifestCopyTrap": {
+            "status": jianying_stale_manifest_copy_contract.get("status"),
+            "summary": jianying_stale_manifest_copy_contract.get("summary"),
+            "warnings": jianying_stale_manifest_copy_contract.get("warnings", []),
+            "blockers": jianying_stale_manifest_copy_contract.get("blockers", []),
+            "guiProofContract": jianying_stale_manifest_copy_contract.get("guiProofContract"),
+        },
         "outputs": {
             "fixtureDir": str(fixture_dir),
             "fixtureManifest": str(fixture_dir / "benchmark_fixture_manifest.json"),
@@ -276,6 +302,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingHandoffManifest": str(output_dir / "jianying_handoff" / "jianying_handoff_manifest.json"),
             "jianyingGuiSmokeChecklist": str(output_dir / "jianying_handoff" / "gui_smoke_checklist.json"),
             "jianyingHandoffContractJson": str(output_dir / "jianying_handoff" / "jianying_handoff_contract_audit.json"),
+            "jianyingStaleManifestCopyTrapDir": str(stale_manifest_copy_dir),
             "jianyingTtsExportReadinessJson": str(tts_export_dir / "jianying_tts_export_readiness_audit.json"),
         },
         "safety": {

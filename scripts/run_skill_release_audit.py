@@ -71,6 +71,8 @@ INTEGRATION_TOKENS = {
         "false GUI",
         "no-file GUI",
         "missingExportFileForGuiOrigin",
+        "stale manifest",
+        "checklistPathMatchesLocal",
     ],
     "README.md": [
         "run_skill_release_audit.py",
@@ -98,6 +100,7 @@ INTEGRATION_TOKENS = {
         "completed_gui_proof",
         "false GUI",
         "no-file GUI",
+        "stale manifest",
     ],
     "INSTALL.md": [
         "run_skill_release_audit.py",
@@ -124,6 +127,7 @@ INTEGRATION_TOKENS = {
         "completed_gui_proof",
         "false GUI",
         "no-file GUI",
+        "stale manifest",
     ],
     "scripts/audit_skill_maturity_contract.py": [
         "run_skill_release_audit.py",
@@ -152,8 +156,10 @@ INTEGRATION_TOKENS = {
         "jianyingExecutableAppCount",
         "jianyingFalseGuiClaimTrapBlocked",
         "jianyingFalseGuiNoFileClaimTrapBlocked",
+        "jianyingStaleManifestCopyTrapBlocked",
         "export_origin=\"gui\"",
         "export_file=None",
+        "copytree",
     ],
     "scripts/run_editor_delivery_matrix.py": [
         "jianyingSearchRoots",
@@ -161,6 +167,12 @@ INTEGRATION_TOKENS = {
         "jianyingExecutableAppCount",
         "jianyingFalseGuiClaimTrapBlocked",
         "jianyingFalseGuiNoFileClaimTrapBlocked",
+        "jianyingStaleManifestCopyTrapBlocked",
+    ],
+    "scripts/audit_jianying_handoff_contract.py": [
+        "GUI smoke checklist path is package-local",
+        "checklistPathMatchesLocal",
+        "manifestChecklistPathMatchesLocal",
     ],
     "scripts/audit_jianying_tts_export_readiness.py": [
         "completed_gui_proof",
