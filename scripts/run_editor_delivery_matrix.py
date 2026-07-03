@@ -15,6 +15,7 @@ import audit_resolve_writeability_state
 import run_no_material_editor_smoke
 import run_resolve_delivery_structure_smoke
 import run_resolve_live_write_smoke
+import run_resolve_render_readiness_smoke
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -82,6 +83,18 @@ def compact_structure_smoke(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def compact_render_readiness(report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "status": report.get("status"),
+        "summary": report.get("summary"),
+        "warnings": report.get("warnings", []),
+        "blockers": report.get("blockers", []),
+        "outputs": report.get("outputs"),
+        "safety": report.get("safety"),
+        "qualityCaveats": report.get("qualityCaveats", []),
+    }
+
+
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
     lines = [
         "# Editor Delivery Matrix",
@@ -109,6 +122,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
             f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
             f"- Resolve delivery-structure smoke: `{report['outputs']['resolveDeliveryStructureDir']}`",
+            f"- Resolve render-readiness smoke: `{report['outputs']['resolveRenderReadinessDir']}`",
         ]
     )
     lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
@@ -176,6 +190,23 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     )
     resolve_structure_report = run_resolve_delivery_structure_smoke.build_report(structure_args)
 
+    render_readiness_args = SimpleNamespace(
+        output_dir=str(output_dir / "resolve_render_readiness_smoke"),
+        overwrite=True,
+        width=args.render_width,
+        height=args.render_height,
+        fps=args.render_fps,
+        video_quality=args.render_video_quality,
+        min_width=args.render_min_width,
+        min_height=args.render_min_height,
+        min_fps=args.render_min_fps,
+        min_video_quality=args.render_min_video_quality,
+        render_format=args.render_format,
+        codec=args.render_codec,
+        json=True,
+    )
+    resolve_render_readiness_report = run_resolve_render_readiness_smoke.build_report(render_readiness_args)
+
     blockers: list[str] = []
     warnings: list[str] = []
     if status_is_blocked(no_material_report.get("status")):
@@ -209,6 +240,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "to prove V1/V3/A3 Resolve write/readback."
         )
 
+    if status_is_blocked(resolve_render_readiness_report.get("status")):
+        blockers.extend(f"resolve_render_readiness_smoke: {item}" for item in resolve_render_readiness_report.get("blockers", []))
+    elif status_has_warning(resolve_render_readiness_report.get("status"), resolve_render_readiness_report.get("warnings", [])):
+        warnings.extend(f"resolve_render_readiness_smoke: {item}" for item in resolve_render_readiness_report.get("warnings", []))
+
     if blockers:
         status = "blocked"
     elif warnings:
@@ -226,6 +262,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveLiveWriteApplied": bool(args.apply_resolve_live_write),
             "resolveDeliveryStructureStatus": resolve_structure_report.get("status"),
             "resolveDeliveryStructureApplied": bool(args.apply_resolve_delivery_structure),
+            "resolveRenderReadinessStatus": resolve_render_readiness_report.get("status"),
+            "resolveRenderWidth": (resolve_render_readiness_report.get("summary") or {}).get("width"),
+            "resolveRenderHeight": (resolve_render_readiness_report.get("summary") or {}).get("height"),
+            "resolveRenderFps": (resolve_render_readiness_report.get("summary") or {}).get("fps"),
+            "resolveRenderVideoQuality": (resolve_render_readiness_report.get("summary") or {}).get("videoQuality"),
             "resolveReachable": (resolve_writeability_report.get("resolveStatus") or {}).get("reachable"),
             "jianyingInstalled": (((no_material_report.get("editorIntegration") or {}).get("jianyingState") or {}).get("summary") or {}).get("installed"),
             "jianyingHandoffStatus": (no_material_report.get("jianyingHandoff") or {}).get("status"),
@@ -240,6 +281,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "resolveWriteability": compact_writeability(resolve_writeability_report),
         "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
         "resolveDeliveryStructureSmoke": compact_structure_smoke(resolve_structure_report),
+        "resolveRenderReadinessSmoke": compact_render_readiness(resolve_render_readiness_report),
         "outputs": {
             "outputDir": str(output_dir),
             "reportJson": str(output_dir / "editor_delivery_matrix_report.json"),
@@ -248,6 +290,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveWriteabilityDir": str(resolve_writeability_dir),
             "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
             "resolveDeliveryStructureDir": str(output_dir / "resolve_delivery_structure_smoke"),
+            "resolveRenderReadinessDir": str(output_dir / "resolve_render_readiness_smoke"),
         },
         "safety": {
             "writesResolve": bool(args.apply_resolve_live_write or args.apply_resolve_delivery_structure),
@@ -283,6 +326,16 @@ def main() -> int:
     parser.add_argument("--clip-seconds", type=float, default=0.45)
     parser.add_argument("--clip-count", type=int, default=3)
     parser.add_argument("--fps", type=float, default=30.0)
+    parser.add_argument("--render-width", type=int, default=3840)
+    parser.add_argument("--render-height", type=int, default=2160)
+    parser.add_argument("--render-fps", type=float, default=59.94)
+    parser.add_argument("--render-video-quality", type=int, default=80000)
+    parser.add_argument("--render-min-width", type=int, default=3840)
+    parser.add_argument("--render-min-height", type=int, default=2160)
+    parser.add_argument("--render-min-fps", type=float, default=50.0)
+    parser.add_argument("--render-min-video-quality", type=int, default=80000)
+    parser.add_argument("--render-format", default="mp4")
+    parser.add_argument("--render-codec", default="H.264")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     report = build_report(args)

@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.150.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.150/travel-video-studio-skill-v0.1.150.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.150.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.151.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.151/travel-video-studio-skill-v0.1.151.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.151.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,7 +96,7 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.150 \
+  --expected-version v0.1.151 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
@@ -118,6 +118,10 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_delivery_structure_smoke.py \
   --output-dir /tmp/travel-video-studio-resolve-structure-smoke \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_readiness_smoke.py \
+  --output-dir /tmp/travel-video-studio-resolve-render-readiness \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/create_skill_benchmark_fixture.py \
@@ -155,6 +159,7 @@ test -f ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.p
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_resolve_delivery_structure_smoke.py
+test -f ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_readiness_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_rhythm_recut_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_effect_motion_application_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_bgm_musicality_contract.py
