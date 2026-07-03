@@ -26,6 +26,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Separates Jianying/CapCut handoff readiness from actual in-app TTS/export proof, requiring GUI export readback before any success claim.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, and BGM assets while explicitly not claiming a direct Jianying API.
 - Runs one no-material editor smoke test that combines fixture generation, DaVinci integration audit, and Jianying/CapCut handoff evidence in one JSON/MD report.
+- Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
@@ -118,9 +119,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.146.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.146/travel-video-studio-skill-v0.1.146.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.146.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.147.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.147/travel-video-studio-skill-v0.1.147.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.147.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -417,7 +418,11 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.146 \
+  --expected-version v0.1.147 \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
+  --output-dir /tmp/travel-video-studio-editor-matrix \
+  --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \

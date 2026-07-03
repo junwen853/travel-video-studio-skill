@@ -44,6 +44,7 @@ REQUIRED_SCRIPTS = {
         "audit_editor_integration_contract.py",
         "audit_jianying_capcut_state.py",
         "prepare_jianying_handoff_package.py",
+        "run_editor_delivery_matrix.py",
         "run_no_material_editor_smoke.py",
     ],
     "user_regression_gates": [
@@ -182,6 +183,7 @@ REQUIRED_SKILL_PATTERNS = {
     "resolve_writeability_state_rule": "audit_resolve_writeability_state.py",
     "jianying_capcut_state_rule": "audit_jianying_capcut_state.py",
     "jianying_handoff_rule": "prepare_jianying_handoff_package.py",
+    "editor_delivery_matrix_rule": "run_editor_delivery_matrix.py",
     "no_material_editor_smoke_rule": "run_no_material_editor_smoke.py",
     "resolve_live_write_smoke_rule": "run_resolve_live_write_smoke.py",
     "jianying_direct_api_guard": "direct Jianying API",

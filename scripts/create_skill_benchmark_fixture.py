@@ -222,6 +222,7 @@ def build_fixture(output_dir: Path, duration: float, overwrite: bool) -> dict[st
         },
         "videos": videos,
         "recommendedNextCommands": [
+            "python3 <skill-dir>/scripts/run_editor_delivery_matrix.py --output-dir /tmp/travel-video-studio-editor-matrix --overwrite --json",
             "python3 <skill-dir>/scripts/audit_editor_integration_contract.py --json",
             "python3 <skill-dir>/scripts/audit_jianying_capcut_state.py --json",
             "python3 <skill-dir>/scripts/prepare_jianying_handoff_package.py --source-dir <fixture>/source_media_read_only --subtitle-file <fixture>/viewer_subtitles.srt --text-file <fixture>/text_only_narration_export.txt --output-dir <fixture>/jianying_handoff --json",

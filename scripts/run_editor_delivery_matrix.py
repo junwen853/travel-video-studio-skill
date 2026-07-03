@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Run the no-material editor delivery matrix for Resolve and Jianying/CapCut."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import audit_resolve_writeability_state
+import run_no_material_editor_smoke
+import run_resolve_live_write_smoke
+
+
+def write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def status_is_blocked(status: str | None) -> bool:
+    return str(status or "").startswith("blocked")
+
+
+def status_has_warning(status: str | None, warnings: list[Any] | None = None) -> bool:
+    return "warning" in str(status or "") or bool(warnings)
+
+
+def compact_smoke(report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "status": report.get("status"),
+        "summary": report.get("summary"),
+        "warnings": report.get("warnings", []),
+        "blockers": report.get("blockers", []),
+        "outputs": report.get("outputs"),
+    }
+
+
+def compact_writeability(report: dict[str, Any]) -> dict[str, Any]:
+    resolve_status = report.get("resolveStatus") or {}
+    return {
+        "status": report.get("status"),
+        "summary": report.get("summary"),
+        "warnings": report.get("warnings", []),
+        "blockers": report.get("blockers", []),
+        "resolve": {
+            "reachable": resolve_status.get("reachable"),
+            "productName": resolve_status.get("productName"),
+            "version": resolve_status.get("version"),
+            "currentProject": resolve_status.get("currentProject"),
+            "currentTimeline": resolve_status.get("currentTimeline"),
+            "currentPage": resolve_status.get("currentPage"),
+            "database": resolve_status.get("database"),
+        },
+    }
+
+
+def compact_live_write(report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "status": report.get("status"),
+        "summary": report.get("summary"),
+        "warnings": report.get("warnings", []),
+        "blockers": report.get("blockers", []),
+        "outputs": report.get("outputs"),
+        "safety": report.get("safety"),
+    }
+
+
+def write_markdown(path: Path, report: dict[str, Any]) -> None:
+    lines = [
+        "# Editor Delivery Matrix",
+        "",
+        f"Status: `{report['status']}`",
+        "",
+        "## Summary",
+        "",
+        "```json",
+        json.dumps(report["summary"], ensure_ascii=False, indent=2),
+        "```",
+    ]
+    if report["blockers"]:
+        lines.extend(["", "## Blockers"])
+        lines.extend(f"- {item}" for item in report["blockers"])
+    if report["warnings"]:
+        lines.extend(["", "## Warnings"])
+        lines.extend(f"- {item}" for item in report["warnings"])
+    lines.extend(
+        [
+            "",
+            "## Outputs",
+            "",
+            f"- No-material smoke: `{report['outputs']['noMaterialSmokeDir']}`",
+            f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
+            f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
+        ]
+    )
+    lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def build_report(args: argparse.Namespace) -> dict[str, Any]:
+    output_dir = Path(args.output_dir).expanduser().resolve()
+    if output_dir.exists() and args.overwrite:
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    no_material_args = SimpleNamespace(
+        output_dir=str(output_dir / "no_material_editor_smoke"),
+        duration_seconds=args.duration_seconds,
+        overwrite=True,
+        require_resolve_reachable=args.require_resolve_reachable or args.apply_resolve_live_write,
+        require_jianying=args.require_jianying,
+        json=True,
+    )
+    no_material_report = run_no_material_editor_smoke.build_report(no_material_args)
+
+    resolve_writeability_report = audit_resolve_writeability_state.build_report()
+    resolve_writeability_dir = output_dir / "resolve_writeability"
+    audit_resolve_writeability_state.write_json(
+        resolve_writeability_dir / "resolve_writeability_state_audit.json",
+        resolve_writeability_report,
+    )
+    audit_resolve_writeability_state.write_markdown(
+        resolve_writeability_dir / "resolve_writeability_state_audit.md",
+        resolve_writeability_report,
+    )
+
+    live_write_args = SimpleNamespace(
+        output_dir=str(output_dir / "resolve_live_write_smoke"),
+        overwrite=True,
+        apply=args.apply_resolve_live_write,
+        allow_current_project_fallback=False,
+        fallback_project_name=None,
+        project_name=args.resolve_project_name,
+        timeline_name=args.resolve_timeline_name,
+        duration_seconds=args.duration_seconds,
+        clip_seconds=args.clip_seconds,
+        clip_count=args.clip_count,
+        fps=args.fps,
+        json=True,
+    )
+    resolve_live_write_report = run_resolve_live_write_smoke.build_report(live_write_args)
+
+    blockers: list[str] = []
+    warnings: list[str] = []
+    if status_is_blocked(no_material_report.get("status")):
+        blockers.extend(f"no_material_editor_smoke: {item}" for item in no_material_report.get("blockers", []))
+    elif status_has_warning(no_material_report.get("status"), no_material_report.get("warnings", [])):
+        warnings.extend(f"no_material_editor_smoke: {item}" for item in no_material_report.get("warnings", []))
+
+    if status_is_blocked(resolve_writeability_report.get("status")):
+        prefix = "resolve_writeability"
+        if args.apply_resolve_live_write or args.require_resolve_reachable:
+            blockers.extend(f"{prefix}: {item}" for item in resolve_writeability_report.get("blockers", []))
+        else:
+            warnings.extend(f"{prefix}: {item}" for item in resolve_writeability_report.get("blockers", []))
+    elif resolve_writeability_report.get("warnings"):
+        warnings.extend(f"resolve_writeability: {item}" for item in resolve_writeability_report.get("warnings", []))
+
+    if status_is_blocked(resolve_live_write_report.get("status")):
+        blockers.extend(f"resolve_live_write_smoke: {item}" for item in resolve_live_write_report.get("blockers", []))
+    elif status_has_warning(resolve_live_write_report.get("status"), resolve_live_write_report.get("warnings", [])):
+        warnings.extend(f"resolve_live_write_smoke: {item}" for item in resolve_live_write_report.get("warnings", []))
+    elif not args.apply_resolve_live_write and str(resolve_live_write_report.get("status")) == "ready_for_apply":
+        warnings.append("resolve_live_write_smoke: dry-run only; add --apply-resolve-live-write to prove Resolve write/readback.")
+
+    if blockers:
+        status = "blocked"
+    elif warnings:
+        status = "passed_with_warnings"
+    else:
+        status = "passed"
+
+    report = {
+        "createdAt": datetime.now().isoformat(timespec="seconds"),
+        "status": status,
+        "summary": {
+            "noMaterialEditorSmokeStatus": no_material_report.get("status"),
+            "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
+            "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
+            "resolveLiveWriteApplied": bool(args.apply_resolve_live_write),
+            "resolveReachable": (resolve_writeability_report.get("resolveStatus") or {}).get("reachable"),
+            "jianyingInstalled": (((no_material_report.get("editorIntegration") or {}).get("jianyingState") or {}).get("summary") or {}).get("installed"),
+            "jianyingHandoffStatus": (no_material_report.get("jianyingHandoff") or {}).get("status"),
+            "blockers": len(blockers),
+            "warnings": len(warnings),
+        },
+        "blockers": blockers,
+        "warnings": warnings,
+        "noMaterialEditorSmoke": compact_smoke(no_material_report),
+        "resolveWriteability": compact_writeability(resolve_writeability_report),
+        "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
+        "outputs": {
+            "outputDir": str(output_dir),
+            "reportJson": str(output_dir / "editor_delivery_matrix_report.json"),
+            "reportMd": str(output_dir / "editor_delivery_matrix_report.md"),
+            "noMaterialSmokeDir": str(output_dir / "no_material_editor_smoke"),
+            "resolveWriteabilityDir": str(resolve_writeability_dir),
+            "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
+        },
+        "safety": {
+            "writesResolve": bool(args.apply_resolve_live_write),
+            "createsNewResolveProjectOnly": bool(args.apply_resolve_live_write),
+            "queuesRender": False,
+            "startsRender": False,
+            "launchesJianyingOrCapCut": False,
+            "assumesJianyingDirectApi": False,
+            "claimsJianyingTtsOrExport": False,
+            "downloadsExternalAssets": False,
+            "modifiesSourceFootage": False,
+            "modifiesSourceDrive": False,
+        },
+    }
+    write_json(output_dir / "editor_delivery_matrix_report.json", report)
+    write_markdown(output_dir / "editor_delivery_matrix_report.md", report)
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run the no-material editor delivery matrix.")
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--require-resolve-reachable", action="store_true")
+    parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument("--apply-resolve-live-write", action="store_true")
+    parser.add_argument("--resolve-project-name")
+    parser.add_argument("--resolve-timeline-name")
+    parser.add_argument("--duration-seconds", type=float, default=0.8)
+    parser.add_argument("--clip-seconds", type=float, default=0.45)
+    parser.add_argument("--clip-count", type=int, default=3)
+    parser.add_argument("--fps", type=float, default=30.0)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    report = build_report(args)
+    payload = report if args.json else {"status": report["status"], "summary": report["summary"], "blockers": report["blockers"], "warnings": report["warnings"]}
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 2 if report["status"] == "blocked" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
