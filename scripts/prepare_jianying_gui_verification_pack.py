@@ -247,6 +247,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "createdAt": datetime.now().isoformat(timespec="seconds"),
         "status": status,
         "summary": {
+            "installedAppRequired": bool(args.require_installed),
             "appInstalled": app_installed,
             "blockedByMissingApp": bool(args.require_installed and not app_installed),
             "handoffReady": handoff_ready,
@@ -254,6 +255,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "guiSmokeChecklistPrepared": gui_checklist_prepared,
             "readyForGuiOperator": ready_for_gui_operator,
             "readyForInstallThenGuiProof": ready_for_install_then_gui_proof,
+            "handoffOnlyNotGuiProof": True,
             "requiresRealGuiExport": True,
             "claimsJianyingTtsOrExport": False,
             "handoffDir": str(handoff_dir),

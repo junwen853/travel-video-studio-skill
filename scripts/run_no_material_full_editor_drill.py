@@ -304,6 +304,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     matrix_summary = matrix_report.get("summary") or {}
     release_summary = release_report.get("summary") or {}
     status = "blocked" if blockers else "passed_with_warnings" if warnings else "passed"
+    jianying_installed_required = bool(args.require_jianying)
+    jianying_missing_app_blocks_when_required = bool(
+        jianying_installed_required
+        and (
+            jianying_summary.get("blockedByMissingApp")
+            or jianying_pack_summary.get("blockedByMissingApp")
+        )
+    )
     report = {
         "createdAt": datetime.now().isoformat(timespec="seconds"),
         "status": status,
@@ -361,9 +369,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveRenderExportClaimsFinalRender": export_summary.get("claimsFinalRender"),
             "jianyingFocusedSmokeStatus": jianying_report.get("status"),
             "jianyingGuiVerificationPackStatus": jianying_pack_report.get("status"),
+            "jianyingInstalledRequired": jianying_installed_required,
             "jianyingInstalled": jianying_summary.get("appInstalled"),
             "jianyingBlockedByMissingApp": jianying_summary.get("blockedByMissingApp"),
+            "jianyingVerificationPackBlockedByMissingApp": jianying_pack_summary.get("blockedByMissingApp"),
+            "jianyingMissingAppBlocksWhenRequired": jianying_missing_app_blocks_when_required,
             "jianyingHandoffReady": jianying_summary.get("handoffReady"),
+            "jianyingHandoffOnlyNotGuiProof": not bool(jianying_summary.get("claimsJianyingTtsOrExport")),
             "jianyingTtsInputPrepared": jianying_summary.get("ttsInputPrepared"),
             "jianyingGuiSmokeChecklistPrepared": jianying_summary.get("guiSmokeChecklistPrepared"),
             "jianyingVerificationPackReadyForGuiOperator": jianying_pack_summary.get("readyForGuiOperator"),
@@ -448,7 +460,16 @@ def main() -> int:
     parser.add_argument("--skill-dir", default=str(Path(__file__).resolve().parents[1]))
     parser.add_argument("--expected-version")
     parser.add_argument("--require-resolve-reachable", action="store_true")
-    parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument(
+        "--require-jianying",
+        "--require-jianying-installed",
+        dest="require_jianying",
+        action="store_true",
+        help=(
+            "Require a locally installed Jianying/CapCut app. Without this flag, the no-material drill "
+            "may pass with handoff-ready warnings; with it, a missing app is a blocker."
+        ),
+    )
     parser.add_argument(
         "--apply-resolve-all",
         action="store_true",

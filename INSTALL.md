@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.177.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.177/travel-video-studio-skill-v0.1.177.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.177.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.178.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.178/travel-video-studio-skill-v0.1.178.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.178.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,14 +96,22 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.177 \
+  --expected-version v0.1.178 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.177 \
+  --expected-version v0.1.178 \
   --overwrite \
   --apply-resolve-all \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
+  --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
+  --expected-version v0.1.178 \
+  --overwrite \
+  --apply-resolve-all \
+  --require-jianying-installed \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
