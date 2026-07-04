@@ -13,6 +13,7 @@ from typing import Any
 
 import audit_resolve_writeability_state
 import run_no_material_editor_smoke
+import run_no_material_transition_smoothness_smoke
 import run_resolve_delivery_structure_smoke
 import run_resolve_live_write_smoke
 import run_resolve_render_readiness_smoke
@@ -121,6 +122,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             "## Outputs",
             "",
             f"- No-material smoke: `{report['outputs']['noMaterialSmokeDir']}`",
+            f"- Transition smoothness smoke: `{report['outputs']['transitionSmoothnessSmokeDir']}`",
             f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
             f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
             f"- Resolve delivery-structure smoke: `{report['outputs']['resolveDeliveryStructureDir']}`",
@@ -156,6 +158,17 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         json=True,
     )
     no_material_report = run_no_material_editor_smoke.build_report(no_material_args)
+
+    transition_smoothness_args = SimpleNamespace(
+        output_dir=str(output_dir / "transition_smoothness_smoke"),
+        overwrite=True,
+        max_motion_effect_ratio=0.35,
+        max_motion_intensity=2,
+        min_landing_hold_seconds=0.8,
+        min_bad_trap_blockers=6,
+        json=True,
+    )
+    transition_smoothness_report = run_no_material_transition_smoothness_smoke.build_report(transition_smoothness_args)
 
     resolve_writeability_report = audit_resolve_writeability_state.build_report()
     resolve_writeability_dir = output_dir / "resolve_writeability"
@@ -235,6 +248,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     elif status_has_warning(no_material_report.get("status"), no_material_report.get("warnings", [])):
         warnings.extend(f"no_material_editor_smoke: {item}" for item in no_material_report.get("warnings", []))
 
+    if status_is_blocked(transition_smoothness_report.get("status")):
+        blockers.extend(f"transition_smoothness_smoke: {item}" for item in transition_smoothness_report.get("blockers", []))
+    elif status_has_warning(transition_smoothness_report.get("status"), transition_smoothness_report.get("warnings", [])):
+        warnings.extend(f"transition_smoothness_smoke: {item}" for item in transition_smoothness_report.get("warnings", []))
+
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
         if (
@@ -289,6 +307,27 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "status": status,
         "summary": {
             "noMaterialEditorSmokeStatus": no_material_report.get("status"),
+            "transitionSmoothnessSmokeStatus": transition_smoothness_report.get("status"),
+            "goodTransitionRowsPassed": (transition_smoothness_report.get("summary") or {}).get("goodTransitionRowsPassed"),
+            "badTransitionTrapBlocked": (transition_smoothness_report.get("summary") or {}).get("badTransitionTrapBlocked"),
+            "badTransitionTrapBlockerCount": (transition_smoothness_report.get("summary") or {}).get("badTransitionTrapBlockerCount"),
+            "smoothImportantTransitionsHaveBridgeOrMatch": (transition_smoothness_report.get("summary") or {}).get(
+                "smoothImportantTransitionsHaveBridgeOrMatch"
+            ),
+            "motionAccentRarityPassed": (transition_smoothness_report.get("summary") or {}).get("motionAccentRarityPassed"),
+            "motionAccentBgmHitPassed": (transition_smoothness_report.get("summary") or {}).get("motionAccentBgmHitPassed"),
+            "motionAccentTitleSafePassed": (transition_smoothness_report.get("summary") or {}).get("motionAccentTitleSafePassed"),
+            "motionAccentLandingHoldPassed": (transition_smoothness_report.get("summary") or {}).get(
+                "motionAccentLandingHoldPassed"
+            ),
+            "noBackToBackMotionEffects": (transition_smoothness_report.get("summary") or {}).get("noBackToBackMotionEffects"),
+            "noTemplateEffectLanguage": (transition_smoothness_report.get("summary") or {}).get("noTemplateEffectLanguage"),
+            "requiresRealFootageForFinalSmoothness": (transition_smoothness_report.get("summary") or {}).get(
+                "requiresRealFootageForFinalSmoothness"
+            ),
+            "claimsFinalTransitionSmoothness": (transition_smoothness_report.get("summary") or {}).get(
+                "claimsFinalTransitionSmoothness"
+            ),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
@@ -429,6 +468,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "blockers": blockers,
         "warnings": warnings,
         "noMaterialEditorSmoke": compact_smoke(no_material_report),
+        "transitionSmoothnessSmoke": compact_smoke(transition_smoothness_report),
         "resolveWriteability": compact_writeability(resolve_writeability_report),
         "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
         "resolveDeliveryStructureSmoke": compact_structure_smoke(resolve_structure_report),
@@ -438,6 +478,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "reportJson": str(output_dir / "editor_delivery_matrix_report.json"),
             "reportMd": str(output_dir / "editor_delivery_matrix_report.md"),
             "noMaterialSmokeDir": str(output_dir / "no_material_editor_smoke"),
+            "transitionSmoothnessSmokeDir": str(output_dir / "transition_smoothness_smoke"),
             "resolveWriteabilityDir": str(resolve_writeability_dir),
             "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
             "resolveDeliveryStructureDir": str(output_dir / "resolve_delivery_structure_smoke"),
