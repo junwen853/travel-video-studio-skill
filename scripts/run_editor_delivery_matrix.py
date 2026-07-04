@@ -370,6 +370,27 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingFakeCompletedGuiProofPostExportAccepted": no_material_summary.get(
                 "jianyingFakeCompletedGuiProofPostExportAccepted"
             ),
+            "jianyingCurrentAuditBootstrapTrapStatus": no_material_summary.get(
+                "jianyingCurrentAuditBootstrapTrapStatus"
+            ),
+            "jianyingCurrentAuditBootstrapTrapBlocked": no_material_summary.get(
+                "jianyingCurrentAuditBootstrapTrapBlocked"
+            ),
+            "jianyingCurrentAuditBootstrapAcceptedByCurrentRun": no_material_summary.get(
+                "jianyingCurrentAuditBootstrapAcceptedByCurrentRun"
+            ),
+            "jianyingCurrentAuditBootstrapWillWrite": no_material_summary.get(
+                "jianyingCurrentAuditBootstrapWillWrite"
+            ),
+            "jianyingCurrentAuditBootstrapMatchesChecklist": no_material_summary.get(
+                "jianyingCurrentAuditBootstrapMatchesChecklist"
+            ),
+            "jianyingCurrentAuditBootstrapExportIsPreparedInput": no_material_summary.get(
+                "jianyingCurrentAuditBootstrapExportIsPreparedInput"
+            ),
+            "jianyingCurrentAuditBootstrapStateAccepted": no_material_summary.get(
+                "jianyingCurrentAuditBootstrapStateAccepted"
+            ),
             "jianyingExportOrigin": (no_material_report.get("summary") or {}).get("jianyingExportOrigin"),
             "jianyingExportCountsAsGuiProof": (no_material_report.get("summary") or {}).get("jianyingExportCountsAsGuiProof"),
             "jianyingGuiExportFileMatchesChecklist": (no_material_report.get("summary") or {}).get(

@@ -291,6 +291,117 @@ def build_fake_completed_gui_proof_trap(fixture_dir: Path, fixture_manifest: dic
     return readiness
 
 
+def build_current_audit_bootstrap_trap(
+    fixture_dir: Path,
+    fixture_manifest: dict[str, Any],
+    output_dir: Path,
+) -> dict[str, Any]:
+    fake_handoff_dir = output_dir / "jianying_current_audit_bootstrap_trap"
+    handoff_args = SimpleNamespace(
+        package_dir=None,
+        source_dir=str(fixture_dir / "source_media_read_only"),
+        subtitle_file=str(fixture_dir / "viewer_subtitles.srt"),
+        text_file=str(fixture_dir / "text_only_narration_export.txt"),
+        bgm_file=None,
+        output_dir=str(fake_handoff_dir),
+        overwrite=True,
+        json=True,
+    )
+    prepare_jianying_handoff_package.build_handoff(handoff_args)
+
+    fake_support_dir = output_dir / "jianying_current_audit_bootstrap_support"
+    fake_app_dir = fake_support_dir / "FakeCapCutCurrentAudit.app"
+    fake_executable = fake_app_dir / "Contents" / "MacOS" / "FakeCapCutCurrentAudit"
+    fake_executable.parent.mkdir(parents=True, exist_ok=True)
+    fake_executable.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_executable.chmod(0o755)
+
+    fake_state_json = fake_support_dir / "fake_state.json"
+    fake_state = {
+        "status": "passed",
+        "summary": {
+            "installed": True,
+            "appCount": 1,
+            "searchRoots": [str(fake_support_dir)],
+            "knownAppNames": ["FakeCapCutCurrentAudit.app"],
+            "readableMetadataCount": 0,
+            "executableAppCount": 1,
+        },
+        "applications": [
+            {
+                "path": str(fake_app_dir),
+                "name": "FakeCapCutCurrentAudit.app",
+                "info": {"exists": False, "path": str(fake_app_dir / "Contents" / "Info.plist")},
+                "matchedNameTokens": ["CapCut"],
+                "matchedBundleTokens": [],
+                "executablePath": str(fake_executable),
+                "executableExists": True,
+                "executableIsFile": True,
+            }
+        ],
+        "capabilities": {
+            "directApiAssumed": False,
+            "guiAutomationPossible": True,
+            "handoffPackageSupported": True,
+            "ttsRecommendedInApp": True,
+            "ttsVerified": False,
+            "exportVerified": False,
+        },
+    }
+    write_json(fake_state_json, fake_state)
+
+    fake_gui_export_path = str((fixture_manifest.get("videos") or [{}])[0].get("path") or "")
+    fake_gui_export_file = Path(fake_gui_export_path) if fake_gui_export_path else None
+    planned_audit_json = fake_handoff_dir / "jianying_tts_export_readiness_audit.json"
+    if planned_audit_json.exists():
+        planned_audit_json.unlink()
+
+    checklist_path = fake_handoff_dir / "gui_smoke_checklist.json"
+    checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    proof_fields = checklist.get("proofFieldsToFillAfterGui") if isinstance(checklist.get("proofFieldsToFillAfterGui"), dict) else {}
+    proof_fields.update(
+        {
+            "appPath": str(fake_app_dir),
+            "stateAuditJson": str(fake_state_json),
+            "importOrigin": "gui",
+            "importedFromHandoffDir": str(fake_handoff_dir),
+            "importedMediaCount": len(fixture_manifest.get("videos") or []),
+            "ttsScriptSource": str(fake_handoff_dir / "tts_import" / "tts_script.txt"),
+            "ttsVoicePreset": "current audit bootstrap trap voice",
+            "ttsGeneratedInApp": True,
+            "ttsAudioAuditioned": True,
+            "bgmImported": False,
+            "sourceMediaUntouched": True,
+            "exportFile": str(fake_gui_export_file) if fake_gui_export_file else None,
+            "exportOrigin": "gui",
+            "ffprobeVideoAccepted": True,
+            "ffprobeAudioAccepted": True,
+            "subtitleVisibilityChecked": True,
+            "postExportAuditJson": str(planned_audit_json),
+        }
+    )
+    checklist["status"] = "completed_gui_smoke"
+    checklist["proofStatus"] = "completed_gui_proof"
+    checklist["proofFieldsToFillAfterGui"] = proof_fields
+    checklist["guiProofPendingFields"] = []
+    write_json(checklist_path, checklist)
+
+    readiness = audit_jianying_tts_export_readiness.build_report(
+        fake_handoff_dir,
+        state_json=fake_state_json,
+        export_file=fake_gui_export_file if fake_gui_export_file and fake_gui_export_file.exists() else None,
+        export_origin="gui",
+        require_installed=False,
+        current_audit_json=planned_audit_json,
+    )
+    audit_jianying_tts_export_readiness.write_json(planned_audit_json, readiness)
+    audit_jianying_tts_export_readiness.write_markdown(
+        fake_handoff_dir / "jianying_tts_export_readiness_audit.md",
+        readiness,
+    )
+    return readiness
+
+
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
     lines = [
         "# No-Material Editor Smoke Test",
@@ -319,6 +430,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Editor audit: `{report['outputs']['editorAuditJson']}`",
             f"- Jianying handoff: `{report['outputs']['jianyingHandoffDir']}`",
             f"- Jianying fake completed GUI proof trap: `{report['outputs']['jianyingFakeCompletedGuiProofTrapDir']}`",
+            f"- Jianying current-audit bootstrap trap: `{report['outputs']['jianyingCurrentAuditBootstrapTrapDir']}`",
         ]
     )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -422,6 +534,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         require_installed=False,
     )
     jianying_fake_completed_gui_proof_readiness = build_fake_completed_gui_proof_trap(fixture_dir, fixture_manifest, output_dir)
+    jianying_current_audit_bootstrap_readiness = build_current_audit_bootstrap_trap(
+        fixture_dir,
+        fixture_manifest,
+        output_dir,
+    )
     tts_export_dir = output_dir / "jianying_tts_export_readiness"
     audit_jianying_tts_export_readiness.write_json(
         tts_export_dir / "jianying_tts_export_readiness_audit.json",
@@ -489,6 +606,47 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     if not fake_completed_gui_proof_blocked:
         blockers.append(
             "jianying_fake_completed_gui_proof_trap: fake state/app/post-export proof plus source-media export was not blocked"
+        )
+    current_audit_bootstrap_blocked = str(jianying_current_audit_bootstrap_readiness.get("status", "")).startswith("blocked")
+    current_audit_bootstrap_summary = jianying_current_audit_bootstrap_readiness.get("summary") or {}
+    current_audit_bootstrap_post_export = jianying_current_audit_bootstrap_readiness.get("postExportProofIdentity") or {}
+    current_audit_bootstrap_accepted = bool(
+        current_audit_bootstrap_post_export.get("acceptedByCurrentRun")
+        or current_audit_bootstrap_summary.get("postExportProofAcceptedByCurrentRun")
+    )
+    current_audit_bootstrap_will_write = bool(
+        current_audit_bootstrap_post_export.get("currentAuditJsonWillBeWritten")
+        or current_audit_bootstrap_summary.get("currentAuditJsonWillBeWritten")
+    )
+    current_audit_bootstrap_matches = bool(
+        current_audit_bootstrap_post_export.get("currentAuditJsonMatchesChecklist")
+        or current_audit_bootstrap_summary.get("currentAuditJsonMatchesChecklist")
+    )
+    current_audit_bootstrap_export_is_input = bool(current_audit_bootstrap_summary.get("exportFileIsPreparedInput"))
+    current_audit_bootstrap_state_accepted = bool(current_audit_bootstrap_summary.get("stateProofIdentityAccepted"))
+    if not current_audit_bootstrap_blocked:
+        blockers.append(
+            "jianying_current_audit_bootstrap_trap: fake app plus source-media export was not blocked"
+        )
+    if not current_audit_bootstrap_accepted:
+        blockers.append(
+            "jianying_current_audit_bootstrap_trap: planned current postExportAuditJson was not accepted by the current run"
+        )
+    if not current_audit_bootstrap_will_write:
+        blockers.append(
+            "jianying_current_audit_bootstrap_trap: currentAuditJsonWillBeWritten was not exposed"
+        )
+    if not current_audit_bootstrap_matches:
+        blockers.append(
+            "jianying_current_audit_bootstrap_trap: currentAuditJsonMatchesChecklist was not exposed"
+        )
+    if not current_audit_bootstrap_export_is_input:
+        blockers.append(
+            "jianying_current_audit_bootstrap_trap: source media masquerading as export was not detected"
+        )
+    if current_audit_bootstrap_state_accepted:
+        blockers.append(
+            "jianying_current_audit_bootstrap_trap: fake app identity was accepted"
         )
 
     jianying_state_summary = ((editor_report.get("jianyingState") or {}).get("summary") or {})
@@ -558,6 +716,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingFakeCompletedGuiProofPostExportAccepted": (
                 jianying_fake_completed_gui_proof_readiness.get("summary") or {}
             ).get("postExportProofIdentityAccepted"),
+            "jianyingCurrentAuditBootstrapTrapStatus": jianying_current_audit_bootstrap_readiness.get("status"),
+            "jianyingCurrentAuditBootstrapTrapBlocked": current_audit_bootstrap_blocked,
+            "jianyingCurrentAuditBootstrapAcceptedByCurrentRun": current_audit_bootstrap_accepted,
+            "jianyingCurrentAuditBootstrapWillWrite": current_audit_bootstrap_will_write,
+            "jianyingCurrentAuditBootstrapMatchesChecklist": current_audit_bootstrap_matches,
+            "jianyingCurrentAuditBootstrapExportIsPreparedInput": current_audit_bootstrap_export_is_input,
+            "jianyingCurrentAuditBootstrapStateAccepted": current_audit_bootstrap_state_accepted,
+            "jianyingCurrentAuditBootstrapBlockers": jianying_current_audit_bootstrap_readiness.get("blockers", []),
             "jianyingExportOrigin": (jianying_tts_export_readiness.get("summary") or {}).get("exportOrigin"),
             "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "exportCountsAsGuiProof"
@@ -654,6 +820,17 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "exportProbe": jianying_fake_completed_gui_proof_readiness.get("exportProbe"),
             "proofPathReport": jianying_fake_completed_gui_proof_readiness.get("proofPathReport"),
         },
+        "jianyingCurrentAuditBootstrapTrap": {
+            "status": jianying_current_audit_bootstrap_readiness.get("status"),
+            "summary": jianying_current_audit_bootstrap_readiness.get("summary"),
+            "warnings": jianying_current_audit_bootstrap_readiness.get("warnings", []),
+            "blockers": jianying_current_audit_bootstrap_readiness.get("blockers", []),
+            "stateProofIdentity": jianying_current_audit_bootstrap_readiness.get("stateProofIdentity"),
+            "exportInputIdentity": jianying_current_audit_bootstrap_readiness.get("exportInputIdentity"),
+            "postExportProofIdentity": jianying_current_audit_bootstrap_readiness.get("postExportProofIdentity"),
+            "exportProbe": jianying_current_audit_bootstrap_readiness.get("exportProbe"),
+            "proofPathReport": jianying_current_audit_bootstrap_readiness.get("proofPathReport"),
+        },
         "outputs": {
             "fixtureDir": str(fixture_dir),
             "fixtureManifest": str(fixture_dir / "benchmark_fixture_manifest.json"),
@@ -668,6 +845,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingHandoffContractJson": str(output_dir / "jianying_handoff" / "jianying_handoff_contract_audit.json"),
             "jianyingStaleManifestCopyTrapDir": str(stale_manifest_copy_dir),
             "jianyingFakeCompletedGuiProofTrapDir": str(output_dir / "jianying_fake_completed_gui_proof_trap"),
+            "jianyingCurrentAuditBootstrapTrapDir": str(output_dir / "jianying_current_audit_bootstrap_trap"),
             "jianyingTtsExportReadinessJson": str(tts_export_dir / "jianying_tts_export_readiness_audit.json"),
         },
         "safety": {
