@@ -19,6 +19,37 @@ import run_resolve_delivery_structure_smoke
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v"}
 
+QUALITY_PROFILES: dict[str, dict[str, Any]] = {
+    "quick-720": {
+        "timeline_fps": 30.0,
+        "timeline_width": 1280,
+        "timeline_height": 720,
+        "width": 1280,
+        "height": 720,
+        "fps": 30.0,
+        "video_quality": 20000,
+        "min_width": 1280,
+        "min_height": 720,
+        "min_fps": 24.0,
+        "min_video_quality": 20000,
+        "min_video_bitrate_mbps": 0.0,
+    },
+    "delivery-4k": {
+        "timeline_fps": 59.94,
+        "timeline_width": 3840,
+        "timeline_height": 2160,
+        "width": 3840,
+        "height": 2160,
+        "fps": 59.94,
+        "video_quality": 80000,
+        "min_width": 3840,
+        "min_height": 2160,
+        "min_fps": 59.0,
+        "min_video_quality": 80000,
+        "min_video_bitrate_mbps": 0.0,
+    },
+}
+
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -257,12 +288,17 @@ def verify_smoke_output(path: Path | None, package_dir: Path, args: argparse.Nam
     if video_stream:
         width = int(video_stream.get("width") or 0)
         height = int(video_stream.get("height") or 0)
+        bitrate_mbps = round(float(video_stream.get("bit_rate") or 0) / 1_000_000, 3)
         if width < args.min_width:
             blockers.append(f"Resolve render export width {width} is below {args.min_width}.")
         if height < args.min_height:
             blockers.append(f"Resolve render export height {height} is below {args.min_height}.")
         if fps is None or fps < args.min_fps:
             blockers.append(f"Resolve render export fps {fps} is below {args.min_fps}.")
+        if bitrate_mbps < args.min_video_bitrate_mbps:
+            blockers.append(
+                f"Resolve render export video bitrate {bitrate_mbps} Mbps is below {args.min_video_bitrate_mbps} Mbps."
+            )
     sample_frames: list[dict[str, Any]] = []
     if path.exists() and duration > 0:
         samples = sorted({0.1, max(0.1, min(duration - 0.1, duration / 2.0))})
@@ -451,6 +487,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     warnings: list[str] = []
     export_report: dict[str, Any] | None = None
     output_evidence: dict[str, Any] = {}
+    if args.video_quality < args.min_video_quality:
+        blockers.append(
+            f"Resolve render export VideoQuality {args.video_quality} is below {args.min_video_quality}."
+        )
     if not args.apply:
         warnings.append("render_export_smoke: dry-run only; add --apply to create a throwaway Resolve render and ffprobe it.")
     else:
@@ -476,10 +516,21 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "createdAt": datetime.now().isoformat(timespec="seconds"),
         "status": status if args.apply else ("ready_for_apply" if not blockers else "blocked"),
         "summary": {
+            "qualityProfile": args.quality_profile,
             "applyRequested": bool(args.apply),
             "structureStatus": structure_report.get("status"),
             "structureReadbackIdentityAccepted": (structure_report.get("summary") or {}).get("readbackIdentityAccepted"),
             "structureSourcePathsMatch": (structure_report.get("summary") or {}).get("readbackSourcePathsMatch"),
+            "requestedRenderWidth": int(args.width),
+            "requestedRenderHeight": int(args.height),
+            "requestedRenderFps": float(args.fps),
+            "renderVideoQuality": int(args.video_quality),
+            "minRenderWidth": int(args.min_width),
+            "minRenderHeight": int(args.min_height),
+            "minRenderFps": float(args.min_fps),
+            "minRenderVideoQuality": int(args.min_video_quality),
+            "minVideoBitrateMbps": float(args.min_video_bitrate_mbps),
+            "highQualityDeliveryProfile": args.quality_profile == "delivery-4k",
             "renderStarted": bool(export_report and export_report.get("started")),
             "renderCompleted": bool(export_report and export_report.get("completed")),
             "renderJobCountDelta": export_report.get("renderJobCountDelta") if export_report else None,
@@ -488,8 +539,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "outputWidth": (output_evidence.get("video") or {}).get("width"),
             "outputHeight": (output_evidence.get("video") or {}).get("height"),
             "outputFps": (output_evidence.get("video") or {}).get("frameRateValue"),
+            "outputBitrateMbps": (output_evidence.get("video") or {}).get("bitrateMbps"),
             "outputHasAudio": bool((output_evidence.get("audio") or {}).get("codec")),
             "sampleFrameCount": len(output_evidence.get("sampleFrames") or []),
+            "claimsFinalRender": False,
             "blockers": len(blockers),
             "warnings": len(warnings),
         },
@@ -507,6 +560,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "qualityCaveats": [
             "This smoke proves Resolve can render a synthetic throwaway timeline; it is not real trip, route, style, subtitle-visibility, or BGM-quality proof.",
             "The synthetic project may queue/start exactly one render job only when --apply is supplied.",
+            "Synthetic output bitrate can differ from requested VideoQuality because short simple footage compresses differently; final delivery still needs verify_render_delivery.py bitrate checks.",
             "Final travel delivery still requires package gates, approved media/assets, Resolve readback, render verification, and full final QA.",
         ],
         "outputs": {
@@ -535,23 +589,36 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     return report
 
 
+def apply_quality_profile(args: argparse.Namespace) -> None:
+    profile = QUALITY_PROFILES[args.quality_profile]
+    for field, value in profile.items():
+        if getattr(args, field) is None:
+            setattr(args, field, value)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run a synthetic DaVinci Resolve render/export smoke.")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--apply", action="store_true", help="Create a throwaway Resolve project, queue/start one short render, and verify the output.")
+    parser.add_argument(
+        "--quality-profile",
+        choices=sorted(QUALITY_PROFILES),
+        default="quick-720",
+        help="Render/export preset. Use delivery-4k to prove a short high-quality 4K/59.94/high-VideoQuality export path.",
+    )
     parser.add_argument("--resolve-project-name")
     parser.add_argument("--resolve-timeline-name")
     parser.add_argument("--duration-seconds", type=float, default=0.8)
     parser.add_argument("--clip-seconds", type=float, default=0.45)
     parser.add_argument("--clip-count", type=int, default=3)
-    parser.add_argument("--timeline-fps", type=float, default=30.0)
-    parser.add_argument("--timeline-width", type=int, default=1280)
-    parser.add_argument("--timeline-height", type=int, default=720)
-    parser.add_argument("--width", type=int, default=1280)
-    parser.add_argument("--height", type=int, default=720)
-    parser.add_argument("--fps", type=float, default=30.0)
-    parser.add_argument("--video-quality", type=int, default=20000)
+    parser.add_argument("--timeline-fps", type=float)
+    parser.add_argument("--timeline-width", type=int)
+    parser.add_argument("--timeline-height", type=int)
+    parser.add_argument("--width", type=int)
+    parser.add_argument("--height", type=int)
+    parser.add_argument("--fps", type=float)
+    parser.add_argument("--video-quality", type=int)
     parser.add_argument("--format", dest="render_format", default="mp4")
     parser.add_argument("--codec", default="H.264")
     parser.add_argument("--custom-name")
@@ -560,11 +627,14 @@ def main() -> int:
     parser.add_argument("--interactive", action="store_true")
     parser.add_argument("--min-duration-seconds", type=float, default=0.8)
     parser.add_argument("--min-size-mb", type=float, default=0.02)
-    parser.add_argument("--min-width", type=int, default=1280)
-    parser.add_argument("--min-height", type=int, default=720)
-    parser.add_argument("--min-fps", type=float, default=24.0)
+    parser.add_argument("--min-width", type=int)
+    parser.add_argument("--min-height", type=int)
+    parser.add_argument("--min-fps", type=float)
+    parser.add_argument("--min-video-quality", type=int)
+    parser.add_argument("--min-video-bitrate-mbps", type=float)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
+    apply_quality_profile(args)
 
     report = build_report(args)
     payload = report if args.json else {"status": report["status"], "summary": report["summary"], "blockers": report["blockers"], "warnings": report["warnings"]}

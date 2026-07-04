@@ -30,7 +30,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render; the apply path now requires the nested V1/V3/A3 structure prerequisite to have accepted identity and `sourcePathsMatch` proof before render settings are trusted.
-- Runs an explicit no-material DaVinci render-export smoke that can queue/start one short synthetic Resolve render only with `--apply`, then ffprobe the output and sample frames while reporting `renderStarted`, `renderCompleted`, and `claimsFinalRender=false`.
+- Runs an explicit no-material DaVinci render-export smoke that can queue/start one short synthetic Resolve render only with `--apply`, then ffprobe the output and sample frames while reporting `qualityProfile`, `renderStarted`, `renderCompleted`, `renderVideoQuality`, output resolution/FPS/bitrate, and `claimsFinalRender=false`; use `--quality-profile delivery-4k` to prove a short 3840x2160/59.94/high-VideoQuality export path.
 - Runs story-style, reference-alignment, director-intent, route-texture, stock/aerial closure, and director-polish gates inside the safe workflow so a technically valid but AI-looking draft blocks before handoff.
 - Treats every `blocked*` audit status as a safe-workflow blocker, so transition/watchability gates with specific names cannot disappear from the top-level repair list.
 - Plans BGM, BGM phrase cues, subtitles, city/aerial establishing shots, chapter titles, transitions, typography, visual bridge material, and restrained effect-motion candidates with final application proof.
@@ -122,9 +122,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.170.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.170/travel-video-studio-skill-v0.1.170.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.170.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.171.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.171/travel-video-studio-skill-v0.1.171.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.171.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -215,6 +215,19 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_export_sm
 ```
 
 This smoke must report `renderStarted=true`, `renderCompleted=true`, a ffprobe-readable output with audio, nonblank sample frames, and `claimsFinalRender=false`. It does not prove route, subtitle visibility, BGM quality, or viewer-quality delivery.
+
+To prove the high-quality Resolve export path, run the same smoke with the delivery profile:
+
+```bash
+python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_export_smoke.py \
+  --output-dir /tmp/travel-video-studio-resolve-render-export-4k \
+  --overwrite \
+  --apply \
+  --quality-profile delivery-4k \
+  --json
+```
+
+This profile must report `qualityProfile=delivery-4k`, `renderVideoQuality>=80000`, output width/height at least 3840x2160, output FPS at least 59, and `claimsFinalRender=false`.
 
 Do not run Resolve `--apply` smoke tests in parallel. Resolve scripting is stateful; the smoke reports include `readbackIdentityProof` with `sourcePathsMatch` to block stale or cross-read timeline evidence.
 
@@ -451,7 +464,7 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.170 \
+  --expected-version v0.1.171 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
