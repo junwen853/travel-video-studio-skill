@@ -315,7 +315,35 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveReachable": matrix_summary.get("resolveReachable"),
             "resolveWriteabilityStatus": matrix_summary.get("resolveWriteabilityStatus"),
+            "resolveLiveWriteStatus": matrix_summary.get("resolveLiveWriteStatus"),
+            "resolveLiveWriteApplied": matrix_summary.get("resolveLiveWriteApplied"),
+            "resolveLiveWriteReadbackIdentityAccepted": matrix_summary.get(
+                "resolveLiveWriteReadbackIdentityAccepted"
+            ),
+            "resolveLiveWriteReadbackSourcePathsMatch": matrix_summary.get(
+                "resolveLiveWriteReadbackSourcePathsMatch"
+            ),
+            "resolveDeliveryStructureStatus": matrix_summary.get("resolveDeliveryStructureStatus"),
+            "resolveDeliveryStructureApplied": matrix_summary.get("resolveDeliveryStructureApplied"),
+            "resolveDeliveryStructureReadbackIdentityAccepted": matrix_summary.get(
+                "resolveDeliveryStructureReadbackIdentityAccepted"
+            ),
+            "resolveDeliveryStructureReadbackSourcePathsMatch": matrix_summary.get(
+                "resolveDeliveryStructureReadbackSourcePathsMatch"
+            ),
             "resolveRenderReadinessStatus": matrix_summary.get("resolveRenderReadinessStatus"),
+            "resolveRenderSettingsApplied": matrix_summary.get("resolveRenderSettingsApplied"),
+            "resolveSetRenderSettingsAccepted": matrix_summary.get("resolveSetRenderSettingsAccepted"),
+            "resolveRenderJobCountDelta": matrix_summary.get("resolveRenderJobCountDelta"),
+            "resolveRenderStructurePrerequisiteReadbackIdentityAccepted": matrix_summary.get(
+                "resolveRenderStructurePrerequisiteReadbackIdentityAccepted"
+            ),
+            "resolveRenderStructurePrerequisiteSourcePathsMatch": matrix_summary.get(
+                "resolveRenderStructurePrerequisiteSourcePathsMatch"
+            ),
+            "resolveFullRenderSettingsReadbackAvailable": matrix_summary.get(
+                "resolveFullRenderSettingsReadbackAvailable"
+            ),
             "resolveRenderReadinessWidth": matrix_summary.get("resolveRenderWidth"),
             "resolveRenderReadinessHeight": matrix_summary.get("resolveRenderHeight"),
             "resolveRenderReadinessFps": matrix_summary.get("resolveRenderFps"),
