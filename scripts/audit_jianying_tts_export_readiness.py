@@ -158,13 +158,24 @@ GUI_PATH_PROOF_FIELDS = [
 ]
 
 
-def proof_path_report(proof_fields: dict[str, Any], handoff_dir: Path | None) -> dict[str, Any]:
+def proof_path_report(
+    proof_fields: dict[str, Any],
+    handoff_dir: Path | None,
+    current_audit_json: Path | None = None,
+) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     missing_or_invalid: list[str] = []
     mismatched_handoff_fields: list[str] = []
+    current_audit_path = current_audit_json.expanduser().resolve() if current_audit_json else None
     for field in GUI_PATH_PROOF_FIELDS:
         path = resolve_proof_path(proof_fields.get(field), handoff_dir)
-        exists = bool(path and path.exists())
+        will_be_written_by_current_audit = bool(
+            field == "postExportAuditJson"
+            and path
+            and current_audit_path
+            and path == current_audit_path
+        )
+        exists = bool(path and (path.exists() or will_be_written_by_current_audit))
         is_handoff_field = field == "importedFromHandoffDir"
         handoff_matches = True
         if is_handoff_field and path and handoff_dir:
@@ -174,6 +185,7 @@ def proof_path_report(proof_fields: dict[str, Any], handoff_dir: Path | None) ->
             "value": proof_fields.get(field),
             "resolvedPath": str(path) if path else None,
             "exists": exists,
+            "willBeWrittenByCurrentAudit": will_be_written_by_current_audit,
             "handoffMatches": handoff_matches,
         }
         rows.append(row)
@@ -331,17 +343,24 @@ def post_export_audit_identity_report(
     export_probe: dict[str, Any],
     proof_fields: dict[str, Any],
     handoff_dir: Path | None,
+    current_audit_json: Path | None = None,
 ) -> dict[str, Any]:
     proof_path = resolve_proof_path(proof_fields.get("postExportAuditJson"), handoff_dir)
+    current_audit_path = current_audit_json.expanduser().resolve() if current_audit_json else None
     post_export = load_json(proof_path) if proof_path else {}
     summary = post_export.get("summary") if isinstance(post_export.get("summary"), dict) else {}
     gui_contract = post_export.get("guiSmokeContract") if isinstance(post_export.get("guiSmokeContract"), dict) else {}
     post_probe = post_export.get("exportProbe") if isinstance(post_export.get("exportProbe"), dict) else {}
     export_path = resolve_proof_path(export_probe.get("path"), None)
+    checklist_export_path = resolve_proof_path(proof_fields.get("exportFile"), handoff_dir)
     post_probe_path = resolve_proof_path(post_probe.get("path"), None)
     contract_export_identity = gui_contract.get("exportIdentity") if isinstance(gui_contract.get("exportIdentity"), dict) else {}
     contract_export_path = resolve_proof_path(contract_export_identity.get("exportProbePath"), None)
-    accepted = bool(
+    export_video_readable = bool(export_probe.get("videoStreams")) and float(export_probe.get("durationSeconds") or 0) > 0
+    export_audio_detected = bool(export_probe.get("audioStreams"))
+    current_audit_json_matches_checklist = bool(proof_path and current_audit_path and proof_path == current_audit_path)
+    current_export_matches_checklist = bool(export_path and checklist_export_path and export_path == checklist_export_path)
+    accepted_by_prior_report = bool(
         proof_path
         and proof_path.exists()
         and post_export
@@ -360,12 +379,32 @@ def post_export_audit_identity_report(
         and gui_contract.get("contractType") == "jianying-capcut-gui-tts-export-smoke"
         and contract_export_path == export_path
     )
+    accepted_by_current_run = bool(
+        current_audit_json_matches_checklist
+        and export_probe.get("provided")
+        and export_probe.get("exists")
+        and export_probe.get("origin") == "gui"
+        and export_probe.get("countsAsGuiExportProof")
+        and current_export_matches_checklist
+        and export_video_readable
+        and export_audio_detected
+    )
+    accepted = accepted_by_prior_report or accepted_by_current_run
     return {
         "accepted": accepted,
+        "acceptedByPriorReport": accepted_by_prior_report,
+        "acceptedByCurrentRun": accepted_by_current_run,
         "postExportAuditJson": str(proof_path) if proof_path else None,
+        "currentAuditJson": str(current_audit_path) if current_audit_path else None,
+        "currentAuditJsonMatchesChecklist": current_audit_json_matches_checklist,
+        "currentAuditJsonWillBeWritten": bool(current_audit_path and current_audit_json_matches_checklist),
         "postExportAuditLoaded": bool(post_export),
         "postExportStatus": post_export.get("status"),
         "exportPath": str(export_path) if export_path else None,
+        "checklistExportFile": str(checklist_export_path) if checklist_export_path else None,
+        "currentExportMatchesChecklist": current_export_matches_checklist,
+        "currentExportVideoReadable": export_video_readable,
+        "currentExportAudioDetected": export_audio_detected,
         "postExportProbePath": str(post_probe_path) if post_probe_path else None,
         "postExportProbeMatchesCurrentExport": bool(post_probe_path and export_path and post_probe_path == export_path),
         "contractType": gui_contract.get("contractType"),
@@ -406,6 +445,7 @@ def build_gui_contract(
     export_probe: dict[str, Any],
     handoff_dir: Path | None,
     state_json: Path | None = None,
+    current_audit_json: Path | None = None,
 ) -> dict[str, Any]:
     handoff_summary = handoff.get("summary") if isinstance(handoff.get("summary"), dict) else {}
     handoff_capabilities = handoff.get("capabilities") if isinstance(handoff.get("capabilities"), dict) else {}
@@ -414,10 +454,10 @@ def build_gui_contract(
     missing_required_gui_proof_fields = handoff_gui_proof_contract.get("missingRequiredFields")
     proof_fields = handoff_gui_proof_contract.get("proofFields") if isinstance(handoff_gui_proof_contract.get("proofFields"), dict) else {}
     export_identity = export_file_matches_gui_checklist(export_probe, proof_fields, handoff_dir)
-    paths = proof_path_report(proof_fields, handoff_dir)
+    paths = proof_path_report(proof_fields, handoff_dir, current_audit_json)
     state_identity = state_app_identity_report(state, state_json, proof_fields, handoff_dir)
     export_input_identity = handoff_input_identity_report(export_probe, handoff_dir)
-    post_export_identity = post_export_audit_identity_report(export_probe, proof_fields, handoff_dir)
+    post_export_identity = post_export_audit_identity_report(export_probe, proof_fields, handoff_dir, current_audit_json)
     return {
         "contractType": "jianying-capcut-gui-tts-export-smoke",
         "appInstalled": bool((state.get("summary") or {}).get("installed")),
@@ -471,6 +511,7 @@ def build_report(
     export_file: Path | None = None,
     export_origin: str = "unknown",
     require_installed: bool = False,
+    current_audit_json: Path | None = None,
 ) -> dict[str, Any]:
     state = load_json(state_json) if state_json else audit_jianying_capcut_state.build_report(require_installed=False)
     handoff = audit_jianying_handoff_contract.build_report(handoff_dir) if handoff_dir else {}
@@ -505,10 +546,10 @@ def build_report(
     export_identity = export_file_matches_gui_checklist(export_probe, gui_proof_fields, handoff_dir)
     export_file_matches_checklist = bool(export_identity["matches"])
     proof_status = handoff_gui_proof_contract.get("proofStatus")
-    proof_paths = proof_path_report(gui_proof_fields, handoff_dir)
+    proof_paths = proof_path_report(gui_proof_fields, handoff_dir, current_audit_json)
     state_identity = state_app_identity_report(state, state_json, gui_proof_fields, handoff_dir)
     export_input_identity = handoff_input_identity_report(export_probe, handoff_dir)
-    post_export_identity = post_export_audit_identity_report(export_probe, gui_proof_fields, handoff_dir)
+    post_export_identity = post_export_audit_identity_report(export_probe, gui_proof_fields, handoff_dir, current_audit_json)
     gui_proof_status_completed = proof_status == "completed_gui_proof"
     gui_proof_paths_accepted = bool(
         proof_paths["allRequiredPathsExist"] and proof_paths["handoffPathMatches"]
@@ -592,7 +633,7 @@ def build_report(
             "proofPathReport": proof_paths,
         },
         warning=not export_counts_as_gui_proof,
-        detail="Proof paths such as appPath, stateAuditJson, ttsScriptSource, exportFile, and postExportAuditJson must exist and importedFromHandoffDir must match the audited handoff folder.",
+        detail="Proof paths such as appPath, stateAuditJson, ttsScriptSource, and exportFile must exist; postExportAuditJson may either exist already or match the current --output-dir audit JSON that this run will write.",
     )
     add_check(
         checks,
@@ -670,7 +711,7 @@ def build_report(
             "postExportProofIdentity": post_export_identity,
         },
         warning=not export_counts_as_gui_proof,
-        detail="postExportAuditJson must be a passed readiness audit for the same handoff and exact GUI export path.",
+        detail="postExportAuditJson must be either a passed readiness audit for the same handoff/export or the current --output-dir audit JSON that this GUI-export run is about to write.",
     )
     add_check(
         checks,
@@ -733,6 +774,9 @@ def build_report(
             "exportFileMatchesChecklist": export_file_matches_checklist,
             "exportFileIsPreparedInput": export_input_identity.get("exportFileIsPreparedInput"),
             "postExportProofIdentityAccepted": post_export_identity.get("accepted"),
+            "postExportProofAcceptedByCurrentRun": post_export_identity.get("acceptedByCurrentRun"),
+            "currentAuditJsonWillBeWritten": post_export_identity.get("currentAuditJsonWillBeWritten"),
+            "currentAuditJsonMatchesChecklist": post_export_identity.get("currentAuditJsonMatchesChecklist"),
             "guiExportVideoProofAccepted": export_video_ok,
             "guiExportAudioProofAccepted": export_audio_ok,
             "passed": sum(1 for check in checks if check["status"] == "passed"),
@@ -759,7 +803,7 @@ def build_report(
         "stateProofIdentity": state_identity,
         "exportInputIdentity": export_input_identity,
         "postExportProofIdentity": post_export_identity,
-        "guiSmokeContract": build_gui_contract(state, handoff, export_probe, handoff_dir, state_json),
+        "guiSmokeContract": build_gui_contract(state, handoff, export_probe, handoff_dir, state_json, current_audit_json),
         "safety": {
             "launchesJianyingOrCapCut": False,
             "writesEditorProject": False,
@@ -811,15 +855,17 @@ def main() -> int:
     parser.add_argument("--require-installed", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
+    output_dir = Path(args.output_dir).expanduser().resolve() if args.output_dir else None
+    current_audit_json = output_dir / "jianying_tts_export_readiness_audit.json" if output_dir else None
     report = build_report(
         Path(args.handoff_dir).expanduser().resolve() if args.handoff_dir else None,
         state_json=Path(args.state_json).expanduser().resolve() if args.state_json else None,
         export_file=Path(args.export_file).expanduser().resolve() if args.export_file else None,
         export_origin=args.export_origin,
         require_installed=args.require_installed,
+        current_audit_json=current_audit_json,
     )
-    if args.output_dir:
-        output_dir = Path(args.output_dir).expanduser().resolve()
+    if output_dir:
         write_json(output_dir / "jianying_tts_export_readiness_audit.json", report)
         write_markdown(output_dir / "jianying_tts_export_readiness_audit.md", report)
     payload = report if args.json else {"status": report["status"], "summary": report["summary"], "blockers": report["blockers"], "warnings": report["warnings"]}
