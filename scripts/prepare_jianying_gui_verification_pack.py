@@ -87,8 +87,14 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
         "2. Import media from the handoff `media/` folder.",
         "3. Import the SRT or paste `tts_import/tts_script.txt` into in-app TTS.",
         "4. Generate in-app TTS, audition it, import approved BGM if available, then export a short proof MP4.",
-        "5. Fill `gui_smoke_checklist.json` proof fields for app path, state audit JSON, imported media count, TTS voice, export file, ffprobe checks, and post-export audit JSON.",
+        "5. Prefer `fill_jianying_gui_proof_fields.py` to fill `gui_smoke_checklist.json` proof fields; it blocks if app/state/export/handoff identity does not match.",
         "6. Run the post-export audit command below with the GUI-exported MP4.",
+        "",
+        "Proof-field filler template:",
+        "",
+        "```bash",
+        commands["guiProofFillerCommandTemplate"],
+        "```",
         "",
         "```bash",
         commands["postExportShellUsage"],
@@ -176,6 +182,17 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         f"--output-dir {shell_quote(str(post_export_dir))} "
         "--overwrite --json"
     )
+    gui_proof_filler_command = (
+        f"python3 {shell_quote(str(skill_dir / 'scripts' / 'fill_jianying_gui_proof_fields.py'))} "
+        f"--handoff-dir {shell_quote(str(handoff_dir))} "
+        f"--state-json {shell_quote(str(state_audit_json))} "
+        "--app-path '/Applications/CapCut.app' "
+        f"--export-file {shell_quote(placeholder_export)} "
+        "--tts-voice-preset '<voice-name-used-in-jianying>' "
+        "--tts-generated-in-app --tts-audio-auditioned --source-media-untouched --subtitle-visibility-checked "
+        f"--post-export-output-dir {shell_quote(str(post_export_dir))} "
+        "--apply --json"
+    )
 
     blockers: list[str] = []
     warnings: list[str] = []
@@ -222,6 +239,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "stateAuditJson": str(state_audit_json),
         "postExportFocusedSmokeDir": str(post_export_dir),
         "postExportScript": str(post_export_script),
+        "guiProofFillerCommandTemplate": gui_proof_filler_command,
         "postExportShellUsage": f"{shell_quote(str(post_export_script))} {shell_quote(placeholder_export)}",
         "postExportFocusedSmokeCommand": post_export_command,
     }
@@ -244,6 +262,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "ttsScriptTxt": commands["ttsScriptTxt"],
             "guiChecklistJson": str(checklist_json),
             "guiProofPendingFields": proof_pending_fields(checklist),
+            "guiProofFillerAvailable": (skill_dir / "scripts" / "fill_jianying_gui_proof_fields.py").exists(),
             "postExportScript": str(post_export_script),
             "focusedSmokeStatus": focused_report.get("status"),
             "warnings": len(warnings),

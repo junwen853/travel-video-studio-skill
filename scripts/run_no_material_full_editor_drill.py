@@ -14,6 +14,7 @@ from typing import Any
 import run_editor_delivery_matrix
 import run_jianying_gui_tts_export_smoke
 import prepare_jianying_gui_verification_pack
+import fill_jianying_gui_proof_fields
 import run_resolve_render_export_smoke
 import run_skill_release_audit
 
@@ -21,6 +22,33 @@ import run_skill_release_audit
 def write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def load_json(path: Path | None) -> dict[str, Any]:
+    if not path or not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def first_handoff_media(handoff_dir: Path) -> Path | None:
+    manifest = load_json(handoff_dir / "jianying_handoff_manifest.json")
+    files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+    media_rows = files.get("media") if isinstance(files.get("media"), list) else []
+    for row in media_rows:
+        if not isinstance(row, dict) or not row.get("path"):
+            continue
+        path = Path(str(row["path"])).expanduser().resolve()
+        if path.exists():
+            return path
+    media_dir = handoff_dir / "media"
+    for path in sorted(media_dir.rglob("*")) if media_dir.exists() else []:
+        if path.is_file():
+            return path.resolve()
+    return None
 
 
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
@@ -50,6 +78,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Editor delivery matrix: `{report['outputs']['editorDeliveryMatrixJson']}`",
             f"- Jianying/CapCut focused smoke: `{report['outputs']['jianyingGuiTtsExportSmokeJson']}`",
             f"- Jianying/CapCut GUI verification pack: `{report['outputs']['jianyingGuiVerificationPackJson']}`",
+            f"- Jianying/CapCut proof filler trap: `{report['outputs']['jianyingGuiProofFillerJson']}`",
             f"- Resolve render export smoke: `{report['outputs']['resolveRenderExportSmokeJson']}`",
         ]
     )
@@ -204,6 +233,35 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     )
     jianying_pack_report = prepare_jianying_gui_verification_pack.build_report(jianying_pack_args)
 
+    jianying_pack_outputs = jianying_pack_report.get("outputs") if isinstance(jianying_pack_report.get("outputs"), dict) else {}
+    jianying_pack_commands = jianying_pack_report.get("commands") if isinstance(jianying_pack_report.get("commands"), dict) else {}
+    proof_handoff_dir = Path(str(jianying_pack_outputs.get("handoffDir") or output_dir / "missing_handoff")).expanduser().resolve()
+    proof_state_json = Path(str(jianying_pack_commands.get("stateAuditJson") or proof_handoff_dir / "missing_state.json")).expanduser().resolve()
+    fake_gui_export = first_handoff_media(proof_handoff_dir) or proof_handoff_dir / "media" / "missing_input_media.mp4"
+    proof_filler_args = SimpleNamespace(
+        output_dir=str(output_dir / "jianying_gui_proof_filler_trap"),
+        overwrite=True,
+        skill_dir=str(skill_dir),
+        handoff_dir=str(proof_handoff_dir),
+        state_json=str(proof_state_json),
+        app_path="/Applications/CapCut.app",
+        export_file=str(fake_gui_export),
+        tts_voice_preset="trap-voice",
+        tts_script_source=None,
+        imported_media_count=None,
+        bgm_imported=False,
+        tts_generated_in_app=True,
+        tts_audio_auditioned=True,
+        source_media_untouched=True,
+        subtitle_visibility_checked=True,
+        post_export_output_dir=None,
+        post_export_audit_json=None,
+        apply=True,
+        run_post_export_audit=False,
+        json=True,
+    )
+    proof_filler_report = fill_jianying_gui_proof_fields.build_report(proof_filler_args)
+
     export_args = resolve_export_args(args, output_dir)
     resolve_export_report = run_resolve_render_export_smoke.build_report(export_args)
 
@@ -229,6 +287,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             )
         elif status_has_warning(report):
             warnings.extend(f"{prefix}: {item}" for item in report.get("warnings", []))
+
+    proof_filler_summary = proof_filler_report.get("summary") if isinstance(proof_filler_report.get("summary"), dict) else {}
+    if not status_is_blocked(proof_filler_report):
+        blockers.append("jianying_gui_proof_filler_trap: source/handoff input media or fake app proof was not blocked.")
 
     export_summary = resolve_export_report.get("summary") or {}
     jianying_summary = jianying_report.get("summary") or {}
@@ -274,6 +336,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "readyForInstallThenGuiProof"
             ),
             "jianyingVerificationPackPostExportScript": jianying_pack_summary.get("postExportScript"),
+            "jianyingGuiProofFillerTrapStatus": proof_filler_report.get("status"),
+            "jianyingGuiProofFillerTrapBlocked": status_is_blocked(proof_filler_report),
+            "jianyingGuiProofFillerTrapExportFileIsPreparedInput": proof_filler_summary.get("exportFileIsPreparedInput"),
+            "jianyingGuiProofFillerTrapApplied": proof_filler_summary.get("applied"),
             "jianyingClaimsTtsOrExport": jianying_summary.get("claimsJianyingTtsOrExport"),
             "jianyingExportCountsAsGuiProof": jianying_summary.get("exportCountsAsGuiProof"),
             "audienceCaptionBadProbeBlocked": matrix_summary.get("audienceCaptionBadProbeBlocked"),
@@ -288,6 +354,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "editorDeliveryMatrix": compact_report(matrix_report),
         "jianyingGuiTtsExportSmoke": compact_report(jianying_report),
         "jianyingGuiVerificationPack": compact_report(jianying_pack_report),
+        "jianyingGuiProofFillerTrap": compact_report(proof_filler_report),
         "resolveRenderExportSmoke": compact_report(resolve_export_report),
         "outputs": {
             "outputDir": str(output_dir),
@@ -300,6 +367,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             ),
             "jianyingGuiVerificationPackJson": str(
                 output_dir / "jianying_gui_verification_pack" / "jianying_gui_verification_pack_report.json"
+            ),
+            "jianyingGuiProofFillerJson": str(
+                output_dir / "jianying_gui_proof_filler_trap" / "jianying_gui_proof_field_filler_report.json"
             ),
             "resolveRenderExportSmokeJson": str(
                 output_dir / "resolve_render_export_smoke" / "resolve_render_export_smoke_report.json"

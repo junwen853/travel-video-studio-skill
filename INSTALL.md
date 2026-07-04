@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.174.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.174/travel-video-studio-skill-v0.1.174.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.174.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.175.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.175/travel-video-studio-skill-v0.1.175.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.175.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,12 +96,12 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.174 \
+  --expected-version v0.1.175 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.174 \
+  --expected-version v0.1.175 \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
@@ -188,6 +188,7 @@ test -f ~/.codex/skills/travel-video-studio/scripts/audit_jianying_handoff_contr
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_jianying_tts_export_readiness.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_jianying_gui_tts_export_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_gui_verification_pack.py
+test -f ~/.codex/skills/travel-video-studio/scripts/fill_jianying_gui_proof_fields.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py
@@ -274,7 +275,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/check_project_state.py \
   --project-dir "$VIDEO_CLAW_STUDIO_DIR"
 ```
 
-The handoff package includes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md` for the GUI operator to fill during real import, in-app TTS, and export testing. The no-material smoke, matrix, and focused Jianying smoke expose `readyForGuiTtsExportSmoke`, `blockedByMissingApp`, `claimsJianyingTtsOrExport`, `audienceCaptionBadProbeBlocked`, `bgmHumTrapBlocked`, `bgmHumTrapRejectedAsHumTone`, `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof-path checks including `postExportAuditJson`, `appPathMatchesStateApplication`, `postExportProofIdentity`, `currentAuditJsonWillBeWritten`, `currentAuditJsonMatchesChecklist`, `acceptedByCurrentRun`, `exportFileMatchesChecklist`, `exportFileIsPreparedInput`, `jianyingCurrentAuditBootstrapTrapBlocked`, `jianyingCurrentAuditBootstrapAcceptedByCurrentRun`, package-local checklist binding, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, and a current-audit bootstrap trap; pending fields must be empty, proof paths must exist or `postExportAuditJson` must match the current `--output-dir/jianying_tts_export_readiness_audit.json`, the app path must match a recognized state audit app, the manifest checklist path must match the current handoff folder, clean viewer-facing subtitles/TXT must pass through `audit_audience_caption_contract.py`, the bad-caption fixture must block, the procedural sine-hum BGM fixture must block through `audit_bgm_musicality_contract.py`, and the supplied export must match the checklist `exportFile` while not being source/handoff input media before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, set checklist `postExportAuditJson` to the planned output file and rerun `run_jianying_gui_tts_export_smoke.py` or `audit_jianying_tts_export_readiness.py` with `--export-file <mp4> --export-origin gui --output-dir <audit-dir>`; the first valid run may pass through `acceptedByCurrentRun` and then writes the durable audit JSON for later reuse. Do not use `--export-origin gui` for a synthetic fixture, Resolve export, arbitrary MP4, copied handoff with stale manifest paths, fake completed GUI proof, editor-facing captions, hum-like placeholder BGM, source/handoff input media, or without an export file.
+The handoff package includes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md` for the GUI operator to fill during real import, in-app TTS, and export testing. Prefer `fill_jianying_gui_proof_fields.py --apply` after the real GUI export instead of manually editing the checklist. The no-material smoke, matrix, and focused Jianying smoke expose `readyForGuiTtsExportSmoke`, `blockedByMissingApp`, `claimsJianyingTtsOrExport`, `audienceCaptionBadProbeBlocked`, `bgmHumTrapBlocked`, `bgmHumTrapRejectedAsHumTone`, `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof-path checks including `postExportAuditJson`, `appPathMatchesStateApplication`, `postExportProofIdentity`, `currentAuditJsonWillBeWritten`, `currentAuditJsonMatchesChecklist`, `acceptedByCurrentRun`, `exportFileMatchesChecklist`, `exportFileIsPreparedInput`, `jianyingCurrentAuditBootstrapTrapBlocked`, `jianyingCurrentAuditBootstrapAcceptedByCurrentRun`, package-local checklist binding, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, a proof-filler source-input trap, and a current-audit bootstrap trap; pending fields must be empty, proof paths must exist or `postExportAuditJson` must match the current `--output-dir/jianying_tts_export_readiness_audit.json`, the app path must match a recognized state audit app, the manifest checklist path must match the current handoff folder, clean viewer-facing subtitles/TXT must pass through `audit_audience_caption_contract.py`, the bad-caption fixture must block, the procedural sine-hum BGM fixture must block through `audit_bgm_musicality_contract.py`, and the supplied export must match the checklist `exportFile` while not being source/handoff input media before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, let the proof filler set checklist `postExportAuditJson` to the planned output file and rerun `run_jianying_gui_tts_export_smoke.py` or `audit_jianying_tts_export_readiness.py` with `--export-file <mp4> --export-origin gui --output-dir <audit-dir>`; the first valid run may pass through `acceptedByCurrentRun` and then writes the durable audit JSON for later reuse. Do not use `--export-origin gui` for a synthetic fixture, Resolve export, arbitrary MP4, copied handoff with stale manifest paths, fake completed GUI proof, editor-facing captions, hum-like placeholder BGM, source/handoff input media, or without an export file.
 
 Do not run Resolve `--apply` smoke tests in parallel. Resolve scripting is stateful; use the report's `readbackIdentityProof` and `sourcePathsMatch` fields to confirm the readback project/timeline/source media belongs to the current throwaway apply. For render-readiness apply tests, also require `resolveStructurePrerequisiteSourcePathsMatch=true` before trusting render-settings readback. Run `run_resolve_render_export_smoke.py --apply` only when you explicitly want a short synthetic Resolve render queued, started, ffprobe-read, and sampled; it must expose `renderStarted=true`, `renderCompleted=true`, and `claimsFinalRender=false`. Add `--quality-profile delivery-4k` when the high-quality Resolve export path must be proven; it must report `qualityProfile=delivery-4k`, `renderVideoQuality>=80000`, output width/height at least 3840x2160, and output FPS at least 59.
 

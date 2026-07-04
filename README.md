@@ -27,6 +27,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, BGM assets, and a machine-readable `gui_smoke_checklist.json` while explicitly not claiming a direct Jianying API.
 - Runs a focused Jianying/CapCut GUI TTS/export smoke that reports `readyForGuiTtsExportSmoke`, `blockedByMissingApp`, `claimsJianyingTtsOrExport`, `exportCountsAsGuiProof`, and `exportFileIsPreparedInput` without launching the app or fabricating in-app TTS/export proof.
 - Prepares a Jianying/CapCut GUI verification pack with handoff inputs, GUI operator steps, proof fields, and `POST_EXPORT_AUDIT_COMMANDS.sh` so a real GUI export can be audited without guessing the command.
+- Provides `fill_jianying_gui_proof_fields.py` so a real GUI export can machine-fill `gui_smoke_checklist.json` only when app/state/export/handoff identity is valid, the export is not source/handoff input media, and `completed_gui_proof` is safe to write.
 - Adds Resolve readback identity proof for live-write and V1/V3/A3 structure smokes, so a report must prove the readback project/timeline, item counts, and source paths match the current throwaway apply instead of an older Resolve state.
 - Runs one no-material editor smoke test that combines fixture generation, audience-caption clean/bad probes with `audienceCaptionBadProbeBlocked`, a procedural sine-hum BGM musicality trap with `bgmHumTrapBlocked`, DaVinci integration audit, Jianying/CapCut handoff evidence, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, and a current-audit bootstrap trap in one JSON/MD report.
 - Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
@@ -125,9 +126,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.174.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.174/travel-video-studio-skill-v0.1.174.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.174.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.175.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.175/travel-video-studio-skill-v0.1.175.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.175.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -187,7 +188,7 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.174 \
+  --expected-version v0.1.175 \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
@@ -202,6 +203,15 @@ python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_gui_verific
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-jianying-gui-pack \
   --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/fill_jianying_gui_proof_fields.py \
+  --handoff-dir /tmp/travel-video-studio-jianying-gui-pack/focused_gui_smoke/jianying_handoff \
+  --state-json /tmp/travel-video-studio-jianying-gui-pack/focused_gui_smoke/jianying_state/jianying_capcut_state_audit.json \
+  --app-path /Applications/CapCut.app \
+  --export-file /absolute/path/to/gui-export.mp4 \
+  --tts-voice-preset "voice name" \
+  --tts-generated-in-app --tts-audio-auditioned --source-media-untouched --subtitle-visibility-checked \
+  --apply \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/audit_resolve_writeability_state.py \
   --output-dir /tmp/travel-video-studio-resolve-writeability \
@@ -240,7 +250,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.174 \
+  --expected-version v0.1.175 \
   --overwrite \
   --apply-resolve-render-export \
   --quality-profile delivery-4k \
@@ -287,7 +297,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_jianying_gui_tts_export_
   --json
 ```
 
-The handoff package writes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md`; use those proof fields when a GUI operator imports media, generates in-app TTS, and exports a test render. The no-material smoke, matrix, and focused Jianying smoke surface `readyForGuiTtsExportSmoke`, `blockedByMissingApp`, `claimsJianyingTtsOrExport`, `audienceCaptionBadProbeBlocked`, `bgmHumTrapBlocked`, `bgmHumTrapRejectedAsHumTone`, `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof-path checks including `postExportAuditJson`, `appPathMatchesStateApplication`, `postExportProofIdentity`, `currentAuditJsonWillBeWritten`, `currentAuditJsonMatchesChecklist`, `acceptedByCurrentRun`, `exportFileMatchesChecklist`, `exportFileIsPreparedInput`, `jianyingCurrentAuditBootstrapTrapBlocked`, `jianyingCurrentAuditBootstrapAcceptedByCurrentRun`, package-local checklist binding, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, and a current-audit bootstrap trap; pending fields must be empty, proof paths must exist or `postExportAuditJson` must match the current `--output-dir/jianying_tts_export_readiness_audit.json`, the app path must match a recognized state audit app, the manifest checklist path must match the current handoff folder, clean viewer-facing subtitles/TXT must pass through `audit_audience_caption_contract.py`, the bad-caption fixture must block, the procedural sine-hum BGM fixture must block through `audit_bgm_musicality_contract.py`, and the supplied export must match the checklist `exportFile` while not being source/handoff input media before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, set checklist `postExportAuditJson` to the planned output file and rerun the focused smoke or readiness audit with `--export-file <mp4> --export-origin gui --output-dir <audit-dir>`; the first valid run may pass through `acceptedByCurrentRun` and then writes the durable audit JSON for later reuse. A synthetic fixture, Resolve export, arbitrary MP4, copied handoff with stale manifest paths, fake completed GUI proof, editor-facing captions, hum-like placeholder BGM, source/handoff input media, or `--export-origin gui` without an export file must not be counted as Jianying TTS/export proof.
+The handoff package writes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md`; use those proof fields when a GUI operator imports media, generates in-app TTS, and exports a test render. Prefer `fill_jianying_gui_proof_fields.py --apply` after the real GUI export instead of manually editing the checklist. The no-material smoke, matrix, and focused Jianying smoke surface `readyForGuiTtsExportSmoke`, `blockedByMissingApp`, `claimsJianyingTtsOrExport`, `audienceCaptionBadProbeBlocked`, `bgmHumTrapBlocked`, `bgmHumTrapRejectedAsHumTone`, `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof-path checks including `postExportAuditJson`, `appPathMatchesStateApplication`, `postExportProofIdentity`, `currentAuditJsonWillBeWritten`, `currentAuditJsonMatchesChecklist`, `acceptedByCurrentRun`, `exportFileMatchesChecklist`, `exportFileIsPreparedInput`, `jianyingCurrentAuditBootstrapTrapBlocked`, `jianyingCurrentAuditBootstrapAcceptedByCurrentRun`, package-local checklist binding, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, a proof-filler source-input trap, and a current-audit bootstrap trap; pending fields must be empty, proof paths must exist or `postExportAuditJson` must match the current `--output-dir/jianying_tts_export_readiness_audit.json`, the app path must match a recognized state audit app, the manifest checklist path must match the current handoff folder, clean viewer-facing subtitles/TXT must pass through `audit_audience_caption_contract.py`, the bad-caption fixture must block, the procedural sine-hum BGM fixture must block through `audit_bgm_musicality_contract.py`, and the supplied export must match the checklist `exportFile` while not being source/handoff input media before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, let the proof filler set checklist `postExportAuditJson` to the planned output file and rerun the focused smoke or readiness audit with `--export-file <mp4> --export-origin gui --output-dir <audit-dir>`; the first valid run may pass through `acceptedByCurrentRun` and then writes the durable audit JSON for later reuse. A synthetic fixture, Resolve export, arbitrary MP4, copied handoff with stale manifest paths, fake completed GUI proof, editor-facing captions, hum-like placeholder BGM, source/handoff input media, or `--export-origin gui` without an export file must not be counted as Jianying TTS/export proof.
 
 For an optional local reference film:
 
@@ -495,12 +505,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.174 \
+  --expected-version v0.1.175 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.174 \
+  --expected-version v0.1.175 \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_gui_verification_pack.py \
