@@ -13,6 +13,7 @@ from typing import Any
 
 import audit_resolve_writeability_state
 import run_no_material_editor_smoke
+import run_no_material_music_pacing_smoke
 import run_no_material_transition_smoothness_smoke
 import run_resolve_delivery_structure_smoke
 import run_resolve_live_write_smoke
@@ -123,6 +124,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             "",
             f"- No-material smoke: `{report['outputs']['noMaterialSmokeDir']}`",
             f"- Transition smoothness smoke: `{report['outputs']['transitionSmoothnessSmokeDir']}`",
+            f"- Music pacing smoke: `{report['outputs']['musicPacingSmokeDir']}`",
             f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
             f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
             f"- Resolve delivery-structure smoke: `{report['outputs']['resolveDeliveryStructureDir']}`",
@@ -169,6 +171,17 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         json=True,
     )
     transition_smoothness_report = run_no_material_transition_smoothness_smoke.build_report(transition_smoothness_args)
+
+    music_pacing_args = SimpleNamespace(
+        output_dir=str(output_dir / "music_pacing_smoke"),
+        overwrite=True,
+        min_music_breath_seconds=1.2,
+        min_landing_hold_seconds=0.8,
+        max_cut_density_per_minute=36.0,
+        min_bad_trap_blockers=8,
+        json=True,
+    )
+    music_pacing_report = run_no_material_music_pacing_smoke.build_report(music_pacing_args)
 
     resolve_writeability_report = audit_resolve_writeability_state.build_report()
     resolve_writeability_dir = output_dir / "resolve_writeability"
@@ -253,6 +266,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     elif status_has_warning(transition_smoothness_report.get("status"), transition_smoothness_report.get("warnings", [])):
         warnings.extend(f"transition_smoothness_smoke: {item}" for item in transition_smoothness_report.get("warnings", []))
 
+    if status_is_blocked(music_pacing_report.get("status")):
+        blockers.extend(f"music_pacing_smoke: {item}" for item in music_pacing_report.get("blockers", []))
+    elif status_has_warning(music_pacing_report.get("status"), music_pacing_report.get("warnings", [])):
+        warnings.extend(f"music_pacing_smoke: {item}" for item in music_pacing_report.get("warnings", []))
+
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
         if (
@@ -328,6 +346,35 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "claimsFinalTransitionSmoothness": (transition_smoothness_report.get("summary") or {}).get(
                 "claimsFinalTransitionSmoothness"
             ),
+            "musicPacingSmokeStatus": music_pacing_report.get("status"),
+            "goodMusicPacingRowsPassed": (music_pacing_report.get("summary") or {}).get("goodMusicPacingRowsPassed"),
+            "badMusicPacingTrapBlocked": (music_pacing_report.get("summary") or {}).get("badMusicPacingTrapBlocked"),
+            "badMusicPacingTrapBlockerCount": (music_pacing_report.get("summary") or {}).get(
+                "badMusicPacingTrapBlockerCount"
+            ),
+            "allRowsHaveBgmFileOrSearchBrief": (music_pacing_report.get("summary") or {}).get(
+                "allRowsHaveBgmFileOrSearchBrief"
+            ),
+            "allRowsHaveBeatGridEvidence": (music_pacing_report.get("summary") or {}).get(
+                "allRowsHaveBeatGridEvidence"
+            ),
+            "importantCutsLandOnBgmHitOrPhrase": (music_pacing_report.get("summary") or {}).get(
+                "importantCutsLandOnBgmHitOrPhrase"
+            ),
+            "scenicBridgesHaveMusicBreath": (music_pacing_report.get("summary") or {}).get(
+                "scenicBridgesHaveMusicBreath"
+            ),
+            "sourceVoiceMutedForBgmOnly": (music_pacing_report.get("summary") or {}).get(
+                "sourceVoiceMutedForBgmOnly"
+            ),
+            "noHumOrPlaceholderBgm": (music_pacing_report.get("summary") or {}).get("noHumOrPlaceholderBgm"),
+            "rhythmVarietyPassed": (music_pacing_report.get("summary") or {}).get("rhythmVarietyPassed"),
+            "cutDensityPassed": (music_pacing_report.get("summary") or {}).get("cutDensityPassed"),
+            "moodMatchPassed": (music_pacing_report.get("summary") or {}).get("moodMatchPassed"),
+            "requiresRealBgmForFinalMusicPacing": (music_pacing_report.get("summary") or {}).get(
+                "requiresRealBgmForFinalMusicPacing"
+            ),
+            "claimsFinalMusicPacing": (music_pacing_report.get("summary") or {}).get("claimsFinalMusicPacing"),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
@@ -469,6 +516,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "warnings": warnings,
         "noMaterialEditorSmoke": compact_smoke(no_material_report),
         "transitionSmoothnessSmoke": compact_smoke(transition_smoothness_report),
+        "musicPacingSmoke": compact_smoke(music_pacing_report),
         "resolveWriteability": compact_writeability(resolve_writeability_report),
         "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
         "resolveDeliveryStructureSmoke": compact_structure_smoke(resolve_structure_report),
@@ -479,6 +527,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "reportMd": str(output_dir / "editor_delivery_matrix_report.md"),
             "noMaterialSmokeDir": str(output_dir / "no_material_editor_smoke"),
             "transitionSmoothnessSmokeDir": str(output_dir / "transition_smoothness_smoke"),
+            "musicPacingSmokeDir": str(output_dir / "music_pacing_smoke"),
             "resolveWriteabilityDir": str(resolve_writeability_dir),
             "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
             "resolveDeliveryStructureDir": str(output_dir / "resolve_delivery_structure_smoke"),

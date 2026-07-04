@@ -57,6 +57,7 @@ REQUIRED_SCRIPTS = {
         "run_no_material_full_editor_drill.py",
         "run_no_material_editor_smoke.py",
         "run_no_material_transition_smoothness_smoke.py",
+        "run_no_material_music_pacing_smoke.py",
     ],
     "user_regression_gates": [
         "analyze_reference_video.py",
@@ -203,6 +204,7 @@ REQUIRED_SKILL_PATTERNS = {
     "no_material_full_editor_drill_rule": "run_no_material_full_editor_drill.py",
     "no_material_editor_smoke_rule": "run_no_material_editor_smoke.py",
     "no_material_transition_smoothness_smoke_rule": "run_no_material_transition_smoothness_smoke.py",
+    "no_material_music_pacing_smoke_rule": "run_no_material_music_pacing_smoke.py",
     "resolve_live_write_smoke_rule": "run_resolve_live_write_smoke.py",
     "resolve_render_readiness_smoke_rule": "run_resolve_render_readiness_smoke.py",
     "resolve_render_export_smoke_rule": "run_resolve_render_export_smoke.py",
