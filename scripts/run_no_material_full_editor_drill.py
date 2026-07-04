@@ -13,6 +13,7 @@ from typing import Any
 
 import run_editor_delivery_matrix
 import run_jianying_gui_tts_export_smoke
+import prepare_jianying_gui_verification_pack
 import run_resolve_render_export_smoke
 import run_skill_release_audit
 
@@ -48,6 +49,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Skill release audit: `{report['outputs']['skillReleaseAuditJson']}`",
             f"- Editor delivery matrix: `{report['outputs']['editorDeliveryMatrixJson']}`",
             f"- Jianying/CapCut focused smoke: `{report['outputs']['jianyingGuiTtsExportSmokeJson']}`",
+            f"- Jianying/CapCut GUI verification pack: `{report['outputs']['jianyingGuiVerificationPackJson']}`",
             f"- Resolve render export smoke: `{report['outputs']['resolveRenderExportSmokeJson']}`",
         ]
     )
@@ -185,6 +187,23 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     )
     jianying_report = run_jianying_gui_tts_export_smoke.build_report(jianying_args)
 
+    jianying_pack_args = SimpleNamespace(
+        output_dir=str(output_dir / "jianying_gui_verification_pack"),
+        overwrite=True,
+        skill_dir=str(skill_dir),
+        duration_seconds=args.duration_seconds,
+        handoff_dir=None,
+        package_dir=None,
+        source_dir=None,
+        subtitle_file=None,
+        text_file=None,
+        bgm_file=None,
+        state_json=None,
+        require_installed=args.require_jianying,
+        json=True,
+    )
+    jianying_pack_report = prepare_jianying_gui_verification_pack.build_report(jianying_pack_args)
+
     export_args = resolve_export_args(args, output_dir)
     resolve_export_report = run_resolve_render_export_smoke.build_report(export_args)
 
@@ -194,6 +213,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         ("skill_release_audit", release_report),
         ("editor_delivery_matrix", matrix_report),
         ("jianying_gui_tts_export_smoke", jianying_report),
+        ("jianying_gui_verification_pack", jianying_pack_report),
         ("resolve_render_export_smoke", resolve_export_report),
     ]:
         if status_is_blocked(report):
@@ -212,6 +232,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
 
     export_summary = resolve_export_report.get("summary") or {}
     jianying_summary = jianying_report.get("summary") or {}
+    jianying_pack_summary = jianying_pack_report.get("summary") or {}
     matrix_summary = matrix_report.get("summary") or {}
     release_summary = release_report.get("summary") or {}
     status = "blocked" if blockers else "passed_with_warnings" if warnings else "passed"
@@ -242,11 +263,17 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "resolveRenderExportHasAudio": export_summary.get("outputHasAudio"),
             "resolveRenderExportClaimsFinalRender": export_summary.get("claimsFinalRender"),
             "jianyingFocusedSmokeStatus": jianying_report.get("status"),
+            "jianyingGuiVerificationPackStatus": jianying_pack_report.get("status"),
             "jianyingInstalled": jianying_summary.get("appInstalled"),
             "jianyingBlockedByMissingApp": jianying_summary.get("blockedByMissingApp"),
             "jianyingHandoffReady": jianying_summary.get("handoffReady"),
             "jianyingTtsInputPrepared": jianying_summary.get("ttsInputPrepared"),
             "jianyingGuiSmokeChecklistPrepared": jianying_summary.get("guiSmokeChecklistPrepared"),
+            "jianyingVerificationPackReadyForGuiOperator": jianying_pack_summary.get("readyForGuiOperator"),
+            "jianyingVerificationPackReadyForInstallThenGuiProof": jianying_pack_summary.get(
+                "readyForInstallThenGuiProof"
+            ),
+            "jianyingVerificationPackPostExportScript": jianying_pack_summary.get("postExportScript"),
             "jianyingClaimsTtsOrExport": jianying_summary.get("claimsJianyingTtsOrExport"),
             "jianyingExportCountsAsGuiProof": jianying_summary.get("exportCountsAsGuiProof"),
             "audienceCaptionBadProbeBlocked": matrix_summary.get("audienceCaptionBadProbeBlocked"),
@@ -260,6 +287,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "skillReleaseAudit": compact_report(release_report),
         "editorDeliveryMatrix": compact_report(matrix_report),
         "jianyingGuiTtsExportSmoke": compact_report(jianying_report),
+        "jianyingGuiVerificationPack": compact_report(jianying_pack_report),
         "resolveRenderExportSmoke": compact_report(resolve_export_report),
         "outputs": {
             "outputDir": str(output_dir),
@@ -269,6 +297,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "editorDeliveryMatrixJson": str(output_dir / "editor_delivery_matrix" / "editor_delivery_matrix_report.json"),
             "jianyingGuiTtsExportSmokeJson": str(
                 output_dir / "jianying_gui_tts_export_smoke" / "jianying_gui_tts_export_smoke_report.json"
+            ),
+            "jianyingGuiVerificationPackJson": str(
+                output_dir / "jianying_gui_verification_pack" / "jianying_gui_verification_pack_report.json"
             ),
             "resolveRenderExportSmokeJson": str(
                 output_dir / "resolve_render_export_smoke" / "resolve_render_export_smoke_report.json"

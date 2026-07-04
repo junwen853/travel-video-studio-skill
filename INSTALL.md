@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.173.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.173/travel-video-studio-skill-v0.1.173.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.173.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.174.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.174/travel-video-studio-skill-v0.1.174.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.174.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,12 +96,12 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.173 \
+  --expected-version v0.1.174 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.173 \
+  --expected-version v0.1.174 \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
@@ -114,6 +114,11 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_jianying_gui_tts_export_smoke.py \
   --output-dir /tmp/travel-video-studio-jianying-gui-smoke \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_gui_verification_pack.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
+  --output-dir /tmp/travel-video-studio-jianying-gui-pack \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_export_smoke.py \
@@ -182,6 +187,7 @@ test -f ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_handoff_pac
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_jianying_handoff_contract.py
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_jianying_tts_export_readiness.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_jianying_gui_tts_export_smoke.py
+test -f ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_gui_verification_pack.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py
