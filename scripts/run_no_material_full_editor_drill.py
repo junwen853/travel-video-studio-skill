@@ -273,13 +273,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
 
     blockers: list[str] = []
     warnings: list[str] = []
-    for prefix, report in [
-        ("skill_release_audit", release_report),
-        ("editor_delivery_matrix", matrix_report),
-        ("jianying_gui_tts_export_smoke", jianying_report),
-        ("jianying_gui_verification_pack", jianying_pack_report),
-        ("resolve_render_export_smoke", resolve_export_report),
-    ]:
+    primary_stage_reports = [
+        ("skill_release_audit", "skillReleaseAudit", release_report),
+        ("editor_delivery_matrix", "editorDeliveryMatrix", matrix_report),
+        ("jianying_gui_tts_export_smoke", "jianyingGuiTtsExportSmoke", jianying_report),
+        ("jianying_gui_verification_pack", "jianyingGuiVerificationPack", jianying_pack_report),
+        ("resolve_render_export_smoke", "resolveRenderExportSmoke", resolve_export_report),
+    ]
+    for prefix, _stage_key, report in primary_stage_reports:
         if status_is_blocked(report):
             blockers.extend(f"{prefix}: {item}" for item in report.get("blockers", []))
         elif (
@@ -297,6 +298,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     proof_filler_summary = proof_filler_report.get("summary") if isinstance(proof_filler_report.get("summary"), dict) else {}
     if not status_is_blocked(proof_filler_report):
         blockers.append("jianying_gui_proof_filler_trap: source/handoff input media or fake app proof was not blocked.")
+    all_stage_reports = primary_stage_reports + [
+        ("jianying_gui_proof_filler_trap", "jianyingGuiProofFillerTrap", proof_filler_report)
+    ]
+    stage_statuses = {stage_key: report.get("status") for _prefix, stage_key, report in all_stage_reports}
+    stage_blocker_counts = {
+        stage_key: len(report.get("blockers", []) or []) for _prefix, stage_key, report in all_stage_reports
+    }
+    stage_warning_counts = {
+        stage_key: len(report.get("warnings", []) or []) for _prefix, stage_key, report in all_stage_reports
+    }
 
     export_summary = resolve_export_report.get("summary") or {}
     jianying_summary = jianying_report.get("summary") or {}
@@ -316,10 +327,17 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "createdAt": datetime.now().isoformat(timespec="seconds"),
         "status": status,
         "summary": {
+            "releaseAuditStatus": release_report.get("status"),
             "skillReleaseAuditStatus": release_report.get("status"),
+            "releaseAuditPassed": release_summary.get("passed"),
             "skillReleaseAuditPassed": release_summary.get("passed"),
+            "releaseAuditTotal": release_summary.get("total"),
             "skillReleaseAuditTotal": release_summary.get("total"),
+            "editorMatrixStatus": matrix_report.get("status"),
             "editorDeliveryMatrixStatus": matrix_report.get("status"),
+            "noMaterialDrillStageStatuses": stage_statuses,
+            "noMaterialDrillStageBlockerCounts": stage_blocker_counts,
+            "noMaterialDrillStageWarningCounts": stage_warning_counts,
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveReachable": matrix_summary.get("resolveReachable"),
             "resolveWriteabilityStatus": matrix_summary.get("resolveWriteabilityStatus"),
