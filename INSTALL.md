@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.172.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.172/travel-video-studio-skill-v0.1.172.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.172.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.173.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.173/travel-video-studio-skill-v0.1.173.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.173.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,7 +96,13 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.172 \
+  --expected-version v0.1.173 \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
+  --output-dir /tmp/travel-video-studio-full-editor-drill \
+  --expected-version v0.1.173 \
+  --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
@@ -177,6 +183,7 @@ test -f ~/.codex/skills/travel-video-studio/scripts/audit_jianying_handoff_contr
 test -f ~/.codex/skills/travel-video-studio/scripts/audit_jianying_tts_export_readiness.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_jianying_gui_tts_export_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py
+test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_resolve_delivery_structure_smoke.py

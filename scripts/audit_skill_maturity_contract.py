@@ -51,6 +51,7 @@ REQUIRED_SCRIPTS = {
         "audit_jianying_tts_export_readiness.py",
         "run_jianying_gui_tts_export_smoke.py",
         "run_editor_delivery_matrix.py",
+        "run_no_material_full_editor_drill.py",
         "run_no_material_editor_smoke.py",
     ],
     "user_regression_gates": [
@@ -192,6 +193,7 @@ REQUIRED_SKILL_PATTERNS = {
     "jianying_handoff_contract_rule": "audit_jianying_handoff_contract.py",
     "jianying_gui_tts_export_smoke_rule": "run_jianying_gui_tts_export_smoke.py",
     "editor_delivery_matrix_rule": "run_editor_delivery_matrix.py",
+    "no_material_full_editor_drill_rule": "run_no_material_full_editor_drill.py",
     "no_material_editor_smoke_rule": "run_no_material_editor_smoke.py",
     "resolve_live_write_smoke_rule": "run_resolve_live_write_smoke.py",
     "resolve_render_readiness_smoke_rule": "run_resolve_render_readiness_smoke.py",

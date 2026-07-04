@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""Run the full no-material editor drill for release and toolchain confidence."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import run_editor_delivery_matrix
+import run_jianying_gui_tts_export_smoke
+import run_resolve_render_export_smoke
+import run_skill_release_audit
+
+
+def write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def write_markdown(path: Path, report: dict[str, Any]) -> None:
+    lines = [
+        "# No-Material Full Editor Drill",
+        "",
+        f"Status: `{report['status']}`",
+        "",
+        "## Summary",
+        "",
+        "```json",
+        json.dumps(report["summary"], ensure_ascii=False, indent=2),
+        "```",
+    ]
+    if report["blockers"]:
+        lines.extend(["", "## Blockers"])
+        lines.extend(f"- {item}" for item in report["blockers"])
+    if report["warnings"]:
+        lines.extend(["", "## Warnings"])
+        lines.extend(f"- {item}" for item in report["warnings"])
+    lines.extend(
+        [
+            "",
+            "## Outputs",
+            "",
+            f"- Skill release audit: `{report['outputs']['skillReleaseAuditJson']}`",
+            f"- Editor delivery matrix: `{report['outputs']['editorDeliveryMatrixJson']}`",
+            f"- Jianying/CapCut focused smoke: `{report['outputs']['jianyingGuiTtsExportSmokeJson']}`",
+            f"- Resolve render export smoke: `{report['outputs']['resolveRenderExportSmokeJson']}`",
+        ]
+    )
+    lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def status_is_blocked(report: dict[str, Any]) -> bool:
+    return str(report.get("status") or "").startswith("blocked")
+
+
+def status_has_warning(report: dict[str, Any]) -> bool:
+    return "warning" in str(report.get("status") or "") or bool(report.get("warnings"))
+
+
+def compact_report(report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "status": report.get("status"),
+        "summary": report.get("summary"),
+        "blockers": report.get("blockers", []),
+        "warnings": report.get("warnings", []),
+        "outputs": report.get("outputs"),
+        "safety": report.get("safety"),
+    }
+
+
+def resolve_export_args(args: argparse.Namespace, output_dir: Path) -> SimpleNamespace:
+    export_args = SimpleNamespace(
+        output_dir=str(output_dir / "resolve_render_export_smoke"),
+        overwrite=True,
+        apply=bool(args.apply_resolve_render_export),
+        quality_profile=args.quality_profile,
+        resolve_project_name=args.resolve_render_export_project_name,
+        resolve_timeline_name=args.resolve_render_export_timeline_name,
+        duration_seconds=args.duration_seconds,
+        clip_seconds=args.clip_seconds,
+        clip_count=args.clip_count,
+        timeline_fps=None,
+        timeline_width=None,
+        timeline_height=None,
+        width=None,
+        height=None,
+        fps=None,
+        video_quality=None,
+        render_format=args.render_format,
+        codec=args.render_codec,
+        custom_name=args.render_custom_name,
+        timeout_seconds=args.render_timeout_seconds,
+        poll_seconds=args.render_poll_seconds,
+        interactive=args.interactive,
+        min_duration_seconds=args.min_render_duration_seconds,
+        min_size_mb=args.min_render_size_mb,
+        min_width=None,
+        min_height=None,
+        min_fps=None,
+        min_video_quality=None,
+        min_video_bitrate_mbps=None,
+        json=True,
+    )
+    run_resolve_render_export_smoke.apply_quality_profile(export_args)
+    return export_args
+
+
+def build_report(args: argparse.Namespace) -> dict[str, Any]:
+    output_dir = Path(args.output_dir).expanduser().resolve()
+    if output_dir.exists() and args.overwrite:
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    skill_dir = Path(args.skill_dir).expanduser().resolve()
+    release_audit_dir = output_dir / "skill_release_audit"
+    release_report = run_skill_release_audit.build_report(
+        skill_dir,
+        release_audit_dir,
+        args.expected_version,
+    )
+    run_skill_release_audit.write_json(release_audit_dir / "skill_release_audit.json", release_report)
+    run_skill_release_audit.write_markdown(release_audit_dir / "skill_release_audit.md", release_report)
+
+    matrix_args = SimpleNamespace(
+        output_dir=str(output_dir / "editor_delivery_matrix"),
+        overwrite=True,
+        require_resolve_reachable=(
+            args.require_resolve_reachable
+            or args.apply_resolve_live_write
+            or args.apply_resolve_delivery_structure
+            or args.apply_resolve_render_settings
+            or args.apply_resolve_render_export
+        ),
+        require_jianying=args.require_jianying,
+        apply_resolve_live_write=args.apply_resolve_live_write,
+        apply_resolve_delivery_structure=args.apply_resolve_delivery_structure,
+        resolve_project_name=args.resolve_project_name,
+        resolve_timeline_name=args.resolve_timeline_name,
+        resolve_structure_project_name=args.resolve_structure_project_name,
+        resolve_structure_timeline_name=args.resolve_structure_timeline_name,
+        duration_seconds=args.duration_seconds,
+        clip_seconds=args.clip_seconds,
+        clip_count=args.clip_count,
+        fps=args.fps,
+        render_width=3840,
+        render_height=2160,
+        render_fps=59.94,
+        render_video_quality=80000,
+        render_min_width=3840,
+        render_min_height=2160,
+        render_min_fps=50.0,
+        render_min_video_quality=80000,
+        render_format=args.render_format,
+        render_codec=args.render_codec,
+        apply_resolve_render_settings=args.apply_resolve_render_settings,
+        resolve_render_project_name=args.resolve_render_project_name,
+        resolve_render_timeline_name=args.resolve_render_timeline_name,
+        render_settings_timeline_width=3840,
+        render_settings_timeline_height=2160,
+        json=True,
+    )
+    matrix_report = run_editor_delivery_matrix.build_report(matrix_args)
+
+    jianying_args = SimpleNamespace(
+        output_dir=str(output_dir / "jianying_gui_tts_export_smoke"),
+        overwrite=True,
+        duration_seconds=args.duration_seconds,
+        handoff_dir=None,
+        package_dir=None,
+        source_dir=None,
+        subtitle_file=None,
+        text_file=None,
+        bgm_file=None,
+        state_json=None,
+        export_file=None,
+        export_origin="unknown",
+        require_installed=args.require_jianying,
+        json=True,
+    )
+    jianying_report = run_jianying_gui_tts_export_smoke.build_report(jianying_args)
+
+    export_args = resolve_export_args(args, output_dir)
+    resolve_export_report = run_resolve_render_export_smoke.build_report(export_args)
+
+    blockers: list[str] = []
+    warnings: list[str] = []
+    for prefix, report in [
+        ("skill_release_audit", release_report),
+        ("editor_delivery_matrix", matrix_report),
+        ("jianying_gui_tts_export_smoke", jianying_report),
+        ("resolve_render_export_smoke", resolve_export_report),
+    ]:
+        if status_is_blocked(report):
+            blockers.extend(f"{prefix}: {item}" for item in report.get("blockers", []))
+        elif (
+            prefix == "resolve_render_export_smoke"
+            and not args.apply_resolve_render_export
+            and str(report.get("status")) == "ready_for_apply"
+        ):
+            warnings.append(
+                "resolve_render_export_smoke: dry-run only; add --apply-resolve-render-export "
+                "to queue/start and ffprobe a synthetic Resolve export."
+            )
+        elif status_has_warning(report):
+            warnings.extend(f"{prefix}: {item}" for item in report.get("warnings", []))
+
+    export_summary = resolve_export_report.get("summary") or {}
+    jianying_summary = jianying_report.get("summary") or {}
+    matrix_summary = matrix_report.get("summary") or {}
+    release_summary = release_report.get("summary") or {}
+    status = "blocked" if blockers else "passed_with_warnings" if warnings else "passed"
+    report = {
+        "createdAt": datetime.now().isoformat(timespec="seconds"),
+        "status": status,
+        "summary": {
+            "skillReleaseAuditStatus": release_report.get("status"),
+            "skillReleaseAuditPassed": release_summary.get("passed"),
+            "skillReleaseAuditTotal": release_summary.get("total"),
+            "editorDeliveryMatrixStatus": matrix_report.get("status"),
+            "resolveReachable": matrix_summary.get("resolveReachable"),
+            "resolveWriteabilityStatus": matrix_summary.get("resolveWriteabilityStatus"),
+            "resolveRenderReadinessStatus": matrix_summary.get("resolveRenderReadinessStatus"),
+            "resolveRenderReadinessWidth": matrix_summary.get("resolveRenderWidth"),
+            "resolveRenderReadinessHeight": matrix_summary.get("resolveRenderHeight"),
+            "resolveRenderReadinessFps": matrix_summary.get("resolveRenderFps"),
+            "resolveRenderReadinessVideoQuality": matrix_summary.get("resolveRenderVideoQuality"),
+            "resolveRenderExportStatus": resolve_export_report.get("status"),
+            "resolveRenderExportApplied": bool(args.apply_resolve_render_export),
+            "resolveRenderExportQualityProfile": export_summary.get("qualityProfile"),
+            "resolveRenderExportStarted": export_summary.get("renderStarted"),
+            "resolveRenderExportCompleted": export_summary.get("renderCompleted"),
+            "resolveRenderExportWidth": export_summary.get("outputWidth"),
+            "resolveRenderExportHeight": export_summary.get("outputHeight"),
+            "resolveRenderExportFps": export_summary.get("outputFps"),
+            "resolveRenderExportVideoQuality": export_summary.get("renderVideoQuality"),
+            "resolveRenderExportHasAudio": export_summary.get("outputHasAudio"),
+            "resolveRenderExportClaimsFinalRender": export_summary.get("claimsFinalRender"),
+            "jianyingFocusedSmokeStatus": jianying_report.get("status"),
+            "jianyingInstalled": jianying_summary.get("appInstalled"),
+            "jianyingBlockedByMissingApp": jianying_summary.get("blockedByMissingApp"),
+            "jianyingHandoffReady": jianying_summary.get("handoffReady"),
+            "jianyingTtsInputPrepared": jianying_summary.get("ttsInputPrepared"),
+            "jianyingGuiSmokeChecklistPrepared": jianying_summary.get("guiSmokeChecklistPrepared"),
+            "jianyingClaimsTtsOrExport": jianying_summary.get("claimsJianyingTtsOrExport"),
+            "jianyingExportCountsAsGuiProof": jianying_summary.get("exportCountsAsGuiProof"),
+            "audienceCaptionBadProbeBlocked": matrix_summary.get("audienceCaptionBadProbeBlocked"),
+            "bgmHumTrapBlocked": matrix_summary.get("bgmHumTrapBlocked"),
+            "toolchainOnlyNoRealFootage": True,
+            "blockers": len(blockers),
+            "warnings": len(warnings),
+        },
+        "blockers": blockers,
+        "warnings": warnings,
+        "skillReleaseAudit": compact_report(release_report),
+        "editorDeliveryMatrix": compact_report(matrix_report),
+        "jianyingGuiTtsExportSmoke": compact_report(jianying_report),
+        "resolveRenderExportSmoke": compact_report(resolve_export_report),
+        "outputs": {
+            "outputDir": str(output_dir),
+            "reportJson": str(output_dir / "no_material_full_editor_drill_report.json"),
+            "reportMd": str(output_dir / "no_material_full_editor_drill_report.md"),
+            "skillReleaseAuditJson": str(release_audit_dir / "skill_release_audit.json"),
+            "editorDeliveryMatrixJson": str(output_dir / "editor_delivery_matrix" / "editor_delivery_matrix_report.json"),
+            "jianyingGuiTtsExportSmokeJson": str(
+                output_dir / "jianying_gui_tts_export_smoke" / "jianying_gui_tts_export_smoke_report.json"
+            ),
+            "resolveRenderExportSmokeJson": str(
+                output_dir / "resolve_render_export_smoke" / "resolve_render_export_smoke_report.json"
+            ),
+        },
+        "safety": {
+            "writesResolve": bool(
+                args.apply_resolve_live_write
+                or args.apply_resolve_delivery_structure
+                or args.apply_resolve_render_settings
+                or args.apply_resolve_render_export
+            ),
+            "setsResolveRenderSettings": bool(args.apply_resolve_render_settings or args.apply_resolve_render_export),
+            "createsNewResolveProjectOnly": bool(
+                args.apply_resolve_live_write
+                or args.apply_resolve_delivery_structure
+                or args.apply_resolve_render_settings
+                or args.apply_resolve_render_export
+            ),
+            "queuesRender": bool(args.apply_resolve_render_export),
+            "startsRender": bool(args.apply_resolve_render_export),
+            "launchesJianyingOrCapCut": False,
+            "assumesJianyingDirectApi": False,
+            "claimsJianyingTtsOrExport": bool(jianying_summary.get("claimsJianyingTtsOrExport")),
+            "downloadsExternalAssets": False,
+            "modifiesSourceFootage": False,
+            "modifiesSourceDrive": False,
+            "claimsFinalRender": False,
+            "usesUserFootage": False,
+        },
+    }
+    write_json(output_dir / "no_material_full_editor_drill_report.json", report)
+    write_markdown(output_dir / "no_material_full_editor_drill_report.md", report)
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run a full no-material editor drill for release confidence.")
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--skill-dir", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--expected-version")
+    parser.add_argument("--require-resolve-reachable", action="store_true")
+    parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument("--apply-resolve-live-write", action="store_true")
+    parser.add_argument("--apply-resolve-delivery-structure", action="store_true")
+    parser.add_argument("--apply-resolve-render-settings", action="store_true")
+    parser.add_argument("--apply-resolve-render-export", action="store_true")
+    parser.add_argument(
+        "--quality-profile",
+        choices=sorted(run_resolve_render_export_smoke.QUALITY_PROFILES),
+        default="delivery-4k",
+    )
+    parser.add_argument("--resolve-project-name")
+    parser.add_argument("--resolve-timeline-name")
+    parser.add_argument("--resolve-structure-project-name")
+    parser.add_argument("--resolve-structure-timeline-name")
+    parser.add_argument("--resolve-render-project-name")
+    parser.add_argument("--resolve-render-timeline-name")
+    parser.add_argument("--resolve-render-export-project-name")
+    parser.add_argument("--resolve-render-export-timeline-name")
+    parser.add_argument("--duration-seconds", type=float, default=0.8)
+    parser.add_argument("--clip-seconds", type=float, default=0.45)
+    parser.add_argument("--clip-count", type=int, default=3)
+    parser.add_argument("--fps", type=float, default=30.0)
+    parser.add_argument("--render-format", default="mp4")
+    parser.add_argument("--render-codec", default="H.264")
+    parser.add_argument("--render-custom-name")
+    parser.add_argument("--render-timeout-seconds", type=float, default=120.0)
+    parser.add_argument("--render-poll-seconds", type=float, default=2.0)
+    parser.add_argument("--min-render-duration-seconds", type=float, default=0.8)
+    parser.add_argument("--min-render-size-mb", type=float, default=0.02)
+    parser.add_argument("--interactive", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    report = build_report(args)
+    payload = report if args.json else {
+        "status": report["status"],
+        "summary": report["summary"],
+        "blockers": report["blockers"],
+        "warnings": report["warnings"],
+    }
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 2 if report["status"] == "blocked" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -29,6 +29,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Adds Resolve readback identity proof for live-write and V1/V3/A3 structure smokes, so a report must prove the readback project/timeline, item counts, and source paths match the current throwaway apply instead of an older Resolve state.
 - Runs one no-material editor smoke test that combines fixture generation, audience-caption clean/bad probes with `audienceCaptionBadProbeBlocked`, a procedural sine-hum BGM musicality trap with `bgmHumTrapBlocked`, DaVinci integration audit, Jianying/CapCut handoff evidence, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, and a current-audit bootstrap trap in one JSON/MD report.
 - Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
+- Runs a full no-material editor drill that ties release audit, editor matrix, focused Jianying/CapCut smoke, and optional DaVinci 4K render-export proof into one report while keeping `toolchainOnlyNoRealFootage=true`.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render; the apply path now requires the nested V1/V3/A3 structure prerequisite to have accepted identity and `sourcePathsMatch` proof before render settings are trusted.
 - Runs an explicit no-material DaVinci render-export smoke that can queue/start one short synthetic Resolve render only with `--apply`, then ffprobe the output and sample frames while reporting `qualityProfile`, `renderStarted`, `renderCompleted`, `renderVideoQuality`, output resolution/FPS/bitrate, and `claimsFinalRender=false`; use `--quality-profile delivery-4k` to prove a short 3840x2160/59.94/high-VideoQuality export path.
@@ -123,9 +124,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.172.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.172/travel-video-studio-skill-v0.1.172.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.172.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.173.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.173/travel-video-studio-skill-v0.1.173.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.173.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -182,6 +183,12 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_delivery_workflow.py \
 If you do not have footage yet, run a no-material self-test:
 
 ```bash
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
+  --output-dir /tmp/travel-video-studio-full-editor-drill \
+  --expected-version v0.1.173 \
+  --overwrite \
+  --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
   --overwrite \
@@ -224,6 +231,14 @@ This smoke must report `renderStarted=true`, `renderCompleted=true`, a ffprobe-r
 To prove the high-quality Resolve export path, run the same smoke with the delivery profile:
 
 ```bash
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
+  --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
+  --expected-version v0.1.173 \
+  --overwrite \
+  --apply-resolve-render-export \
+  --quality-profile delivery-4k \
+  --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_export_smoke.py \
   --output-dir /tmp/travel-video-studio-resolve-render-export-4k \
   --overwrite \
@@ -232,7 +247,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_export_sm
   --json
 ```
 
-This profile must report `qualityProfile=delivery-4k`, `renderVideoQuality>=80000`, output width/height at least 3840x2160, output FPS at least 59, and `claimsFinalRender=false`.
+This profile must report `qualityProfile=delivery-4k`, `renderVideoQuality>=80000`, output width/height at least 3840x2160, output FPS at least 59, and `claimsFinalRender=false`. The full drill must also report `toolchainOnlyNoRealFootage=true` and must not claim Jianying/CapCut TTS/export without real GUI proof.
 
 Do not run Resolve `--apply` smoke tests in parallel. Resolve scripting is stateful; the smoke reports include `readbackIdentityProof` with `sourcePathsMatch` to block stale or cross-read timeline evidence.
 
@@ -474,7 +489,13 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.172 \
+  --expected-version v0.1.173 \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
+  --output-dir /tmp/travel-video-studio-full-editor-drill \
+  --expected-version v0.1.173 \
+  --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
