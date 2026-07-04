@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""Audit non-GUI Jianying/CapCut local draft automation readiness."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import shutil
+import subprocess
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+
+TIMELINE_FILES = ("draft_content.json", "draft_info.json", "draft_meta_info.json", "template-2.tmp")
+TOOL_SOURCES = [
+    {
+        "name": "capcut-cli",
+        "url": "https://github.com/renezander030/capcut-cli",
+        "evidence": "Unofficial CLI/library that reads and writes local CapCut/JianYing draft JSON and detects modern storage targets.",
+        "kind": "node-cli",
+    },
+    {
+        "name": "pyCapCut",
+        "url": "https://github.com/GuanYixuan/pyCapCut",
+        "evidence": "Python CapCut draft generator derived from pyJianYingDraft; creates local drafts, imports SRT, adds media/text/transitions.",
+        "kind": "python-package",
+    },
+    {
+        "name": "pyJianYingDraft",
+        "url": "https://github.com/GuanYixuan/pyJianYingDraft",
+        "evidence": "Python JianYing draft generator; README warns JianYing 6+ draft_content.json is usually not plaintext JSON.",
+        "kind": "python-package",
+    },
+]
+
+
+def write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def common_draft_roots() -> list[Path]:
+    home = Path.home()
+    candidates = [
+        home / "Movies" / "CapCut Drafts",
+        home / "Movies" / "JianyingPro Drafts",
+        home / "Movies" / "JianYingPro Drafts",
+        home / "Movies" / "剪映草稿",
+        home / "Documents" / "CapCut Drafts",
+        home / "Documents" / "JianyingPro Drafts",
+        home / "Documents" / "JianYingPro Drafts",
+        home / "Documents" / "剪映草稿",
+        home / "Library" / "Application Support" / "CapCut",
+        home / "Library" / "Application Support" / "JianyingPro",
+        home / "Library" / "Application Support" / "JianYingPro",
+        home / "Library" / "Containers" / "com.lemon.lv",
+        home / "Library" / "Containers" / "com.lemon.lvoverseas",
+        home / "Library" / "Containers" / "com.bytedance.capcut",
+    ]
+    seen: set[str] = set()
+    roots: list[Path] = []
+    for root in candidates:
+        key = str(root.expanduser())
+        if key not in seen:
+            seen.add(key)
+            roots.append(root.expanduser())
+    return roots
+
+
+def run_command(cmd: list[str], timeout: float = 8.0) -> dict[str, Any]:
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+    except FileNotFoundError:
+        return {"available": False, "command": cmd, "error": "not found"}
+    except subprocess.TimeoutExpired:
+        return {"available": True, "command": cmd, "error": "timeout"}
+    return {
+        "available": result.returncode == 0,
+        "command": cmd,
+        "returncode": result.returncode,
+        "stdout": result.stdout.strip()[:2000],
+        "stderr": result.stderr.strip()[:2000],
+    }
+
+
+def command_available(name: str) -> bool:
+    return shutil.which(name) is not None
+
+
+def python_module_available(module_name: str) -> dict[str, Any]:
+    spec = importlib.util.find_spec(module_name)
+    return {
+        "module": module_name,
+        "available": spec is not None,
+        "origin": getattr(spec, "origin", None) if spec else None,
+    }
+
+
+def capcut_cli_state() -> dict[str, Any]:
+    binary = shutil.which("capcut") or shutil.which("capcut-cli")
+    if not binary:
+        return {"available": False, "binary": None, "versionProbe": None, "doctorProbe": None}
+    version_probe = run_command([binary, "--version"])
+    doctor_probe = run_command([binary, "doctor"], timeout=12.0)
+    return {
+        "available": True,
+        "binary": binary,
+        "versionProbe": version_probe,
+        "doctorProbe": doctor_probe,
+    }
+
+
+def sniff_json_file(path: Path) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "path": str(path),
+        "exists": path.exists(),
+        "sizeBytes": path.stat().st_size if path.exists() else 0,
+        "classification": "missing",
+        "parseableJson": False,
+        "startsWithJson": False,
+    }
+    if not path.exists() or not path.is_file():
+        return payload
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        payload.update({"classification": "unreadable", "error": str(exc)})
+        return payload
+    stripped = data.lstrip()
+    payload["leadingBytesHex"] = data[:16].hex()
+    payload["startsWithJson"] = bool(stripped.startswith(b"{") or stripped.startswith(b"["))
+    if not payload["startsWithJson"]:
+        payload["classification"] = "encrypted_or_opaque"
+        return payload
+    try:
+        text = data.decode("utf-8")
+        parsed = json.loads(text)
+    except Exception as exc:  # noqa: BLE001
+        payload.update({"classification": "corrupt_or_nonstandard_json", "error": str(exc)})
+        return payload
+    payload["parseableJson"] = True
+    payload["classification"] = "plaintext_json"
+    if isinstance(parsed, dict):
+        payload["topLevelKeys"] = sorted(str(key) for key in parsed.keys())[:40]
+        payload["hasMaterials"] = "materials" in parsed
+        payload["hasTracks"] = "tracks" in parsed
+        platform = parsed.get("platform")
+        if isinstance(platform, dict):
+            payload["platform"] = {key: platform.get(key) for key in ("app_source", "os", "version") if key in platform}
+    return payload
+
+
+def find_project_dirs(roots: list[Path], max_projects: int = 60) -> list[Path]:
+    projects: list[Path] = []
+    seen: set[str] = set()
+
+    def add_project(path: Path) -> None:
+        if len(projects) >= max_projects:
+            return
+        try:
+            resolved = path.expanduser().resolve()
+        except OSError:
+            return
+        key = str(resolved)
+        if key in seen:
+            return
+        if any((resolved / filename).exists() for filename in TIMELINE_FILES):
+            seen.add(key)
+            projects.append(resolved)
+
+    for root in roots:
+        root = root.expanduser()
+        if not root.exists() or not root.is_dir():
+            continue
+        add_project(root)
+        try:
+            for child in sorted(root.iterdir()):
+                if child.name.startswith("."):
+                    continue
+                if child.is_dir():
+                    add_project(child)
+                    try:
+                        for grandchild in sorted(child.iterdir()):
+                            if grandchild.is_dir() and not grandchild.name.startswith("."):
+                                add_project(grandchild)
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return projects
+
+
+def inspect_project(path: Path) -> dict[str, Any]:
+    files = {filename: sniff_json_file(path / filename) for filename in TIMELINE_FILES}
+    readable = [name for name, item in files.items() if item.get("classification") == "plaintext_json"]
+    opaque = [name for name, item in files.items() if item.get("classification") == "encrypted_or_opaque"]
+    corrupt = [name for name, item in files.items() if item.get("classification") == "corrupt_or_nonstandard_json"]
+    return {
+        "path": str(path),
+        "timelineFiles": files,
+        "readableTimelineFiles": readable,
+        "encryptedOrOpaqueTimelineFiles": opaque,
+        "corruptTimelineFiles": corrupt,
+        "hasReadableDraftJson": bool(readable),
+        "hasEncryptedOrOpaqueDraft": bool(opaque),
+    }
+
+
+def build_report(draft_roots: list[str] | None = None, require_ready: bool = False) -> dict[str, Any]:
+    supplied_roots = [Path(item).expanduser() for item in (draft_roots or [])]
+    roots = supplied_roots + [root for root in common_draft_roots() if root not in supplied_roots]
+    existing_roots = [root for root in roots if root.exists() and root.is_dir()]
+    projects = [inspect_project(path) for path in find_project_dirs(existing_roots)]
+
+    capcut_cli = capcut_cli_state()
+    pycapcut = python_module_available("pycapcut")
+    pyjianying = python_module_available("pyJianYingDraft")
+    tool_available = bool(capcut_cli.get("available") or pycapcut.get("available") or pyjianying.get("available"))
+
+    readable_project_count = sum(1 for project in projects if project.get("hasReadableDraftJson"))
+    opaque_project_count = sum(1 for project in projects if project.get("hasEncryptedOrOpaqueDraft"))
+    direct_create_possible = bool(tool_available and existing_roots)
+    direct_modify_possible = bool(tool_available and readable_project_count)
+    direct_draft_automation_ready = bool(direct_create_possible or direct_modify_possible)
+    direct_export_verified = False
+
+    checks: list[dict[str, Any]] = []
+
+    def add_check(name: str, status: str, evidence: Any, detail: str = "") -> None:
+        checks.append({"name": name, "status": status, "detail": detail, "evidence": evidence})
+
+    add_check(
+        "Unofficial local draft automation tooling is available",
+        "passed" if tool_available else ("blocked" if require_ready else "warning"),
+        {
+            "capcutCliAvailable": capcut_cli.get("available"),
+            "pyCapCutAvailable": pycapcut.get("available"),
+            "pyJianYingDraftAvailable": pyjianying.get("available"),
+        },
+        "Install capcut-cli, pycapcut, or pyJianYingDraft before attempting non-GUI draft generation.",
+    )
+    add_check(
+        "Local draft root exists",
+        "passed" if existing_roots else ("blocked" if require_ready else "warning"),
+        {"existingDraftRoots": [str(root) for root in existing_roots], "searchedDraftRoots": [str(root) for root in roots]},
+        "A draft root is needed before writing a project the desktop app can see.",
+    )
+    add_check(
+        "At least one readable plaintext draft timeline is available",
+        "passed" if readable_project_count else ("blocked" if require_ready and projects else "warning"),
+        {
+            "readableDraftProjectCount": readable_project_count,
+            "draftProjectCount": len(projects),
+            "encryptedOrOpaqueDraftProjectCount": opaque_project_count,
+        },
+        "Plaintext JSON is required for safe template modification. Encrypted/opaque JianYing drafts must not be edited blindly.",
+    )
+    add_check(
+        "Encrypted or opaque JianYing drafts are detected instead of modified",
+        "passed",
+        {
+            "encryptedOrOpaqueDraftProjectCount": opaque_project_count,
+            "policy": "detect_only_do_not_decrypt",
+        },
+    )
+    add_check(
+        "Direct draft automation does not claim in-app TTS or final export",
+        "passed",
+        {
+            "directDraftAutomationReady": direct_draft_automation_ready,
+            "directCreateDraftPossible": direct_create_possible,
+            "directModifyDraftPossible": direct_modify_possible,
+            "directDraftExportVerified": direct_export_verified,
+            "requiresGuiForFinalCapCutExport": True,
+        },
+        "Draft JSON tooling can prepare/edit a local project, but final CapCut/JianYing render and in-app TTS still need app proof.",
+    )
+
+    blockers = [check["name"] for check in checks if check["status"] == "blocked"]
+    warnings = [check["name"] for check in checks if check["status"] == "warning"]
+    status = "blocked" if blockers else ("passed_with_warnings" if warnings else "passed")
+    return {
+        "createdAt": datetime.now().isoformat(timespec="seconds"),
+        "status": status,
+        "checks": checks,
+        "blockers": blockers,
+        "warnings": warnings,
+        "summary": {
+            "capcutCliAvailable": capcut_cli.get("available"),
+            "capcutCliBinary": capcut_cli.get("binary"),
+            "pyCapCutAvailable": pycapcut.get("available"),
+            "pyJianYingDraftAvailable": pyjianying.get("available"),
+            "localDraftAutomationToolAvailable": tool_available,
+            "draftRootCount": len(existing_roots),
+            "draftProjectCount": len(projects),
+            "readableDraftProjectCount": readable_project_count,
+            "encryptedOrOpaqueDraftProjectCount": opaque_project_count,
+            "directCreateDraftPossible": direct_create_possible,
+            "directModifyDraftPossible": direct_modify_possible,
+            "directDraftAutomationReady": direct_draft_automation_ready,
+            "directDraftExportVerified": direct_export_verified,
+            "requiresGuiForFinalCapCutExport": True,
+            "detectsJianyingEncryptedDrafts": True,
+            "decryptsJianyingDrafts": False,
+            "claimsJianyingTtsOrExport": False,
+            "passed": sum(1 for check in checks if check["status"] == "passed"),
+            "blocked": len(blockers),
+            "warnings": len(warnings),
+            "total": len(checks),
+        },
+        "tools": {
+            "capcutCli": capcut_cli,
+            "pyCapCut": pycapcut,
+            "pyJianYingDraft": pyjianying,
+        },
+        "draftRoots": {
+            "searched": [str(root) for root in roots],
+            "existing": [str(root) for root in existing_roots],
+        },
+        "draftProjects": projects,
+        "researchSources": TOOL_SOURCES,
+        "nextActions": [
+            "Prefer DaVinci Resolve for the current fully automated finishing path.",
+            "If CapCut International or plaintext draft roots exist, run a throwaway draft-generation experiment before using real media.",
+            "If only encrypted JianYing 6+ drafts are found, do not decrypt or modify them; use GUI proof or switch to CapCut/plaintext draft workflow.",
+            "Never claim Jianying/CapCut TTS or final export from draft JSON evidence alone.",
+        ],
+        "safety": {
+            "launchesJianyingOrCapCut": False,
+            "writesDraftProject": False,
+            "decryptsDrafts": False,
+            "queuesRender": False,
+            "startsRender": False,
+            "downloadsExternalAssets": False,
+            "modifiesSourceFootage": False,
+            "modifiesSourceDrive": False,
+        },
+    }
+
+
+def write_markdown(path: Path, report: dict[str, Any]) -> None:
+    lines = [
+        "# Jianying/CapCut Draft Automation Audit",
+        "",
+        f"Status: `{report['status']}`",
+        "",
+        "## Summary",
+        "",
+        "```json",
+        json.dumps(report["summary"], ensure_ascii=False, indent=2),
+        "```",
+    ]
+    if report["blockers"]:
+        lines.extend(["", "## Blockers"])
+        lines.extend(f"- {item}" for item in report["blockers"])
+    if report["warnings"]:
+        lines.extend(["", "## Warnings"])
+        lines.extend(f"- {item}" for item in report["warnings"])
+    lines.extend(["", "## Research Sources"])
+    for source in report["researchSources"]:
+        lines.append(f"- {source['name']}: {source['url']}")
+    lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Audit non-GUI Jianying/CapCut local draft automation readiness.")
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--draft-root", action="append", default=[])
+    parser.add_argument("--require-ready", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    report = build_report(args.draft_root, require_ready=args.require_ready)
+    output_dir = Path(args.output_dir).expanduser().resolve()
+    write_json(output_dir / "jianying_capcut_draft_automation_audit.json", report)
+    write_markdown(output_dir / "jianying_capcut_draft_automation_audit.md", report)
+    payload = report if args.json else {"status": report["status"], "summary": report["summary"], "blockers": report["blockers"], "warnings": report["warnings"]}
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 2 if report["status"] == "blocked" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

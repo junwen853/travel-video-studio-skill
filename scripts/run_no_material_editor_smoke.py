@@ -15,6 +15,7 @@ from typing import Any
 import audit_editor_integration_contract
 import audit_audience_caption_contract
 import audit_bgm_musicality_contract
+import audit_jianying_capcut_draft_automation
 import audit_jianying_handoff_contract
 import audit_jianying_tts_export_readiness
 import create_skill_benchmark_fixture
@@ -428,6 +429,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Fixture: `{report['outputs']['fixtureDir']}`",
             f"- BGM hum trap: `{report['outputs']['bgmHumTrapPackageDir']}`",
             f"- Editor audit: `{report['outputs']['editorAuditJson']}`",
+            f"- Jianying/CapCut draft automation audit: `{report['outputs']['jianyingCapcutDraftAutomationJson']}`",
             f"- Jianying handoff: `{report['outputs']['jianyingHandoffDir']}`",
             f"- Jianying fake completed GUI proof trap: `{report['outputs']['jianyingFakeCompletedGuiProofTrapDir']}`",
             f"- Jianying current-audit bootstrap trap: `{report['outputs']['jianyingCurrentAuditBootstrapTrapDir']}`",
@@ -481,6 +483,17 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     )
     editor_output_dir = output_dir / "editor_integration"
     audit_editor_integration_contract.write_report(editor_output_dir, editor_report)
+
+    draft_automation_report = audit_jianying_capcut_draft_automation.build_report(require_ready=False)
+    draft_automation_dir = output_dir / "jianying_capcut_draft_automation"
+    audit_jianying_capcut_draft_automation.write_json(
+        draft_automation_dir / "jianying_capcut_draft_automation_audit.json",
+        draft_automation_report,
+    )
+    audit_jianying_capcut_draft_automation.write_markdown(
+        draft_automation_dir / "jianying_capcut_draft_automation_audit.md",
+        draft_automation_report,
+    )
 
     handoff_args = SimpleNamespace(
         package_dir=None,
@@ -583,6 +596,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"editor: {item}" for item in editor_report["blockers"])
     elif editor_report["warnings"]:
         warnings.extend(f"editor: {item}" for item in editor_report["warnings"])
+    if draft_automation_report["status"] == "blocked":
+        blockers.extend(f"jianying_capcut_draft_automation: {item}" for item in draft_automation_report["blockers"])
+    elif draft_automation_report["warnings"]:
+        warnings.extend(f"jianying_capcut_draft_automation: {item}" for item in draft_automation_report["warnings"])
     if str(jianying_handoff.get("status", "")).startswith("blocked"):
         blockers.extend(f"jianying_handoff: {item}" for item in jianying_handoff.get("blockers", []))
     if str(jianying_handoff_contract.get("status", "")).startswith("blocked"):
@@ -650,6 +667,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         )
 
     jianying_state_summary = ((editor_report.get("jianyingState") or {}).get("summary") or {})
+    draft_automation_summary = draft_automation_report.get("summary") or {}
     jianying_tts_export_summary = jianying_tts_export_readiness.get("summary") or {}
     jianying_installed = bool(jianying_state_summary.get("installed"))
     jianying_installed_required = bool(args.require_jianying)
@@ -697,6 +715,20 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingExecutableAppCount": jianying_state_summary.get("executableAppCount"),
             "jianyingSearchRoots": jianying_state_summary.get("searchRoots", []),
             "jianyingKnownAppNames": jianying_state_summary.get("knownAppNames", []),
+            "jianyingCapcutDraftAutomationStatus": draft_automation_report.get("status"),
+            "capcutCliAvailable": draft_automation_summary.get("capcutCliAvailable"),
+            "pyCapCutAvailable": draft_automation_summary.get("pyCapCutAvailable"),
+            "pyJianYingDraftAvailable": draft_automation_summary.get("pyJianYingDraftAvailable"),
+            "localDraftAutomationToolAvailable": draft_automation_summary.get("localDraftAutomationToolAvailable"),
+            "draftRootCount": draft_automation_summary.get("draftRootCount"),
+            "draftProjectCount": draft_automation_summary.get("draftProjectCount"),
+            "readableDraftProjectCount": draft_automation_summary.get("readableDraftProjectCount"),
+            "encryptedOrOpaqueDraftProjectCount": draft_automation_summary.get("encryptedOrOpaqueDraftProjectCount"),
+            "directCreateDraftPossible": draft_automation_summary.get("directCreateDraftPossible"),
+            "directModifyDraftPossible": draft_automation_summary.get("directModifyDraftPossible"),
+            "directDraftAutomationReady": draft_automation_summary.get("directDraftAutomationReady"),
+            "directDraftExportVerified": draft_automation_summary.get("directDraftExportVerified"),
+            "requiresGuiForFinalCapCutExport": draft_automation_summary.get("requiresGuiForFinalCapCutExport"),
             "jianyingHandoffStatus": jianying_handoff.get("status"),
             "jianyingHandoffContractStatus": jianying_handoff_contract.get("status"),
             "jianyingTtsExportReadinessStatus": jianying_tts_export_readiness.get("status"),
@@ -768,6 +800,15 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "warnings": editor_report["warnings"],
             "blockers": editor_report["blockers"],
             "jianyingState": editor_report.get("jianyingState"),
+        },
+        "jianyingCapcutDraftAutomation": {
+            "status": draft_automation_report.get("status"),
+            "summary": draft_automation_report.get("summary"),
+            "warnings": draft_automation_report.get("warnings", []),
+            "blockers": draft_automation_report.get("blockers", []),
+            "tools": draft_automation_report.get("tools"),
+            "draftRoots": draft_automation_report.get("draftRoots"),
+            "researchSources": draft_automation_report.get("researchSources"),
         },
         "jianyingHandoff": {
             "status": jianying_handoff.get("status"),
@@ -843,6 +884,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "bgmHumTrapPackageDir": str(bgm_hum_trap_dir),
             "bgmHumTrapJson": str(bgm_hum_trap_dir / "bgm_musicality_contract_audit.json"),
             "editorAuditJson": str(editor_output_dir / "editor_integration_contract_audit.json"),
+            "jianyingCapcutDraftAutomationJson": str(
+                draft_automation_dir / "jianying_capcut_draft_automation_audit.json"
+            ),
             "jianyingHandoffDir": str(output_dir / "jianying_handoff"),
             "jianyingHandoffManifest": str(output_dir / "jianying_handoff" / "jianying_handoff_manifest.json"),
             "jianyingGuiSmokeChecklist": str(output_dir / "jianying_handoff" / "gui_smoke_checklist.json"),
