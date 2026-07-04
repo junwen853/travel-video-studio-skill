@@ -30,7 +30,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Provides `fill_jianying_gui_proof_fields.py` so a real GUI export can machine-fill `gui_smoke_checklist.json` only when app/state/export/handoff identity is valid, the export is not source/handoff input media, and `completed_gui_proof` is safe to write.
 - Adds Resolve readback identity proof for live-write and V1/V3/A3 structure smokes, so a report must prove the readback project/timeline, item counts, and source paths match the current throwaway apply instead of an older Resolve state.
 - Runs one no-material editor smoke test that combines fixture generation, audience-caption clean/bad probes with `audienceCaptionBadProbeBlocked`, a procedural sine-hum BGM musicality trap with `bgmHumTrapBlocked`, DaVinci integration audit, Jianying/CapCut handoff evidence, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, and a current-audit bootstrap trap in one JSON/MD report.
-- Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved Resolve write/readback proof.
+- Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved `--apply-resolve-all` proof for live write, V1/V3/A3 structure, and render settings without queueing a render.
 - Runs a full no-material editor drill that ties release audit, editor matrix, focused Jianying/CapCut smoke, and optional DaVinci 4K render-export proof into one report while keeping `toolchainOnlyNoRealFootage=true`.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render; the apply path now requires the nested V1/V3/A3 structure prerequisite to have accepted identity and `sourcePathsMatch` proof before render settings are trusted.
@@ -126,9 +126,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.175.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.175/travel-video-studio-skill-v0.1.175.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.175.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.176.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.176/travel-video-studio-skill-v0.1.176.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.176.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -188,8 +188,9 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.175 \
+  --expected-version v0.1.176 \
   --overwrite \
+  --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
@@ -250,8 +251,9 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.175 \
+  --expected-version v0.1.176 \
   --overwrite \
+  --apply-resolve-all \
   --apply-resolve-render-export \
   --quality-profile delivery-4k \
   --json
@@ -505,13 +507,14 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.175 \
+  --expected-version v0.1.176 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.175 \
+  --expected-version v0.1.176 \
   --overwrite \
+  --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_gui_verification_pack.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
@@ -521,6 +524,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/prepare_jianying_gui_verific
 python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.py \
   --output-dir /tmp/travel-video-studio-editor-matrix \
   --overwrite \
+  --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \

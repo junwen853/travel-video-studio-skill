@@ -137,15 +137,20 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    apply_resolve_all = bool(getattr(args, "apply_resolve_all", False))
+    apply_resolve_live_write = bool(args.apply_resolve_live_write or apply_resolve_all)
+    apply_resolve_delivery_structure = bool(args.apply_resolve_delivery_structure or apply_resolve_all)
+    apply_resolve_render_settings = bool(args.apply_resolve_render_settings or apply_resolve_all)
+
     no_material_args = SimpleNamespace(
         output_dir=str(output_dir / "no_material_editor_smoke"),
         duration_seconds=args.duration_seconds,
         overwrite=True,
         require_resolve_reachable=(
             args.require_resolve_reachable
-            or args.apply_resolve_live_write
-            or args.apply_resolve_delivery_structure
-            or args.apply_resolve_render_settings
+            or apply_resolve_live_write
+            or apply_resolve_delivery_structure
+            or apply_resolve_render_settings
         ),
         require_jianying=args.require_jianying,
         json=True,
@@ -166,7 +171,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     live_write_args = SimpleNamespace(
         output_dir=str(output_dir / "resolve_live_write_smoke"),
         overwrite=True,
-        apply=args.apply_resolve_live_write,
+        apply=apply_resolve_live_write,
         allow_current_project_fallback=False,
         fallback_project_name=None,
         project_name=args.resolve_project_name,
@@ -182,7 +187,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     structure_args = SimpleNamespace(
         output_dir=str(output_dir / "resolve_delivery_structure_smoke"),
         overwrite=True,
-        apply=args.apply_resolve_delivery_structure,
+        apply=apply_resolve_delivery_structure,
         allow_current_project_fallback=False,
         fallback_project_name=None,
         project_name=args.resolve_structure_project_name,
@@ -210,7 +215,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         min_video_quality=args.render_min_video_quality,
         render_format=args.render_format,
         codec=args.render_codec,
-        apply_resolve_settings=args.apply_resolve_render_settings,
+        apply_resolve_settings=apply_resolve_render_settings,
         resolve_project_name=args.resolve_render_project_name,
         resolve_timeline_name=args.resolve_render_timeline_name,
         duration_seconds=args.duration_seconds,
@@ -233,9 +238,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
         if (
-            args.apply_resolve_live_write
-            or args.apply_resolve_delivery_structure
-            or args.apply_resolve_render_settings
+            apply_resolve_live_write
+            or apply_resolve_delivery_structure
+            or apply_resolve_render_settings
             or args.require_resolve_reachable
         ):
             blockers.extend(f"{prefix}: {item}" for item in resolve_writeability_report.get("blockers", []))
@@ -248,14 +253,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"resolve_live_write_smoke: {item}" for item in resolve_live_write_report.get("blockers", []))
     elif status_has_warning(resolve_live_write_report.get("status"), resolve_live_write_report.get("warnings", [])):
         warnings.extend(f"resolve_live_write_smoke: {item}" for item in resolve_live_write_report.get("warnings", []))
-    elif not args.apply_resolve_live_write and str(resolve_live_write_report.get("status")) == "ready_for_apply":
+    elif not apply_resolve_live_write and str(resolve_live_write_report.get("status")) == "ready_for_apply":
         warnings.append("resolve_live_write_smoke: dry-run only; add --apply-resolve-live-write to prove Resolve write/readback.")
 
     if status_is_blocked(resolve_structure_report.get("status")):
         blockers.extend(f"resolve_delivery_structure_smoke: {item}" for item in resolve_structure_report.get("blockers", []))
     elif status_has_warning(resolve_structure_report.get("status"), resolve_structure_report.get("warnings", [])):
         warnings.extend(f"resolve_delivery_structure_smoke: {item}" for item in resolve_structure_report.get("warnings", []))
-    elif not args.apply_resolve_delivery_structure and str(resolve_structure_report.get("status")) == "ready_for_apply":
+    elif not apply_resolve_delivery_structure and str(resolve_structure_report.get("status")) == "ready_for_apply":
         warnings.append(
             "resolve_delivery_structure_smoke: dry-run only; add --apply-resolve-delivery-structure "
             "to prove V1/V3/A3 Resolve write/readback."
@@ -265,7 +270,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"resolve_render_readiness_smoke: {item}" for item in resolve_render_readiness_report.get("blockers", []))
     elif status_has_warning(resolve_render_readiness_report.get("status"), resolve_render_readiness_report.get("warnings", [])):
         warnings.extend(f"resolve_render_readiness_smoke: {item}" for item in resolve_render_readiness_report.get("warnings", []))
-    elif not args.apply_resolve_render_settings and str(resolve_render_readiness_report.get("status")) == "passed":
+    elif not apply_resolve_render_settings and str(resolve_render_readiness_report.get("status")) == "passed":
         warnings.append(
             "resolve_render_readiness_smoke: dry-run settings only; add --apply-resolve-render-settings "
             "to prove Resolve SetRenderSettings/GetRenderSettings readback without queueing a render."
@@ -284,9 +289,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "status": status,
         "summary": {
             "noMaterialEditorSmokeStatus": no_material_report.get("status"),
+            "resolveAllApplyRequested": apply_resolve_all,
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
-            "resolveLiveWriteApplied": bool(args.apply_resolve_live_write),
+            "resolveLiveWriteApplied": apply_resolve_live_write,
             "resolveLiveWriteReadbackIdentityAccepted": (resolve_live_write_report.get("summary") or {}).get(
                 "readbackIdentityAccepted"
             ),
@@ -294,7 +300,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "readbackSourcePathsMatch"
             ),
             "resolveDeliveryStructureStatus": resolve_structure_report.get("status"),
-            "resolveDeliveryStructureApplied": bool(args.apply_resolve_delivery_structure),
+            "resolveDeliveryStructureApplied": apply_resolve_delivery_structure,
             "resolveDeliveryStructureReadbackIdentityAccepted": (resolve_structure_report.get("summary") or {}).get(
                 "readbackIdentityAccepted"
             ),
@@ -302,7 +308,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "readbackSourcePathsMatch"
             ),
             "resolveRenderReadinessStatus": resolve_render_readiness_report.get("status"),
-            "resolveRenderSettingsApplied": bool(args.apply_resolve_render_settings),
+            "resolveRenderSettingsApplied": apply_resolve_render_settings,
             "resolveRenderWidth": (resolve_render_readiness_report.get("summary") or {}).get("width"),
             "resolveRenderHeight": (resolve_render_readiness_report.get("summary") or {}).get("height"),
             "resolveRenderFps": (resolve_render_readiness_report.get("summary") or {}).get("fps"),
@@ -421,11 +427,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         },
         "safety": {
             "writesResolve": bool(
-                args.apply_resolve_live_write or args.apply_resolve_delivery_structure or args.apply_resolve_render_settings
+                apply_resolve_live_write or apply_resolve_delivery_structure or apply_resolve_render_settings
             ),
-            "setsResolveRenderSettings": bool(args.apply_resolve_render_settings),
+            "setsResolveRenderSettings": apply_resolve_render_settings,
             "createsNewResolveProjectOnly": bool(
-                args.apply_resolve_live_write or args.apply_resolve_delivery_structure or args.apply_resolve_render_settings
+                apply_resolve_live_write or apply_resolve_delivery_structure or apply_resolve_render_settings
             ),
             "queuesRender": False,
             "startsRender": False,
@@ -448,6 +454,14 @@ def main() -> int:
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--require-resolve-reachable", action="store_true")
     parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument(
+        "--apply-resolve-all",
+        action="store_true",
+        help=(
+            "Apply all safe non-render Resolve proofs: live write, V1/V3/A3 structure, "
+            "and render settings. This never queues or starts a render."
+        ),
+    )
     parser.add_argument("--apply-resolve-live-write", action="store_true")
     parser.add_argument("--apply-resolve-delivery-structure", action="store_true")
     parser.add_argument("--resolve-project-name")

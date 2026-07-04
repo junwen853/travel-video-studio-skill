@@ -148,6 +148,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    apply_resolve_all = bool(getattr(args, "apply_resolve_all", False))
+    apply_resolve_live_write = bool(args.apply_resolve_live_write or apply_resolve_all)
+    apply_resolve_delivery_structure = bool(args.apply_resolve_delivery_structure or apply_resolve_all)
+    apply_resolve_render_settings = bool(args.apply_resolve_render_settings or apply_resolve_all)
+
     skill_dir = Path(args.skill_dir).expanduser().resolve()
     release_audit_dir = output_dir / "skill_release_audit"
     release_report = run_skill_release_audit.build_report(
@@ -163,14 +168,15 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         overwrite=True,
         require_resolve_reachable=(
             args.require_resolve_reachable
-            or args.apply_resolve_live_write
-            or args.apply_resolve_delivery_structure
-            or args.apply_resolve_render_settings
+            or apply_resolve_live_write
+            or apply_resolve_delivery_structure
+            or apply_resolve_render_settings
             or args.apply_resolve_render_export
         ),
         require_jianying=args.require_jianying,
-        apply_resolve_live_write=args.apply_resolve_live_write,
-        apply_resolve_delivery_structure=args.apply_resolve_delivery_structure,
+        apply_resolve_all=apply_resolve_all,
+        apply_resolve_live_write=apply_resolve_live_write,
+        apply_resolve_delivery_structure=apply_resolve_delivery_structure,
         resolve_project_name=args.resolve_project_name,
         resolve_timeline_name=args.resolve_timeline_name,
         resolve_structure_project_name=args.resolve_structure_project_name,
@@ -189,7 +195,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         render_min_video_quality=80000,
         render_format=args.render_format,
         render_codec=args.render_codec,
-        apply_resolve_render_settings=args.apply_resolve_render_settings,
+        apply_resolve_render_settings=apply_resolve_render_settings,
         resolve_render_project_name=args.resolve_render_project_name,
         resolve_render_timeline_name=args.resolve_render_timeline_name,
         render_settings_timeline_width=3840,
@@ -306,6 +312,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "skillReleaseAuditPassed": release_summary.get("passed"),
             "skillReleaseAuditTotal": release_summary.get("total"),
             "editorDeliveryMatrixStatus": matrix_report.get("status"),
+            "resolveAllApplyRequested": apply_resolve_all,
             "resolveReachable": matrix_summary.get("resolveReachable"),
             "resolveWriteabilityStatus": matrix_summary.get("resolveWriteabilityStatus"),
             "resolveRenderReadinessStatus": matrix_summary.get("resolveRenderReadinessStatus"),
@@ -377,16 +384,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         },
         "safety": {
             "writesResolve": bool(
-                args.apply_resolve_live_write
-                or args.apply_resolve_delivery_structure
-                or args.apply_resolve_render_settings
+                apply_resolve_live_write
+                or apply_resolve_delivery_structure
+                or apply_resolve_render_settings
                 or args.apply_resolve_render_export
             ),
-            "setsResolveRenderSettings": bool(args.apply_resolve_render_settings or args.apply_resolve_render_export),
+            "setsResolveRenderSettings": bool(apply_resolve_render_settings or args.apply_resolve_render_export),
             "createsNewResolveProjectOnly": bool(
-                args.apply_resolve_live_write
-                or args.apply_resolve_delivery_structure
-                or args.apply_resolve_render_settings
+                apply_resolve_live_write
+                or apply_resolve_delivery_structure
+                or apply_resolve_render_settings
                 or args.apply_resolve_render_export
             ),
             "queuesRender": bool(args.apply_resolve_render_export),
@@ -414,6 +421,14 @@ def main() -> int:
     parser.add_argument("--expected-version")
     parser.add_argument("--require-resolve-reachable", action="store_true")
     parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument(
+        "--apply-resolve-all",
+        action="store_true",
+        help=(
+            "Apply all safe non-render Resolve proofs through the editor matrix: live write, "
+            "V1/V3/A3 structure, and render settings. This does not queue/start a render."
+        ),
+    )
     parser.add_argument("--apply-resolve-live-write", action="store_true")
     parser.add_argument("--apply-resolve-delivery-structure", action="store_true")
     parser.add_argument("--apply-resolve-render-settings", action="store_true")
