@@ -13,6 +13,7 @@ from typing import Any
 
 import audit_resolve_writeability_state
 import run_no_material_editor_smoke
+import run_no_material_cover_title_composition_smoke
 import run_no_material_music_pacing_smoke
 import run_no_material_transition_smoothness_smoke
 import run_resolve_delivery_structure_smoke
@@ -125,6 +126,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- No-material smoke: `{report['outputs']['noMaterialSmokeDir']}`",
             f"- Transition smoothness smoke: `{report['outputs']['transitionSmoothnessSmokeDir']}`",
             f"- Music pacing smoke: `{report['outputs']['musicPacingSmokeDir']}`",
+            f"- Cover title composition smoke: `{report['outputs']['coverTitleCompositionSmokeDir']}`",
             f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
             f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
             f"- Resolve delivery-structure smoke: `{report['outputs']['resolveDeliveryStructureDir']}`",
@@ -182,6 +184,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         json=True,
     )
     music_pacing_report = run_no_material_music_pacing_smoke.build_report(music_pacing_args)
+
+    cover_title_args = SimpleNamespace(
+        output_dir=str(output_dir / "cover_title_composition_smoke"),
+        overwrite=True,
+        min_title_contrast_ratio=4.5,
+        min_title_hold_seconds=1.5,
+        min_bad_trap_blockers=12,
+        json=True,
+    )
+    cover_title_report = run_no_material_cover_title_composition_smoke.build_report(cover_title_args)
 
     resolve_writeability_report = audit_resolve_writeability_state.build_report()
     resolve_writeability_dir = output_dir / "resolve_writeability"
@@ -270,6 +282,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"music_pacing_smoke: {item}" for item in music_pacing_report.get("blockers", []))
     elif status_has_warning(music_pacing_report.get("status"), music_pacing_report.get("warnings", [])):
         warnings.extend(f"music_pacing_smoke: {item}" for item in music_pacing_report.get("warnings", []))
+
+    if status_is_blocked(cover_title_report.get("status")):
+        blockers.extend(f"cover_title_composition_smoke: {item}" for item in cover_title_report.get("blockers", []))
+    elif status_has_warning(cover_title_report.get("status"), cover_title_report.get("warnings", [])):
+        warnings.extend(f"cover_title_composition_smoke: {item}" for item in cover_title_report.get("warnings", []))
 
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
@@ -375,6 +392,40 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "requiresRealBgmForFinalMusicPacing"
             ),
             "claimsFinalMusicPacing": (music_pacing_report.get("summary") or {}).get("claimsFinalMusicPacing"),
+            "coverTitleCompositionSmokeStatus": cover_title_report.get("status"),
+            "goodCoverTitleRowsPassed": (cover_title_report.get("summary") or {}).get("goodCoverTitleRowsPassed"),
+            "badCoverTitleTrapBlocked": (cover_title_report.get("summary") or {}).get("badCoverTitleTrapBlocked"),
+            "badCoverTitleTrapBlockerCount": (cover_title_report.get("summary") or {}).get(
+                "badCoverTitleTrapBlockerCount"
+            ),
+            "singleMainTitleLayer": (cover_title_report.get("summary") or {}).get("singleMainTitleLayer"),
+            "cleanDestinationTitlePassed": (cover_title_report.get("summary") or {}).get(
+                "cleanDestinationTitlePassed"
+            ),
+            "bilingualHierarchyPassed": (cover_title_report.get("summary") or {}).get("bilingualHierarchyPassed"),
+            "noDuplicateOrGhostedTitle": (cover_title_report.get("summary") or {}).get("noDuplicateOrGhostedTitle"),
+            "noRouteDateInternalOverlay": (cover_title_report.get("summary") or {}).get(
+                "noRouteDateInternalOverlay"
+            ),
+            "titleSubtitleSafeZonePassed": (cover_title_report.get("summary") or {}).get(
+                "titleSubtitleSafeZonePassed"
+            ),
+            "scenicEstablishingEvidencePassed": (cover_title_report.get("summary") or {}).get(
+                "scenicEstablishingEvidencePassed"
+            ),
+            "titleContrastAndStrokePassed": (cover_title_report.get("summary") or {}).get(
+                "titleContrastAndStrokePassed"
+            ),
+            "noPortraitOpeningRegression": (cover_title_report.get("summary") or {}).get(
+                "noPortraitOpeningRegression"
+            ),
+            "bgmOnlyOpeningTitlePassed": (cover_title_report.get("summary") or {}).get(
+                "bgmOnlyOpeningTitlePassed"
+            ),
+            "requiresRealFrameProofForFinalCoverTitle": (cover_title_report.get("summary") or {}).get(
+                "requiresRealFrameProofForFinalCoverTitle"
+            ),
+            "claimsFinalCoverTitle": (cover_title_report.get("summary") or {}).get("claimsFinalCoverTitle"),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
@@ -517,6 +568,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "noMaterialEditorSmoke": compact_smoke(no_material_report),
         "transitionSmoothnessSmoke": compact_smoke(transition_smoothness_report),
         "musicPacingSmoke": compact_smoke(music_pacing_report),
+        "coverTitleCompositionSmoke": compact_smoke(cover_title_report),
         "resolveWriteability": compact_writeability(resolve_writeability_report),
         "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
         "resolveDeliveryStructureSmoke": compact_structure_smoke(resolve_structure_report),
@@ -528,6 +580,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "noMaterialSmokeDir": str(output_dir / "no_material_editor_smoke"),
             "transitionSmoothnessSmokeDir": str(output_dir / "transition_smoothness_smoke"),
             "musicPacingSmokeDir": str(output_dir / "music_pacing_smoke"),
+            "coverTitleCompositionSmokeDir": str(output_dir / "cover_title_composition_smoke"),
             "resolveWriteabilityDir": str(resolve_writeability_dir),
             "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
             "resolveDeliveryStructureDir": str(output_dir / "resolve_delivery_structure_smoke"),
