@@ -349,6 +349,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingExecutableAppCount": no_material_summary.get("jianyingExecutableAppCount"),
             "jianyingSearchRoots": no_material_summary.get("jianyingSearchRoots", []),
             "jianyingKnownAppNames": no_material_summary.get("jianyingKnownAppNames", []),
+            "jianyingInstalledRequired": no_material_summary.get("jianyingInstalledRequired", bool(args.require_jianying)),
+            "jianyingBlockedByMissingApp": no_material_summary.get("jianyingBlockedByMissingApp"),
+            "jianyingHandoffOnlyNotGuiProof": no_material_summary.get("jianyingHandoffOnlyNotGuiProof"),
+            "jianyingClaimsTtsOrExport": no_material_summary.get("jianyingClaimsTtsOrExport"),
             "jianyingHandoffStatus": (no_material_report.get("jianyingHandoff") or {}).get("status"),
             "jianyingHandoffContractStatus": (no_material_report.get("jianyingHandoffContract") or {}).get("status"),
             "jianyingTtsExportReadinessStatus": (no_material_report.get("jianyingTtsExportReadiness") or {}).get("status"),
@@ -453,7 +457,13 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--require-resolve-reachable", action="store_true")
-    parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument(
+        "--require-jianying",
+        "--require-jianying-installed",
+        dest="require_jianying",
+        action="store_true",
+        help="Require a locally installed Jianying/CapCut app; otherwise the matrix blocks instead of treating handoff readiness as GUI proof.",
+    )
     parser.add_argument(
         "--apply-resolve-all",
         action="store_true",

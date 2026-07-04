@@ -650,6 +650,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         )
 
     jianying_state_summary = ((editor_report.get("jianyingState") or {}).get("summary") or {})
+    jianying_tts_export_summary = jianying_tts_export_readiness.get("summary") or {}
+    jianying_installed = bool(jianying_state_summary.get("installed"))
+    jianying_installed_required = bool(args.require_jianying)
+    jianying_blocked_by_missing_app = bool(jianying_installed_required and not jianying_installed)
+    jianying_claims_tts_or_export = bool(
+        jianying_tts_export_summary.get("exportCountsAsGuiProof")
+        and jianying_tts_export_summary.get("guiExportVideoProofAccepted")
+        and jianying_tts_export_summary.get("guiExportAudioProofAccepted")
+    )
+    jianying_handoff_only_not_gui_proof = not jianying_claims_tts_or_export
     status = "blocked" if blockers else ("passed_with_warnings" if warnings else "passed")
     report = {
         "createdAt": datetime.now().isoformat(timespec="seconds"),
@@ -678,7 +688,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "bgmHumTrapSingleBandDominance": (bgm_hum_trap_summary.get("audio") or {}).get("singleBandDominance"),
             "editorStatus": editor_report["status"],
             "jianyingStateStatus": (editor_report.get("jianyingState") or {}).get("status"),
-            "jianyingInstalled": bool(jianying_state_summary.get("installed")),
+            "jianyingInstalled": jianying_installed,
+            "jianyingInstalledRequired": jianying_installed_required,
+            "jianyingBlockedByMissingApp": jianying_blocked_by_missing_app,
+            "jianyingHandoffOnlyNotGuiProof": jianying_handoff_only_not_gui_proof,
+            "jianyingClaimsTtsOrExport": jianying_claims_tts_or_export,
             "jianyingAppCount": jianying_state_summary.get("appCount"),
             "jianyingExecutableAppCount": jianying_state_summary.get("executableAppCount"),
             "jianyingSearchRoots": jianying_state_summary.get("searchRoots", []),
@@ -689,12 +703,8 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingGuiSmokeChecklistPrepared": (jianying_handoff_contract.get("summary") or {}).get(
                 "guiSmokeChecklistPrepared"
             ),
-            "jianyingGuiProofPendingFields": (jianying_tts_export_readiness.get("summary") or {}).get(
-                "guiProofPendingFields"
-            ),
-            "jianyingGuiProofCompleteForClaim": (jianying_tts_export_readiness.get("summary") or {}).get(
-                "guiProofCompleteForClaim"
-            ),
+            "jianyingGuiProofPendingFields": jianying_tts_export_summary.get("guiProofPendingFields"),
+            "jianyingGuiProofCompleteForClaim": jianying_tts_export_summary.get("guiProofCompleteForClaim"),
             "jianyingFalseGuiClaimTrapStatus": jianying_false_gui_claim_readiness.get("status"),
             "jianyingFalseGuiClaimTrapBlocked": false_gui_claim_blocked,
             "jianyingFalseGuiClaimTrapBlockers": jianying_false_gui_claim_readiness.get("blockers", []),
@@ -724,16 +734,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingCurrentAuditBootstrapExportIsPreparedInput": current_audit_bootstrap_export_is_input,
             "jianyingCurrentAuditBootstrapStateAccepted": current_audit_bootstrap_state_accepted,
             "jianyingCurrentAuditBootstrapBlockers": jianying_current_audit_bootstrap_readiness.get("blockers", []),
-            "jianyingExportOrigin": (jianying_tts_export_readiness.get("summary") or {}).get("exportOrigin"),
-            "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
-                "exportCountsAsGuiProof"
-            ),
-            "jianyingGuiExportFileMatchesChecklist": (jianying_tts_export_readiness.get("summary") or {}).get(
-                "exportFileMatchesChecklist"
-            ),
-            "jianyingGuiExportVideoProofAccepted": (jianying_tts_export_readiness.get("summary") or {}).get(
-                "guiExportVideoProofAccepted"
-            ),
+            "jianyingExportOrigin": jianying_tts_export_summary.get("exportOrigin"),
+            "jianyingExportCountsAsGuiProof": jianying_tts_export_summary.get("exportCountsAsGuiProof"),
+            "jianyingGuiExportFileMatchesChecklist": jianying_tts_export_summary.get("exportFileMatchesChecklist"),
+            "jianyingGuiExportVideoProofAccepted": jianying_tts_export_summary.get("guiExportVideoProofAccepted"),
             "warnings": len(warnings),
             "blockers": len(blockers),
         },
@@ -868,7 +872,13 @@ def main() -> int:
     parser.add_argument("--duration-seconds", type=float, default=0.5)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--require-resolve-reachable", action="store_true")
-    parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument(
+        "--require-jianying",
+        "--require-jianying-installed",
+        dest="require_jianying",
+        action="store_true",
+        help="Require a locally installed Jianying/CapCut app; otherwise the smoke blocks instead of treating handoff readiness as GUI proof.",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     report = build_report(args)
