@@ -361,6 +361,15 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingFalseGuiNoFileClaimTrapBlocked": no_material_summary.get("jianyingFalseGuiNoFileClaimTrapBlocked"),
             "jianyingStaleManifestCopyTrapStatus": no_material_summary.get("jianyingStaleManifestCopyTrapStatus"),
             "jianyingStaleManifestCopyTrapBlocked": no_material_summary.get("jianyingStaleManifestCopyTrapBlocked"),
+            "jianyingFakeCompletedGuiProofTrapStatus": no_material_summary.get("jianyingFakeCompletedGuiProofTrapStatus"),
+            "jianyingFakeCompletedGuiProofTrapBlocked": no_material_summary.get("jianyingFakeCompletedGuiProofTrapBlocked"),
+            "jianyingFakeCompletedGuiProofStateAccepted": no_material_summary.get("jianyingFakeCompletedGuiProofStateAccepted"),
+            "jianyingFakeCompletedGuiProofExportIsPreparedInput": no_material_summary.get(
+                "jianyingFakeCompletedGuiProofExportIsPreparedInput"
+            ),
+            "jianyingFakeCompletedGuiProofPostExportAccepted": no_material_summary.get(
+                "jianyingFakeCompletedGuiProofPostExportAccepted"
+            ),
             "jianyingExportOrigin": (no_material_report.get("summary") or {}).get("jianyingExportOrigin"),
             "jianyingExportCountsAsGuiProof": (no_material_report.get("summary") or {}).get("jianyingExportCountsAsGuiProof"),
             "jianyingGuiExportFileMatchesChecklist": (no_material_report.get("summary") or {}).get(

@@ -177,6 +177,120 @@ def build_bgm_hum_trap(output_dir: Path) -> tuple[Path, dict[str, Any]]:
     return package_dir, report
 
 
+def build_fake_completed_gui_proof_trap(fixture_dir: Path, fixture_manifest: dict[str, Any], output_dir: Path) -> dict[str, Any]:
+    fake_handoff_dir = output_dir / "jianying_fake_completed_gui_proof_trap"
+    handoff_args = SimpleNamespace(
+        package_dir=None,
+        source_dir=str(fixture_dir / "source_media_read_only"),
+        subtitle_file=str(fixture_dir / "viewer_subtitles.srt"),
+        text_file=str(fixture_dir / "text_only_narration_export.txt"),
+        bgm_file=None,
+        output_dir=str(fake_handoff_dir),
+        overwrite=True,
+        json=True,
+    )
+    prepare_jianying_handoff_package.build_handoff(handoff_args)
+
+    fake_support_dir = output_dir / "jianying_fake_completed_gui_proof_support"
+    fake_app_dir = fake_support_dir / "FakeCapCut.app"
+    fake_executable = fake_app_dir / "Contents" / "MacOS" / "FakeCapCut"
+    fake_executable.parent.mkdir(parents=True, exist_ok=True)
+    fake_executable.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_executable.chmod(0o755)
+
+    fake_state_json = fake_support_dir / "fake_state.json"
+    fake_state = {
+        "status": "passed",
+        "summary": {
+            "installed": True,
+            "appCount": 1,
+            "searchRoots": [str(fake_support_dir)],
+            "knownAppNames": ["FakeCapCut.app"],
+            "readableMetadataCount": 0,
+            "executableAppCount": 1,
+        },
+        "applications": [
+            {
+                "path": str(fake_app_dir),
+                "name": "FakeCapCut.app",
+                "info": {"exists": False, "path": str(fake_app_dir / "Contents" / "Info.plist")},
+                "matchedNameTokens": ["CapCut"],
+                "matchedBundleTokens": [],
+                "executablePath": str(fake_executable),
+                "executableExists": True,
+                "executableIsFile": True,
+            }
+        ],
+        "capabilities": {
+            "directApiAssumed": False,
+            "guiAutomationPossible": True,
+            "handoffPackageSupported": True,
+            "ttsRecommendedInApp": True,
+            "ttsVerified": False,
+            "exportVerified": False,
+        },
+    }
+    write_json(fake_state_json, fake_state)
+
+    fake_gui_export_path = str((fixture_manifest.get("videos") or [{}])[0].get("path") or "")
+    fake_gui_export_file = Path(fake_gui_export_path) if fake_gui_export_path else None
+    fake_post_export_json = fake_support_dir / "fake_post_export.json"
+    write_json(
+        fake_post_export_json,
+        {
+            "status": "passed",
+            "summary": {"exportFile": str(fake_gui_export_file) if fake_gui_export_file else None, "origin": "gui"},
+        },
+    )
+
+    checklist_path = fake_handoff_dir / "gui_smoke_checklist.json"
+    checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    proof_fields = checklist.get("proofFieldsToFillAfterGui") if isinstance(checklist.get("proofFieldsToFillAfterGui"), dict) else {}
+    proof_fields.update(
+        {
+            "appPath": str(fake_app_dir),
+            "stateAuditJson": str(fake_state_json),
+            "importOrigin": "gui",
+            "importedFromHandoffDir": str(fake_handoff_dir),
+            "importedMediaCount": len(fixture_manifest.get("videos") or []),
+            "ttsScriptSource": str(fake_handoff_dir / "tts_import" / "tts_script.txt"),
+            "ttsVoicePreset": "fake completed GUI proof trap voice",
+            "ttsGeneratedInApp": True,
+            "ttsAudioAuditioned": True,
+            "bgmImported": False,
+            "sourceMediaUntouched": True,
+            "exportFile": str(fake_gui_export_file) if fake_gui_export_file else None,
+            "exportOrigin": "gui",
+            "ffprobeVideoAccepted": True,
+            "ffprobeAudioAccepted": True,
+            "subtitleVisibilityChecked": True,
+            "postExportAuditJson": str(fake_post_export_json),
+        }
+    )
+    checklist["status"] = "completed_gui_smoke"
+    checklist["proofStatus"] = "completed_gui_proof"
+    checklist["proofFieldsToFillAfterGui"] = proof_fields
+    checklist["guiProofPendingFields"] = []
+    write_json(checklist_path, checklist)
+
+    readiness = audit_jianying_tts_export_readiness.build_report(
+        fake_handoff_dir,
+        state_json=fake_state_json,
+        export_file=fake_gui_export_file if fake_gui_export_file and fake_gui_export_file.exists() else None,
+        export_origin="gui",
+        require_installed=False,
+    )
+    audit_jianying_tts_export_readiness.write_json(
+        fake_handoff_dir / "fake_completed_gui_proof_readiness_audit.json",
+        readiness,
+    )
+    audit_jianying_tts_export_readiness.write_markdown(
+        fake_handoff_dir / "fake_completed_gui_proof_readiness_audit.md",
+        readiness,
+    )
+    return readiness
+
+
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
     lines = [
         "# No-Material Editor Smoke Test",
@@ -204,6 +318,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- BGM hum trap: `{report['outputs']['bgmHumTrapPackageDir']}`",
             f"- Editor audit: `{report['outputs']['editorAuditJson']}`",
             f"- Jianying handoff: `{report['outputs']['jianyingHandoffDir']}`",
+            f"- Jianying fake completed GUI proof trap: `{report['outputs']['jianyingFakeCompletedGuiProofTrapDir']}`",
         ]
     )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -306,6 +421,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         export_origin="gui",
         require_installed=False,
     )
+    jianying_fake_completed_gui_proof_readiness = build_fake_completed_gui_proof_trap(fixture_dir, fixture_manifest, output_dir)
     tts_export_dir = output_dir / "jianying_tts_export_readiness"
     audit_jianying_tts_export_readiness.write_json(
         tts_export_dir / "jianying_tts_export_readiness_audit.json",
@@ -369,6 +485,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     stale_manifest_copy_blocked = str(jianying_stale_manifest_copy_contract.get("status", "")).startswith("blocked")
     if not stale_manifest_copy_blocked:
         blockers.append("jianying_stale_manifest_copy_trap: copied handoff with stale manifest checklist path was not blocked")
+    fake_completed_gui_proof_blocked = str(jianying_fake_completed_gui_proof_readiness.get("status", "")).startswith("blocked")
+    if not fake_completed_gui_proof_blocked:
+        blockers.append(
+            "jianying_fake_completed_gui_proof_trap: fake state/app/post-export proof plus source-media export was not blocked"
+        )
 
     jianying_state_summary = ((editor_report.get("jianyingState") or {}).get("summary") or {})
     status = "blocked" if blockers else ("passed_with_warnings" if warnings else "passed")
@@ -425,6 +546,18 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingStaleManifestCopyTrapStatus": jianying_stale_manifest_copy_contract.get("status"),
             "jianyingStaleManifestCopyTrapBlocked": stale_manifest_copy_blocked,
             "jianyingStaleManifestCopyTrapBlockers": jianying_stale_manifest_copy_contract.get("blockers", []),
+            "jianyingFakeCompletedGuiProofTrapStatus": jianying_fake_completed_gui_proof_readiness.get("status"),
+            "jianyingFakeCompletedGuiProofTrapBlocked": fake_completed_gui_proof_blocked,
+            "jianyingFakeCompletedGuiProofTrapBlockers": jianying_fake_completed_gui_proof_readiness.get("blockers", []),
+            "jianyingFakeCompletedGuiProofStateAccepted": (
+                jianying_fake_completed_gui_proof_readiness.get("summary") or {}
+            ).get("stateProofIdentityAccepted"),
+            "jianyingFakeCompletedGuiProofExportIsPreparedInput": (
+                jianying_fake_completed_gui_proof_readiness.get("summary") or {}
+            ).get("exportFileIsPreparedInput"),
+            "jianyingFakeCompletedGuiProofPostExportAccepted": (
+                jianying_fake_completed_gui_proof_readiness.get("summary") or {}
+            ).get("postExportProofIdentityAccepted"),
             "jianyingExportOrigin": (jianying_tts_export_readiness.get("summary") or {}).get("exportOrigin"),
             "jianyingExportCountsAsGuiProof": (jianying_tts_export_readiness.get("summary") or {}).get(
                 "exportCountsAsGuiProof"
@@ -510,6 +643,17 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "blockers": jianying_stale_manifest_copy_contract.get("blockers", []),
             "guiProofContract": jianying_stale_manifest_copy_contract.get("guiProofContract"),
         },
+        "jianyingFakeCompletedGuiProofTrap": {
+            "status": jianying_fake_completed_gui_proof_readiness.get("status"),
+            "summary": jianying_fake_completed_gui_proof_readiness.get("summary"),
+            "warnings": jianying_fake_completed_gui_proof_readiness.get("warnings", []),
+            "blockers": jianying_fake_completed_gui_proof_readiness.get("blockers", []),
+            "stateProofIdentity": jianying_fake_completed_gui_proof_readiness.get("stateProofIdentity"),
+            "exportInputIdentity": jianying_fake_completed_gui_proof_readiness.get("exportInputIdentity"),
+            "postExportProofIdentity": jianying_fake_completed_gui_proof_readiness.get("postExportProofIdentity"),
+            "exportProbe": jianying_fake_completed_gui_proof_readiness.get("exportProbe"),
+            "proofPathReport": jianying_fake_completed_gui_proof_readiness.get("proofPathReport"),
+        },
         "outputs": {
             "fixtureDir": str(fixture_dir),
             "fixtureManifest": str(fixture_dir / "benchmark_fixture_manifest.json"),
@@ -523,6 +667,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingGuiSmokeChecklist": str(output_dir / "jianying_handoff" / "gui_smoke_checklist.json"),
             "jianyingHandoffContractJson": str(output_dir / "jianying_handoff" / "jianying_handoff_contract_audit.json"),
             "jianyingStaleManifestCopyTrapDir": str(stale_manifest_copy_dir),
+            "jianyingFakeCompletedGuiProofTrapDir": str(output_dir / "jianying_fake_completed_gui_proof_trap"),
             "jianyingTtsExportReadinessJson": str(tts_export_dir / "jianying_tts_export_readiness_audit.json"),
         },
         "safety": {

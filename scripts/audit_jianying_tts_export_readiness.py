@@ -116,6 +116,27 @@ def resolve_proof_path(path_value: Any, handoff_dir: Path | None) -> Path | None
     return path.resolve()
 
 
+def path_is_relative_to(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root)
+    except ValueError:
+        return False
+    return True
+
+
+def path_matches_any(path: Path | None, candidates: list[Path]) -> bool:
+    if not path:
+        return False
+    return any(path == candidate for candidate in candidates)
+
+
+def safe_int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def export_file_matches_gui_checklist(export_probe: dict[str, Any], proof_fields: dict[str, Any], handoff_dir: Path | None) -> dict[str, Any]:
     export_path = resolve_proof_path(export_probe.get("path"), None)
     checklist_path = resolve_proof_path(proof_fields.get("exportFile"), handoff_dir)
@@ -170,6 +191,196 @@ def proof_path_report(proof_fields: dict[str, Any], handoff_dir: Path | None) ->
     }
 
 
+def trusted_app_roots() -> list[Path]:
+    roots: list[Path] = []
+    for value in ["/Applications", str(Path.home() / "Applications"), "/System/Applications", "/System/Volumes/Data/Applications"]:
+        path = Path(value).expanduser()
+        if path.exists():
+            roots.append(path.resolve())
+    users_root = Path("/Users")
+    if users_root.exists():
+        for user_dir in sorted(users_root.iterdir()):
+            app_dir = user_dir / "Applications"
+            if app_dir.exists():
+                roots.append(app_dir.resolve())
+    unique: dict[str, Path] = {}
+    for root in roots:
+        unique[str(root)] = root
+    return list(unique.values())
+
+
+def state_app_identity_report(
+    state: dict[str, Any],
+    state_json: Path | None,
+    proof_fields: dict[str, Any],
+    handoff_dir: Path | None,
+) -> dict[str, Any]:
+    proof_state_path = resolve_proof_path(proof_fields.get("stateAuditJson"), handoff_dir)
+    proof_state = load_json(proof_state_path) if proof_state_path else {}
+    state_for_identity = proof_state if proof_state else state
+    summary = state_for_identity.get("summary") if isinstance(state_for_identity.get("summary"), dict) else {}
+    capabilities = state_for_identity.get("capabilities") if isinstance(state_for_identity.get("capabilities"), dict) else {}
+    applications = state_for_identity.get("applications") if isinstance(state_for_identity.get("applications"), list) else []
+
+    app_path = resolve_proof_path(proof_fields.get("appPath"), handoff_dir)
+    matched_application = None
+    for app in applications:
+        if not isinstance(app, dict):
+            continue
+        candidate = resolve_proof_path(app.get("path"), None)
+        if app_path and candidate == app_path:
+            matched_application = app
+            break
+
+    trusted_roots = trusted_app_roots()
+    app_path_under_trusted_root = bool(app_path and any(path_is_relative_to(app_path, root) or app_path == root for root in trusted_roots))
+    actual_app_record = audit_jianying_capcut_state.app_record(app_path) if app_path and app_path.exists() and app_path.is_dir() else {}
+    actual_info = actual_app_record.get("info") if isinstance(actual_app_record.get("info"), dict) else {}
+    matched_name_tokens = actual_app_record.get("matchedNameTokens") or []
+    matched_bundle_tokens = actual_app_record.get("matchedBundleTokens") or []
+    state_matched_name_tokens = (matched_application or {}).get("matchedNameTokens") or []
+    state_matched_bundle_tokens = (matched_application or {}).get("matchedBundleTokens") or []
+    metadata_recognized = bool(actual_info.get("exists") and not actual_info.get("error") and (matched_name_tokens or matched_bundle_tokens))
+    executable_path = resolve_proof_path(actual_app_record.get("executablePath"), None)
+    executable_readable = bool(
+        actual_app_record.get("executableExists")
+        and actual_app_record.get("executableIsFile")
+        and executable_path
+        and executable_path.exists()
+        and executable_path.is_file()
+    )
+    state_json_matches_argument = True
+    if state_json and proof_state_path:
+        state_json_matches_argument = state_json.expanduser().resolve() == proof_state_path
+
+    accepted = bool(
+        proof_state_path
+        and proof_state_path.exists()
+        and proof_state
+        and summary.get("installed")
+        and safe_int(summary.get("appCount")) > 0
+        and safe_int(summary.get("executableAppCount")) > 0
+        and capabilities.get("directApiAssumed") is False
+        and app_path
+        and app_path.exists()
+        and app_path.is_dir()
+        and matched_application
+        and metadata_recognized
+        and executable_readable
+        and app_path_under_trusted_root
+        and state_json_matches_argument
+    )
+    return {
+        "accepted": accepted,
+        "proofStateAuditJson": str(proof_state_path) if proof_state_path else None,
+        "stateJsonArgument": str(state_json.expanduser().resolve()) if state_json else None,
+        "stateJsonMatchesArgument": state_json_matches_argument,
+        "proofStateJsonLoaded": bool(proof_state),
+        "stateInstalled": bool(summary.get("installed")),
+        "stateAppCount": summary.get("appCount"),
+        "stateExecutableAppCount": summary.get("executableAppCount"),
+        "stateDirectApiNotAssumed": capabilities.get("directApiAssumed") is False,
+        "appPath": str(app_path) if app_path else None,
+        "appPathExists": bool(app_path and app_path.exists()),
+        "appPathMatchesStateApplication": bool(matched_application),
+        "appPathUnderTrustedApplicationRoot": app_path_under_trusted_root,
+        "trustedApplicationRoots": [str(path) for path in trusted_roots],
+        "metadataRecognized": metadata_recognized,
+        "matchedNameTokens": matched_name_tokens,
+        "matchedBundleTokens": matched_bundle_tokens,
+        "stateMatchedNameTokens": state_matched_name_tokens,
+        "stateMatchedBundleTokens": state_matched_bundle_tokens,
+        "executablePath": str(executable_path) if executable_path else None,
+        "executableReadable": executable_readable,
+    }
+
+
+def handoff_input_identity_report(
+    export_probe: dict[str, Any],
+    handoff_dir: Path | None,
+) -> dict[str, Any]:
+    export_path = resolve_proof_path(export_probe.get("path"), None)
+    manifest = load_json(handoff_dir / "jianying_handoff_manifest.json") if handoff_dir else {}
+    files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+    media_rows = files.get("media") if isinstance(files.get("media"), list) else []
+    copied_media = [resolve_proof_path(row.get("path"), None) for row in media_rows if isinstance(row, dict)]
+    source_media = [resolve_proof_path(row.get("source"), None) for row in media_rows if isinstance(row, dict)]
+    copied_media = [path for path in copied_media if path]
+    source_media = [path for path in source_media if path]
+    input_dirs = [handoff_dir / name for name in ["media", "subtitles", "text_for_tts", "tts_import", "audio"] if handoff_dir]
+    input_dirs = [path.resolve() for path in input_dirs if path.exists()]
+
+    export_inside_input_dir = bool(export_path and any(path_is_relative_to(export_path, input_dir) for input_dir in input_dirs))
+    export_matches_copied_media = path_matches_any(export_path, copied_media)
+    export_matches_source_media = path_matches_any(export_path, source_media)
+    accepted = bool(export_path and export_probe.get("exists") and not export_inside_input_dir and not export_matches_copied_media and not export_matches_source_media)
+    return {
+        "accepted": accepted,
+        "exportPath": str(export_path) if export_path else None,
+        "exportFileIsPreparedInput": export_inside_input_dir or export_matches_copied_media or export_matches_source_media,
+        "exportFileInsidePreparedInputDir": export_inside_input_dir,
+        "exportFileMatchesHandoffMedia": export_matches_copied_media,
+        "exportFileMatchesSourceMedia": export_matches_source_media,
+        "preparedInputDirs": [str(path) for path in input_dirs],
+        "handoffMediaCount": len(copied_media),
+        "sourceMediaCount": len(source_media),
+    }
+
+
+def post_export_audit_identity_report(
+    export_probe: dict[str, Any],
+    proof_fields: dict[str, Any],
+    handoff_dir: Path | None,
+) -> dict[str, Any]:
+    proof_path = resolve_proof_path(proof_fields.get("postExportAuditJson"), handoff_dir)
+    post_export = load_json(proof_path) if proof_path else {}
+    summary = post_export.get("summary") if isinstance(post_export.get("summary"), dict) else {}
+    gui_contract = post_export.get("guiSmokeContract") if isinstance(post_export.get("guiSmokeContract"), dict) else {}
+    post_probe = post_export.get("exportProbe") if isinstance(post_export.get("exportProbe"), dict) else {}
+    export_path = resolve_proof_path(export_probe.get("path"), None)
+    post_probe_path = resolve_proof_path(post_probe.get("path"), None)
+    contract_export_identity = gui_contract.get("exportIdentity") if isinstance(gui_contract.get("exportIdentity"), dict) else {}
+    contract_export_path = resolve_proof_path(contract_export_identity.get("exportProbePath"), None)
+    accepted = bool(
+        proof_path
+        and proof_path.exists()
+        and post_export
+        and str(post_export.get("status") or "").startswith("passed")
+        and summary.get("exportProvided") is True
+        and summary.get("exportOrigin") == "gui"
+        and summary.get("exportCountsAsGuiProof") is True
+        and summary.get("exportFileMatchesChecklist") is True
+        and summary.get("guiExportVideoProofAccepted") is True
+        and summary.get("guiExportAudioProofAccepted") is True
+        and summary.get("guiProofStatusCompleted") is True
+        and summary.get("handoffReady") is True
+        and post_probe_path
+        and export_path
+        and post_probe_path == export_path
+        and gui_contract.get("contractType") == "jianying-capcut-gui-tts-export-smoke"
+        and contract_export_path == export_path
+    )
+    return {
+        "accepted": accepted,
+        "postExportAuditJson": str(proof_path) if proof_path else None,
+        "postExportAuditLoaded": bool(post_export),
+        "postExportStatus": post_export.get("status"),
+        "exportPath": str(export_path) if export_path else None,
+        "postExportProbePath": str(post_probe_path) if post_probe_path else None,
+        "postExportProbeMatchesCurrentExport": bool(post_probe_path and export_path and post_probe_path == export_path),
+        "contractType": gui_contract.get("contractType"),
+        "contractExportPath": str(contract_export_path) if contract_export_path else None,
+        "contractExportMatchesCurrentExport": bool(contract_export_path and export_path and contract_export_path == export_path),
+        "summaryExportOrigin": summary.get("exportOrigin"),
+        "summaryExportCountsAsGuiProof": summary.get("exportCountsAsGuiProof"),
+        "summaryExportFileMatchesChecklist": summary.get("exportFileMatchesChecklist"),
+        "summaryGuiExportVideoProofAccepted": summary.get("guiExportVideoProofAccepted"),
+        "summaryGuiExportAudioProofAccepted": summary.get("guiExportAudioProofAccepted"),
+        "summaryGuiProofStatusCompleted": summary.get("guiProofStatusCompleted"),
+        "summaryHandoffReady": summary.get("handoffReady"),
+    }
+
+
 def add_check(
     checks: list[dict[str, Any]],
     name: str,
@@ -194,6 +405,7 @@ def build_gui_contract(
     handoff: dict[str, Any],
     export_probe: dict[str, Any],
     handoff_dir: Path | None,
+    state_json: Path | None = None,
 ) -> dict[str, Any]:
     handoff_summary = handoff.get("summary") if isinstance(handoff.get("summary"), dict) else {}
     handoff_capabilities = handoff.get("capabilities") if isinstance(handoff.get("capabilities"), dict) else {}
@@ -203,6 +415,9 @@ def build_gui_contract(
     proof_fields = handoff_gui_proof_contract.get("proofFields") if isinstance(handoff_gui_proof_contract.get("proofFields"), dict) else {}
     export_identity = export_file_matches_gui_checklist(export_probe, proof_fields, handoff_dir)
     paths = proof_path_report(proof_fields, handoff_dir)
+    state_identity = state_app_identity_report(state, state_json, proof_fields, handoff_dir)
+    export_input_identity = handoff_input_identity_report(export_probe, handoff_dir)
+    post_export_identity = post_export_audit_identity_report(export_probe, proof_fields, handoff_dir)
     return {
         "contractType": "jianying-capcut-gui-tts-export-smoke",
         "appInstalled": bool((state.get("summary") or {}).get("installed")),
@@ -220,6 +435,9 @@ def build_gui_contract(
         "missingExportFileForGuiOrigin": bool(export_probe.get("missingExportFileForGuiOrigin")),
         "exportFileMatchesChecklist": export_identity["matches"],
         "exportIdentity": export_identity,
+        "stateProofIdentity": state_identity,
+        "exportInputIdentity": export_input_identity,
+        "postExportProofIdentity": post_export_identity,
         "allowedClaimsBeforeGui": {
             "handoffPackagePrepared": str(handoff.get("status") or "").startswith("passed"),
             "inAppTtsGenerated": False,
@@ -288,6 +506,9 @@ def build_report(
     export_file_matches_checklist = bool(export_identity["matches"])
     proof_status = handoff_gui_proof_contract.get("proofStatus")
     proof_paths = proof_path_report(gui_proof_fields, handoff_dir)
+    state_identity = state_app_identity_report(state, state_json, gui_proof_fields, handoff_dir)
+    export_input_identity = handoff_input_identity_report(export_probe, handoff_dir)
+    post_export_identity = post_export_audit_identity_report(export_probe, gui_proof_fields, handoff_dir)
     gui_proof_status_completed = proof_status == "completed_gui_proof"
     gui_proof_paths_accepted = bool(
         proof_paths["allRequiredPathsExist"] and proof_paths["handoffPathMatches"]
@@ -375,6 +596,17 @@ def build_report(
     )
     add_check(
         checks,
+        "GUI app proof matches state audit identity",
+        (not export_counts_as_gui_proof) or bool(state_identity.get("accepted")),
+        {
+            "exportCountsAsGuiProof": export_counts_as_gui_proof,
+            "stateProofIdentity": state_identity,
+        },
+        warning=not export_counts_as_gui_proof,
+        detail="The checklist appPath must match a recognized executable Jianying/CapCut app from stateAuditJson under a trusted Applications root.",
+    )
+    add_check(
+        checks,
         "No direct Jianying API is assumed",
         (state.get("capabilities") or {}).get("directApiAssumed") is False
         and (handoff.get("capabilities") or {}).get("directApiAssumed") is False,
@@ -417,6 +649,28 @@ def build_report(
         },
         warning=not export_counts_as_gui_proof,
         detail="Fill gui_smoke_checklist.json exportFile with the exact Jianying/CapCut GUI export path and audit that same file.",
+    )
+    add_check(
+        checks,
+        "GUI export file is not a prepared input or source media file",
+        (not export_counts_as_gui_proof) or bool(export_input_identity.get("accepted")),
+        {
+            "exportCountsAsGuiProof": export_counts_as_gui_proof,
+            "exportInputIdentity": export_input_identity,
+        },
+        warning=not export_counts_as_gui_proof,
+        detail="A GUI export claim must point to a new editor export, not the source fixture, copied handoff media, subtitle/text input, or BGM input.",
+    )
+    add_check(
+        checks,
+        "Post-export audit JSON is bound to this GUI export",
+        (not export_counts_as_gui_proof) or bool(post_export_identity.get("accepted")),
+        {
+            "exportCountsAsGuiProof": export_counts_as_gui_proof,
+            "postExportProofIdentity": post_export_identity,
+        },
+        warning=not export_counts_as_gui_proof,
+        detail="postExportAuditJson must be a passed readiness audit for the same handoff and exact GUI export path.",
     )
     add_check(
         checks,
@@ -473,7 +727,12 @@ def build_report(
             "guiProofPathFieldsAccepted": gui_proof_paths_accepted,
             "guiProofMissingPathFields": proof_paths["missingOrInvalidPathFields"],
             "guiProofMismatchedPathFields": proof_paths["mismatchedHandoffFields"],
+            "stateProofIdentityAccepted": state_identity.get("accepted"),
+            "appPathMatchesStateApplication": state_identity.get("appPathMatchesStateApplication"),
+            "appPathUnderTrustedApplicationRoot": state_identity.get("appPathUnderTrustedApplicationRoot"),
             "exportFileMatchesChecklist": export_file_matches_checklist,
+            "exportFileIsPreparedInput": export_input_identity.get("exportFileIsPreparedInput"),
+            "postExportProofIdentityAccepted": post_export_identity.get("accepted"),
             "guiExportVideoProofAccepted": export_video_ok,
             "guiExportAudioProofAccepted": export_audio_ok,
             "passed": sum(1 for check in checks if check["status"] == "passed"),
@@ -497,7 +756,10 @@ def build_report(
         "exportProbe": export_probe,
         "exportIdentity": export_identity,
         "proofPathReport": proof_paths,
-        "guiSmokeContract": build_gui_contract(state, handoff, export_probe, handoff_dir),
+        "stateProofIdentity": state_identity,
+        "exportInputIdentity": export_input_identity,
+        "postExportProofIdentity": post_export_identity,
+        "guiSmokeContract": build_gui_contract(state, handoff, export_probe, handoff_dir, state_json),
         "safety": {
             "launchesJianyingOrCapCut": False,
             "writesEditorProject": False,
