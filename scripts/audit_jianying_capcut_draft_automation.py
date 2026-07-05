@@ -208,7 +208,12 @@ def inspect_project(path: Path) -> dict[str, Any]:
     }
 
 
-def build_report(draft_roots: list[str] | None = None, require_ready: bool = False) -> dict[str, Any]:
+def build_report(
+    draft_roots: list[str] | None = None,
+    require_ready: bool = False,
+    require_plaintext_template: bool = False,
+    tool_state_override: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     supplied_roots = [Path(item).expanduser() for item in (draft_roots or [])]
     roots = supplied_roots + [root for root in common_draft_roots() if root not in supplied_roots]
     existing_roots = [root for root in roots if root.exists() and root.is_dir()]
@@ -217,6 +222,12 @@ def build_report(draft_roots: list[str] | None = None, require_ready: bool = Fal
     capcut_cli = capcut_cli_state()
     pycapcut = python_module_available("pycapcut")
     pyjianying = python_module_available("pyJianYingDraft")
+    tool_state_source = "local"
+    if tool_state_override:
+        tool_state_source = "fixture"
+        capcut_cli = tool_state_override.get("capcutCli", capcut_cli)
+        pycapcut = tool_state_override.get("pyCapCut", pycapcut)
+        pyjianying = tool_state_override.get("pyJianYingDraft", pyjianying)
     tool_available = bool(capcut_cli.get("available") or pycapcut.get("available") or pyjianying.get("available"))
 
     readable_project_count = sum(1 for project in projects if project.get("hasReadableDraftJson"))
@@ -249,11 +260,14 @@ def build_report(draft_roots: list[str] | None = None, require_ready: bool = Fal
     )
     add_check(
         "At least one readable plaintext draft timeline is available",
-        "passed" if readable_project_count else ("blocked" if require_ready and projects else "warning"),
+        "passed"
+        if readable_project_count
+        else ("blocked" if (require_ready and projects) or require_plaintext_template else "warning"),
         {
             "readableDraftProjectCount": readable_project_count,
             "draftProjectCount": len(projects),
             "encryptedOrOpaqueDraftProjectCount": opaque_project_count,
+            "plaintextTemplateRequired": require_plaintext_template,
         },
         "Plaintext JSON is required for safe template modification. Encrypted/opaque JianYing drafts must not be edited blindly.",
     )
@@ -293,10 +307,13 @@ def build_report(draft_roots: list[str] | None = None, require_ready: bool = Fal
             "pyCapCutAvailable": pycapcut.get("available"),
             "pyJianYingDraftAvailable": pyjianying.get("available"),
             "localDraftAutomationToolAvailable": tool_available,
+            "toolStateSource": tool_state_source,
             "draftRootCount": len(existing_roots),
             "draftProjectCount": len(projects),
             "readableDraftProjectCount": readable_project_count,
             "encryptedOrOpaqueDraftProjectCount": opaque_project_count,
+            "plaintextTemplateRequired": require_plaintext_template,
+            "plaintextTemplateReady": bool(readable_project_count),
             "directCreateDraftPossible": direct_create_possible,
             "directModifyDraftPossible": direct_modify_possible,
             "directDraftAutomationReady": direct_draft_automation_ready,
@@ -371,9 +388,18 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--draft-root", action="append", default=[])
     parser.add_argument("--require-ready", action="store_true")
+    parser.add_argument(
+        "--require-plaintext-template",
+        action="store_true",
+        help="Block unless at least one supplied or discovered draft project has plaintext timeline JSON.",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    report = build_report(args.draft_root, require_ready=args.require_ready)
+    report = build_report(
+        args.draft_root,
+        require_ready=args.require_ready,
+        require_plaintext_template=args.require_plaintext_template,
+    )
     output_dir = Path(args.output_dir).expanduser().resolve()
     write_json(output_dir / "jianying_capcut_draft_automation_audit.json", report)
     write_markdown(output_dir / "jianying_capcut_draft_automation_audit.md", report)

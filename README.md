@@ -24,7 +24,8 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Audits editor integration without writing timelines: DaVinci Resolve install/scripting vs live API reachability, plus no-GUI Jianying/CapCut app readiness across system, user, and Spotlight application locations; the top-level editor audit surfaces the exact Jianying/CapCut search roots and known app bundle names used.
 - Audits DaVinci Resolve writeability without writing timelines, catching states where the API is reachable but a foreground modal or hidden project-library state blocks project/timeline creation.
 - Separates Jianying/CapCut handoff readiness from actual in-app TTS/export proof, requiring package-local `gui_smoke_checklist.json`, completed `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof paths with `postExportAuditJson` either already passed or matching the current audit output, `appPathMatchesStateApplication=true`, `exportFileMatchesChecklist=true`, `exportFileIsPreparedInput=false`, accepted `postExportProofIdentity`/`acceptedByCurrentRun`, GUI export readback, explicit `--export-origin gui`, and a real `--export-file` before any success claim.
-- Audits non-GUI Jianying/CapCut local draft automation readiness with `audit_jianying_capcut_draft_automation.py`, checking `capcut-cli`, `pyCapCut`, `pyJianYingDraft`, known draft roots, readable plaintext draft JSON, encrypted/opaque Jianying draft detection, `directDraftAutomationReady`, and `requiresGuiForFinalCapCutExport` before any local-draft experiment.
+- Audits non-GUI Jianying/CapCut local draft automation readiness with `audit_jianying_capcut_draft_automation.py`, checking `capcut-cli`, `pyCapCut`, `pyJianYingDraft`, known draft roots, readable plaintext draft JSON, encrypted/opaque Jianying draft detection, `plaintextTemplateReady`, `directDraftAutomationReady`, and `requiresGuiForFinalCapCutExport` before any local-draft experiment.
+- Runs a no-material CapCut/Jianying draft automation smoke that creates synthetic plaintext and opaque draft roots, requiring `goodPlaintextDraftExperimentReady`, `opaqueDraftTrapBlocked`, `encryptedDraftDetectedNotModified`, `directDraftExportStillUnverified`, and `claimsFinalCapcutDraftAutomation=false`.
 - Prepares a safe Jianying/CapCut handoff package with media, SRT, TXT text-for-TTS, BGM assets, and a machine-readable `gui_smoke_checklist.json` while explicitly not claiming a direct Jianying API.
 - Runs a focused Jianying/CapCut GUI TTS/export smoke that reports `readyForGuiTtsExportSmoke`, `blockedByMissingApp`, `claimsJianyingTtsOrExport`, `exportCountsAsGuiProof`, and `exportFileIsPreparedInput` without launching the app or fabricating in-app TTS/export proof.
 - Prepares a Jianying/CapCut GUI verification pack with handoff inputs, GUI operator steps, proof fields, and `POST_EXPORT_AUDIT_COMMANDS.sh` so a real GUI export can be audited without guessing the command.
@@ -36,7 +37,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Runs a no-material cover/title composition smoke with synthetic good/bad rows, requiring `badCoverTitleTrapBlocked`, one clean title layer, `noDuplicateOrGhostedTitle`, no route/date/internal labels, title/subtitle safe-zone separation, scenic establishing proof, landscape-safe opening frames, and `claimsFinalCoverTitle=false`.
 - Runs a no-material viewer-friction smoke with synthetic good/bad rows, requiring `badViewerFrictionTrapBlocked`, viewer-facing captions, no internal workflow text, no black/slate openings, no portrait regressions, BGM-only scenic/title sections, bridge continuity, subtitle density cues, ending aftertaste, and `claimsFinalViewerFriction=false`.
 - Runs a no-material rendered-watchdown smoke that creates real synthetic MP4 samples, then verifies ffprobe streams, `goodFrameSamplesNonblank`, landscape frame layout, `goodAudioNotHumLike`, `badRenderedWatchdownTrapBlocked`, black/portrait/internal-text/hum/final-claim traps, and `claimsFinalRenderedWatchdown=false`.
-- Runs a no-material editor delivery matrix that combines the editor smoke, transition/music/title/viewer/rendered-watchdown smokes, Resolve writeability audit, Resolve live-write dry-run, and optional approved `--apply-resolve-all` proof for live write, V1/V3/A3 structure, and render settings without queueing a render.
+- Runs a no-material editor delivery matrix that combines the editor smoke, transition/music/title/viewer/rendered-watchdown/CapCut-draft smokes, Resolve writeability audit, Resolve live-write dry-run, and optional approved `--apply-resolve-all` proof for live write, V1/V3/A3 structure, and render settings without queueing a render.
 - Runs a full no-material editor drill that ties release audit, editor matrix, focused Jianying/CapCut smoke, and optional DaVinci 4K render-export proof into one report while keeping `toolchainOnlyNoRealFootage=true`.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render; the apply path now requires the nested V1/V3/A3 structure prerequisite to have accepted identity and `sourcePathsMatch` proof before render settings are trusted.
@@ -132,9 +133,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.186.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.186/travel-video-studio-skill-v0.1.186.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.186.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.187.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.187/travel-video-studio-skill-v0.1.187.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.187.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -194,14 +195,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.186 \
+  --expected-version v0.1.187 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.186 \
+  --expected-version v0.1.187 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -228,6 +229,10 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_viewer_frict
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_rendered_watchdown_smoke.py \
   --output-dir /tmp/travel-video-studio-rendered-watchdown \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_capcut_draft_automation_smoke.py \
+  --output-dir /tmp/travel-video-studio-capcut-draft-smoke \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_jianying_gui_tts_export_smoke.py \
@@ -290,7 +295,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.186 \
+  --expected-version v0.1.187 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -546,12 +551,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.186 \
+  --expected-version v0.1.187 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.186 \
+  --expected-version v0.1.187 \
   --overwrite \
   --apply-resolve-all \
   --json

@@ -23,5 +23,7 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
 - Treat CapCut/Jianying local draft automation as an experimental non-GUI preparation path, not a proven final-render path.
 - Run `scripts/audit_jianying_capcut_draft_automation.py` before trying local draft automation.
 - Only consider local draft automation ready when a compatible tool is available and either a draft root exists for new draft creation or at least one plaintext draft timeline is readable.
+- Use `--require-plaintext-template` before modifying or learning from an existing draft/template; opaque Jianying 6+ draft files are not acceptable template evidence.
+- Run `scripts/run_no_material_capcut_draft_automation_smoke.py` after changing draft automation logic; it must prove `goodPlaintextDraftExperimentReady=true`, `opaqueDraftTrapBlocked=true`, `encryptedDraftDetectedNotModified=true`, `directDraftExportStillUnverified=true`, and `claimsFinalCapcutDraftAutomation=false`.
 - Never blindly modify encrypted/opaque Jianying drafts. Detect and report them.
 - Never claim Jianying/CapCut in-app TTS or final export from draft JSON evidence alone. A final claim still needs real app/export proof and normal video QA.
