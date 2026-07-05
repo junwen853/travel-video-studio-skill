@@ -15,6 +15,7 @@ import audit_resolve_writeability_state
 import run_no_material_editor_smoke
 import run_no_material_cover_title_composition_smoke
 import run_no_material_music_pacing_smoke
+import run_no_material_rendered_watchdown_smoke
 import run_no_material_transition_smoothness_smoke
 import run_no_material_viewer_friction_smoke
 import run_resolve_delivery_structure_smoke
@@ -129,6 +130,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Music pacing smoke: `{report['outputs']['musicPacingSmokeDir']}`",
             f"- Cover title composition smoke: `{report['outputs']['coverTitleCompositionSmokeDir']}`",
             f"- Viewer friction smoke: `{report['outputs']['viewerFrictionSmokeDir']}`",
+            f"- Rendered watchdown smoke: `{report['outputs']['renderedWatchdownSmokeDir']}`",
             f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
             f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
             f"- Resolve delivery-structure smoke: `{report['outputs']['resolveDeliveryStructureDir']}`",
@@ -206,6 +208,22 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         json=True,
     )
     viewer_friction_report = run_no_material_viewer_friction_smoke.build_report(viewer_friction_args)
+
+    rendered_watchdown_args = SimpleNamespace(
+        output_dir=str(output_dir / "rendered_watchdown_smoke"),
+        overwrite=True,
+        min_duration_seconds=1.8,
+        min_width=1280,
+        min_height=720,
+        min_fps=24.0,
+        audio_sample_rate=8000,
+        min_audio_rms=0.001,
+        min_active_audio_bands=4,
+        max_dominant_band_share=0.62,
+        min_bad_trap_blockers=8,
+        json=True,
+    )
+    rendered_watchdown_report = run_no_material_rendered_watchdown_smoke.build_report(rendered_watchdown_args)
 
     resolve_writeability_report = audit_resolve_writeability_state.build_report()
     resolve_writeability_dir = output_dir / "resolve_writeability"
@@ -304,6 +322,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"viewer_friction_smoke: {item}" for item in viewer_friction_report.get("blockers", []))
     elif status_has_warning(viewer_friction_report.get("status"), viewer_friction_report.get("warnings", [])):
         warnings.extend(f"viewer_friction_smoke: {item}" for item in viewer_friction_report.get("warnings", []))
+
+    if status_is_blocked(rendered_watchdown_report.get("status")):
+        blockers.extend(f"rendered_watchdown_smoke: {item}" for item in rendered_watchdown_report.get("blockers", []))
+    elif status_has_warning(rendered_watchdown_report.get("status"), rendered_watchdown_report.get("warnings", [])):
+        warnings.extend(f"rendered_watchdown_smoke: {item}" for item in rendered_watchdown_report.get("warnings", []))
 
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
@@ -482,6 +505,49 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "claimsFinalViewerFriction": (viewer_friction_report.get("summary") or {}).get(
                 "claimsFinalViewerFriction"
             ),
+            "renderedWatchdownSmokeStatus": rendered_watchdown_report.get("status"),
+            "goodRenderedWatchdownPassed": (rendered_watchdown_report.get("summary") or {}).get(
+                "goodRenderedWatchdownPassed"
+            ),
+            "badRenderedWatchdownTrapBlocked": (rendered_watchdown_report.get("summary") or {}).get(
+                "badRenderedWatchdownTrapBlocked"
+            ),
+            "badRenderedWatchdownTrapBlockerCount": (rendered_watchdown_report.get("summary") or {}).get(
+                "badRenderedWatchdownTrapBlockerCount"
+            ),
+            "goodFrameSamplesNonblank": (rendered_watchdown_report.get("summary") or {}).get(
+                "goodFrameSamplesNonblank"
+            ),
+            "goodFrameSamplesLandscape": (rendered_watchdown_report.get("summary") or {}).get(
+                "goodFrameSamplesLandscape"
+            ),
+            "goodAudioStreamPresent": (rendered_watchdown_report.get("summary") or {}).get(
+                "goodAudioStreamPresent"
+            ),
+            "goodAudioNotHumLike": (rendered_watchdown_report.get("summary") or {}).get(
+                "goodAudioNotHumLike"
+            ),
+            "badBlackFrameTrapBlocked": (rendered_watchdown_report.get("summary") or {}).get(
+                "badBlackFrameTrapBlocked"
+            ),
+            "badPortraitTrapBlocked": (rendered_watchdown_report.get("summary") or {}).get(
+                "badPortraitTrapBlocked"
+            ),
+            "badInternalTextTrapBlocked": (rendered_watchdown_report.get("summary") or {}).get(
+                "badInternalTextTrapBlocked"
+            ),
+            "badHumAudioTrapBlocked": (rendered_watchdown_report.get("summary") or {}).get(
+                "badHumAudioTrapBlocked"
+            ),
+            "badFinalClaimTrapBlocked": (rendered_watchdown_report.get("summary") or {}).get(
+                "badFinalClaimTrapBlocked"
+            ),
+            "requiresRealRenderWatchdownForFinalQuality": (rendered_watchdown_report.get("summary") or {}).get(
+                "requiresRealRenderWatchdownForFinalQuality"
+            ),
+            "claimsFinalRenderedWatchdown": (rendered_watchdown_report.get("summary") or {}).get(
+                "claimsFinalRenderedWatchdown"
+            ),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
@@ -626,6 +692,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "musicPacingSmoke": compact_smoke(music_pacing_report),
         "coverTitleCompositionSmoke": compact_smoke(cover_title_report),
         "viewerFrictionSmoke": compact_smoke(viewer_friction_report),
+        "renderedWatchdownSmoke": compact_smoke(rendered_watchdown_report),
         "resolveWriteability": compact_writeability(resolve_writeability_report),
         "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
         "resolveDeliveryStructureSmoke": compact_structure_smoke(resolve_structure_report),
@@ -639,6 +706,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "musicPacingSmokeDir": str(output_dir / "music_pacing_smoke"),
             "coverTitleCompositionSmokeDir": str(output_dir / "cover_title_composition_smoke"),
             "viewerFrictionSmokeDir": str(output_dir / "viewer_friction_smoke"),
+            "renderedWatchdownSmokeDir": str(output_dir / "rendered_watchdown_smoke"),
             "resolveWriteabilityDir": str(resolve_writeability_dir),
             "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
             "resolveDeliveryStructureDir": str(output_dir / "resolve_delivery_structure_smoke"),

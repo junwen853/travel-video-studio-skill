@@ -403,6 +403,23 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "requiresRealRenderWatchdownForFinalViewerFriction"
             ),
             "claimsFinalViewerFriction": matrix_summary.get("claimsFinalViewerFriction"),
+            "renderedWatchdownSmokeStatus": matrix_summary.get("renderedWatchdownSmokeStatus"),
+            "goodRenderedWatchdownPassed": matrix_summary.get("goodRenderedWatchdownPassed"),
+            "badRenderedWatchdownTrapBlocked": matrix_summary.get("badRenderedWatchdownTrapBlocked"),
+            "badRenderedWatchdownTrapBlockerCount": matrix_summary.get("badRenderedWatchdownTrapBlockerCount"),
+            "goodFrameSamplesNonblank": matrix_summary.get("goodFrameSamplesNonblank"),
+            "goodFrameSamplesLandscape": matrix_summary.get("goodFrameSamplesLandscape"),
+            "goodAudioStreamPresent": matrix_summary.get("goodAudioStreamPresent"),
+            "goodAudioNotHumLike": matrix_summary.get("goodAudioNotHumLike"),
+            "badBlackFrameTrapBlocked": matrix_summary.get("badBlackFrameTrapBlocked"),
+            "badPortraitTrapBlocked": matrix_summary.get("badPortraitTrapBlocked"),
+            "badInternalTextTrapBlocked": matrix_summary.get("badInternalTextTrapBlocked"),
+            "badHumAudioTrapBlocked": matrix_summary.get("badHumAudioTrapBlocked"),
+            "badFinalClaimTrapBlocked": matrix_summary.get("badFinalClaimTrapBlocked"),
+            "requiresRealRenderWatchdownForFinalQuality": matrix_summary.get(
+                "requiresRealRenderWatchdownForFinalQuality"
+            ),
+            "claimsFinalRenderedWatchdown": matrix_summary.get("claimsFinalRenderedWatchdown"),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveReachable": matrix_summary.get("resolveReachable"),
             "resolveWriteabilityStatus": matrix_summary.get("resolveWriteabilityStatus"),
