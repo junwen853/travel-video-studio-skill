@@ -34,6 +34,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Runs a no-material transition smoothness smoke with synthetic good/bad rows, requiring `badTransitionTrapBlocked`, `smoothImportantTransitionsHaveBridgeOrMatch`, BGM-hit/title-safe/landing-hold motion accents, no back-to-back flashy effects, and `claimsFinalTransitionSmoothness=false`.
 - Runs a no-material music pacing smoke with synthetic good/bad rows, requiring `badMusicPacingTrapBlocked`, real BGM/search evidence, beat grid evidence, `importantCutsLandOnBgmHitOrPhrase`, scenic music breath, no source-voice leakage, no hum/placeholder BGM, and `claimsFinalMusicPacing=false`.
 - Runs a no-material cover/title composition smoke with synthetic good/bad rows, requiring `badCoverTitleTrapBlocked`, one clean title layer, `noDuplicateOrGhostedTitle`, no route/date/internal labels, title/subtitle safe-zone separation, scenic establishing proof, landscape-safe opening frames, and `claimsFinalCoverTitle=false`.
+- Runs a no-material viewer-friction smoke with synthetic good/bad rows, requiring `badViewerFrictionTrapBlocked`, viewer-facing captions, no internal workflow text, no black/slate openings, no portrait regressions, BGM-only scenic/title sections, bridge continuity, subtitle density cues, ending aftertaste, and `claimsFinalViewerFriction=false`.
 - Runs a no-material editor delivery matrix that combines the editor smoke, Resolve writeability audit, Resolve live-write dry-run, and optional approved `--apply-resolve-all` proof for live write, V1/V3/A3 structure, and render settings without queueing a render.
 - Runs a full no-material editor drill that ties release audit, editor matrix, focused Jianying/CapCut smoke, and optional DaVinci 4K render-export proof into one report while keeping `toolchainOnlyNoRealFootage=true`.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
@@ -130,9 +131,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.184.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.184/travel-video-studio-skill-v0.1.184.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.184.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.185.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.185/travel-video-studio-skill-v0.1.185.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.185.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -192,14 +193,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.184 \
+  --expected-version v0.1.185 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.184 \
+  --expected-version v0.1.185 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -218,6 +219,10 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_music_pacing
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_cover_title_composition_smoke.py \
   --output-dir /tmp/travel-video-studio-cover-title \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_viewer_friction_smoke.py \
+  --output-dir /tmp/travel-video-studio-viewer-friction \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_jianying_gui_tts_export_smoke.py \
@@ -280,7 +285,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.184 \
+  --expected-version v0.1.185 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -536,12 +541,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.184 \
+  --expected-version v0.1.185 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.184 \
+  --expected-version v0.1.185 \
   --overwrite \
   --apply-resolve-all \
   --json

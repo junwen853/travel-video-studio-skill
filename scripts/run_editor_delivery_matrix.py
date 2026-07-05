@@ -16,6 +16,7 @@ import run_no_material_editor_smoke
 import run_no_material_cover_title_composition_smoke
 import run_no_material_music_pacing_smoke
 import run_no_material_transition_smoothness_smoke
+import run_no_material_viewer_friction_smoke
 import run_resolve_delivery_structure_smoke
 import run_resolve_live_write_smoke
 import run_resolve_render_readiness_smoke
@@ -127,6 +128,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Transition smoothness smoke: `{report['outputs']['transitionSmoothnessSmokeDir']}`",
             f"- Music pacing smoke: `{report['outputs']['musicPacingSmokeDir']}`",
             f"- Cover title composition smoke: `{report['outputs']['coverTitleCompositionSmokeDir']}`",
+            f"- Viewer friction smoke: `{report['outputs']['viewerFrictionSmokeDir']}`",
             f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
             f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
             f"- Resolve delivery-structure smoke: `{report['outputs']['resolveDeliveryStructureDir']}`",
@@ -194,6 +196,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         json=True,
     )
     cover_title_report = run_no_material_cover_title_composition_smoke.build_report(cover_title_args)
+
+    viewer_friction_args = SimpleNamespace(
+        output_dir=str(output_dir / "viewer_friction_smoke"),
+        overwrite=True,
+        max_subtitle_gap_seconds=8.0,
+        min_hold_seconds=0.8,
+        min_bad_trap_blockers=14,
+        json=True,
+    )
+    viewer_friction_report = run_no_material_viewer_friction_smoke.build_report(viewer_friction_args)
 
     resolve_writeability_report = audit_resolve_writeability_state.build_report()
     resolve_writeability_dir = output_dir / "resolve_writeability"
@@ -287,6 +299,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"cover_title_composition_smoke: {item}" for item in cover_title_report.get("blockers", []))
     elif status_has_warning(cover_title_report.get("status"), cover_title_report.get("warnings", [])):
         warnings.extend(f"cover_title_composition_smoke: {item}" for item in cover_title_report.get("warnings", []))
+
+    if status_is_blocked(viewer_friction_report.get("status")):
+        blockers.extend(f"viewer_friction_smoke: {item}" for item in viewer_friction_report.get("blockers", []))
+    elif status_has_warning(viewer_friction_report.get("status"), viewer_friction_report.get("warnings", [])):
+        warnings.extend(f"viewer_friction_smoke: {item}" for item in viewer_friction_report.get("warnings", []))
 
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
@@ -426,6 +443,45 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "requiresRealFrameProofForFinalCoverTitle"
             ),
             "claimsFinalCoverTitle": (cover_title_report.get("summary") or {}).get("claimsFinalCoverTitle"),
+            "viewerFrictionSmokeStatus": viewer_friction_report.get("status"),
+            "goodViewerFrictionRowsPassed": (viewer_friction_report.get("summary") or {}).get(
+                "goodViewerFrictionRowsPassed"
+            ),
+            "badViewerFrictionTrapBlocked": (viewer_friction_report.get("summary") or {}).get(
+                "badViewerFrictionTrapBlocked"
+            ),
+            "badViewerFrictionTrapBlockerCount": (viewer_friction_report.get("summary") or {}).get(
+                "badViewerFrictionTrapBlockerCount"
+            ),
+            "viewerFacingCaptionsPassed": (viewer_friction_report.get("summary") or {}).get(
+                "viewerFacingCaptionsPassed"
+            ),
+            "noInternalWorkflowText": (viewer_friction_report.get("summary") or {}).get("noInternalWorkflowText"),
+            "noBlackSlateOpeningOrEnding": (viewer_friction_report.get("summary") or {}).get(
+                "noBlackSlateOpeningOrEnding"
+            ),
+            "viewerNoPortraitRegression": (viewer_friction_report.get("summary") or {}).get("noPortraitRegression"),
+            "viewerBgmOnlyNoSourceVoicePassed": (viewer_friction_report.get("summary") or {}).get(
+                "bgmOnlyNoSourceVoicePassed"
+            ),
+            "noHumPlaceholderBgmPassed": (viewer_friction_report.get("summary") or {}).get(
+                "noHumPlaceholderBgmPassed"
+            ),
+            "bridgeContinuityPassed": (viewer_friction_report.get("summary") or {}).get("bridgeContinuityPassed"),
+            "subtitleDensityCuePassed": (viewer_friction_report.get("summary") or {}).get(
+                "subtitleDensityCuePassed"
+            ),
+            "viewerTransitionMotivationPassed": (viewer_friction_report.get("summary") or {}).get(
+                "transitionMotivationPassed"
+            ),
+            "viewerPurposePassed": (viewer_friction_report.get("summary") or {}).get("viewerPurposePassed"),
+            "endingAftertastePassed": (viewer_friction_report.get("summary") or {}).get("endingAftertastePassed"),
+            "requiresRealRenderWatchdownForFinalViewerFriction": (viewer_friction_report.get("summary") or {}).get(
+                "requiresRealRenderWatchdownForFinalViewerFriction"
+            ),
+            "claimsFinalViewerFriction": (viewer_friction_report.get("summary") or {}).get(
+                "claimsFinalViewerFriction"
+            ),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
@@ -569,6 +625,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "transitionSmoothnessSmoke": compact_smoke(transition_smoothness_report),
         "musicPacingSmoke": compact_smoke(music_pacing_report),
         "coverTitleCompositionSmoke": compact_smoke(cover_title_report),
+        "viewerFrictionSmoke": compact_smoke(viewer_friction_report),
         "resolveWriteability": compact_writeability(resolve_writeability_report),
         "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
         "resolveDeliveryStructureSmoke": compact_structure_smoke(resolve_structure_report),
@@ -581,6 +638,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "transitionSmoothnessSmokeDir": str(output_dir / "transition_smoothness_smoke"),
             "musicPacingSmokeDir": str(output_dir / "music_pacing_smoke"),
             "coverTitleCompositionSmokeDir": str(output_dir / "cover_title_composition_smoke"),
+            "viewerFrictionSmokeDir": str(output_dir / "viewer_friction_smoke"),
             "resolveWriteabilityDir": str(resolve_writeability_dir),
             "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
             "resolveDeliveryStructureDir": str(output_dir / "resolve_delivery_structure_smoke"),
