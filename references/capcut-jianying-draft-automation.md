@@ -25,9 +25,30 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
 - `capcut-mcp-back`: https://github.com/MigueDuque/capcut-mcp-back
   - REST API backend candidate for CapCut draft creation, media tracks, text overlays, effects, and keyframes.
   - Treat as a backend/draft experiment candidate; require local output proof before using it in a delivery chain.
+- `capcut-mcp`: https://github.com/fancyboi999/capcut-mcp
+  - MCP server candidate for LLM-driven CapCut draft operations.
+  - Treat it as a draft/tooling experiment; it is not proof of final app export.
+- `capcut-ai-editor`: https://github.com/mrbuslov/capcut-ai-editor
+  - MCP-style CapCut project exporter aimed at talking-head automation, subtitle work, and draft handoff.
+  - Treat its workflow assumptions as format evidence only; long-form travel delivery still needs normal source, BGM, title, transition, and render QA.
+- `capcut-mcp-server-extended`: https://github.com/MigueDuque/capcut-mcp-server-extended
+  - Extended MCP server candidate for CapCut tools, presets, and parameterized workflows.
+  - Require local draft compatibility proof and ffprobe-readable exported output before delivery use.
+- `capcut-draft-info-mcp`: https://github.com/Morfeu333/capcut-mcp
+  - MCP server candidate for editing CapCut `draft_info.json` with typed tools, backups, and app-guard behavior.
+  - Useful only for compatible plaintext draft experiments; it is not final-render proof.
+- `Jianying-CapCut2XML`: https://github.com/Ersiter/Jianying-CapCut2XML
+  - Draft-to-FCP7-XML converter candidate for moving Jianying/CapCut draft information toward DaVinci Resolve.
+  - Treat it as a handoff bridge to the reliable Resolve path, not as CapCut final export.
+- `capcut-project-exporter`: https://github.com/yanghoxom/capcut-project-exporter
+  - Windows GUI batch-export helper for CapCut draft segments.
+  - Not a macOS no-GUI local export path; use only as platform-specific evidence.
 - `CapCut-Mate-API`: https://github.com/SamuraiAIOSS/CapCut-Mate-API
   - Community project oriented around CapCut API/cloud-render style workflows.
   - Treat it as a separate cloud/API render experiment requiring credentials, output MP4 evidence, and normal render QA.
+- `CapCutAPI-YYZC`: https://github.com/luhailiang98/CapCutAPI-YYZC
+  - FastAPI cloud/API editing candidate with async export claims.
+  - Treat it as a credentialed cloud experiment; do not mix it into the local no-GUI CapCut proof path without exported MP4 evidence.
 - `jianying-editor-skill`: https://github.com/JGP-Tech/jianying-editor-skill
   - Agent skill/reference for Jianying draft automation patterns.
   - Treat platform/version-specific export claims as unverified until proven on the current machine.
@@ -39,6 +60,7 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
 
 - Prefer DaVinci Resolve for fully automated finishing and final export.
 - Treat CapCut/Jianying local draft automation as an experimental non-GUI preparation path, not a proven final-render path.
+- Treat MCP/HTTP projects as automation surfaces that may create or modify drafts; do not treat them as local macOS export proof until a current exported MP4 is audited.
 - Run `scripts/audit_jianying_capcut_draft_automation.py` before trying local draft automation.
 - Only consider local draft automation ready when a compatible tool is available and either a draft root exists for new draft creation or at least one plaintext draft timeline is readable.
 - Require `toolCandidateCount`, `cloudRenderCandidateCount`, `macosNoGuiFinalExportStillUnverified=true`, `requiresSeparateCloudRenderExperiment=true`, and `claimsFinalCapcutBackendAutomation=false` when judging whether GitHub/community tools changed the CapCut/Jianying path.
