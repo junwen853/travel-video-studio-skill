@@ -19,6 +19,7 @@ import run_resolve_render_export_smoke
 import run_no_material_final_render_quality_bundle_smoke
 import run_no_material_whole_film_satisfaction_smoke
 import run_no_material_one_shot_autonomy_smoke
+import run_no_material_forward_test_smoke
 import run_skill_release_audit
 
 
@@ -86,6 +87,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Final render quality bundle smoke: `{report['outputs']['finalRenderQualityBundleSmokeJson']}`",
             f"- Whole-film satisfaction smoke: `{report['outputs']['wholeFilmSatisfactionSmokeJson']}`",
             f"- One-shot autonomy smoke: `{report['outputs']['oneShotAutonomySmokeJson']}`",
+            f"- Forward-test contract smoke: `{report['outputs']['forwardTestSmokeJson']}`",
         ]
     )
     lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
@@ -300,6 +302,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     one_shot_autonomy_smoke_report = run_no_material_one_shot_autonomy_smoke.build_report(
         one_shot_autonomy_smoke_args
     )
+    forward_test_smoke_args = SimpleNamespace(
+        skill_dir=str(skill_dir),
+        output_dir=str(output_dir / "forward_test_smoke"),
+        overwrite=True,
+        json=True,
+    )
+    forward_test_smoke_report = run_no_material_forward_test_smoke.build_report(forward_test_smoke_args)
 
     blockers: list[str] = []
     warnings: list[str] = []
@@ -323,6 +332,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "one_shot_autonomy_smoke",
             "oneShotAutonomySmoke",
             one_shot_autonomy_smoke_report,
+        ),
+        (
+            "forward_test_smoke",
+            "forwardTestSmoke",
+            forward_test_smoke_report,
         ),
     ]
     for prefix, _stage_key, report in primary_stage_reports:
@@ -358,6 +372,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     final_render_bundle_summary = final_render_bundle_smoke_report.get("summary") or {}
     whole_film_satisfaction_summary = whole_film_satisfaction_smoke_report.get("summary") or {}
     one_shot_autonomy_summary = one_shot_autonomy_smoke_report.get("summary") or {}
+    forward_test_summary = forward_test_smoke_report.get("summary") or {}
     jianying_summary = jianying_report.get("summary") or {}
     jianying_pack_summary = jianying_pack_report.get("summary") or {}
     matrix_summary = matrix_report.get("summary") or {}
@@ -609,6 +624,22 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "claimsDaVinciLevelFirstRunFromNoMaterial": one_shot_autonomy_summary.get(
                 "claimsDaVinciLevelFirstRunFromNoMaterial"
             ),
+            "forwardTestSmokeStatus": forward_test_smoke_report.get("status"),
+            "goodForwardTestContractPassed": forward_test_summary.get("goodForwardTestContractPassed"),
+            "badForwardTestTrapBlocked": forward_test_summary.get("badForwardTestTrapBlocked"),
+            "goodForwardTestPassedChecks": forward_test_summary.get("goodForwardTestPassedChecks"),
+            "goodForwardTestTotalChecks": forward_test_summary.get("goodForwardTestTotalChecks"),
+            "badForwardTestBlockedChecks": forward_test_summary.get("badForwardTestBlockedChecks"),
+            "requiresKnownGoodRenderedPackage": forward_test_summary.get("requiresKnownGoodRenderedPackage"),
+            "requiresMatchedBlockedProject": forward_test_summary.get("requiresMatchedBlockedProject"),
+            "requiresUnknownMountedRoot": forward_test_summary.get("requiresUnknownMountedRoot"),
+            "requiresBlockedProjectRecoveryPlan": forward_test_summary.get("requiresBlockedProjectRecoveryPlan"),
+            "claimsCrossTripGeneralizationFromNoMaterial": forward_test_summary.get(
+                "claimsCrossTripGeneralizationFromNoMaterial"
+            ),
+            "claimsFutureTripPerfectionFromNoMaterial": forward_test_summary.get(
+                "claimsFutureTripPerfectionFromNoMaterial"
+            ),
             "jianyingFocusedSmokeStatus": jianying_report.get("status"),
             "jianyingGuiVerificationPackStatus": jianying_pack_report.get("status"),
             "jianyingInstalledRequired": jianying_installed_required,
@@ -662,6 +693,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "finalRenderQualityBundleSmoke": compact_report(final_render_bundle_smoke_report),
         "wholeFilmSatisfactionSmoke": compact_report(whole_film_satisfaction_smoke_report),
         "oneShotAutonomySmoke": compact_report(one_shot_autonomy_smoke_report),
+        "forwardTestSmoke": compact_report(forward_test_smoke_report),
         "outputs": {
             "outputDir": str(output_dir),
             "reportJson": str(output_dir / "no_material_full_editor_drill_report.json"),
@@ -694,6 +726,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 output_dir
                 / "one_shot_autonomy_smoke"
                 / "no_material_one_shot_autonomy_smoke.json"
+            ),
+            "forwardTestSmokeJson": str(
+                output_dir
+                / "forward_test_smoke"
+                / "no_material_forward_test_smoke.json"
             ),
         },
         "safety": {

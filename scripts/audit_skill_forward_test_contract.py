@@ -6,11 +6,16 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+
+MAX_SKILL_NAME_LENGTH = 64
+QUICK_VALIDATE_ALLOWED_FRONTMATTER = {"name", "description", "license", "allowed-tools", "metadata"}
 
 
 def load_json(path: Path | None) -> Any | None:
@@ -69,16 +74,85 @@ def checks_with_text(data: dict[str, Any], needle: str) -> list[dict[str, Any]]:
     return matches
 
 
+def parse_frontmatter_without_yaml(skill_md: Path) -> tuple[dict[str, str], list[str], str | None]:
+    if not skill_md.exists():
+        return {}, [], "SKILL.md not found"
+    content = skill_md.read_text(encoding="utf-8", errors="ignore")
+    if not content.startswith("---"):
+        return {}, [], "No YAML frontmatter found"
+    match = re.match(r"^---\n(.*?)\n---", content, re.DOTALL)
+    if not match:
+        return {}, [], "Invalid frontmatter format"
+    fields: dict[str, str] = {}
+    extra_lines: list[str] = []
+    for line in match.group(1).splitlines():
+        stripped = line.strip()
+        if not stripped or line.startswith((" ", "\t")):
+            continue
+        if ":" not in stripped:
+            extra_lines.append(stripped)
+            continue
+        key, value = stripped.split(":", 1)
+        fields[key.strip()] = value.strip().strip("\"'")
+    return fields, extra_lines, None
+
+
+def fallback_quick_validate(skill_dir: Path, *, reason: str) -> dict[str, Any]:
+    fields, extra_lines, error = parse_frontmatter_without_yaml(skill_dir / "SKILL.md")
+    failures: list[str] = []
+    if error:
+        failures.append(error)
+    unexpected = sorted(set(fields) - QUICK_VALIDATE_ALLOWED_FRONTMATTER)
+    if unexpected:
+        allowed = ", ".join(sorted(QUICK_VALIDATE_ALLOWED_FRONTMATTER))
+        failures.append(f"Unexpected key(s) in SKILL.md frontmatter: {', '.join(unexpected)}. Allowed properties are: {allowed}")
+    if extra_lines:
+        failures.append(f"Invalid frontmatter line(s): {', '.join(extra_lines)}")
+    if "name" not in fields:
+        failures.append("Missing 'name' in frontmatter")
+    if "description" not in fields:
+        failures.append("Missing 'description' in frontmatter")
+    name = fields.get("name", "").strip()
+    description = fields.get("description", "").strip()
+    if name and not re.match(r"^[a-z0-9-]+$", name):
+        failures.append(f"Name '{name}' should be hyphen-case")
+    if name and (name.startswith("-") or name.endswith("-") or "--" in name):
+        failures.append(f"Name '{name}' cannot start/end with hyphen or contain consecutive hyphens")
+    if len(name) > MAX_SKILL_NAME_LENGTH:
+        failures.append(f"Name is too long ({len(name)} characters). Maximum is {MAX_SKILL_NAME_LENGTH} characters.")
+    if description and ("<" in description or ">" in description):
+        failures.append("Description cannot contain angle brackets (< or >)")
+    if len(description) > 1024:
+        failures.append(f"Description is too long ({len(description)} characters). Maximum is 1024 characters.")
+    return {
+        "available": True,
+        "fallbackUsed": True,
+        "fallbackReason": reason,
+        "returnCode": 0 if not failures else 1,
+        "stdout": "Skill is valid by internal quick_validate-compatible fallback!" if not failures else "",
+        "stderr": "\n".join(failures),
+        "frontmatter": fields,
+    }
+
+
 def run_quick_validate(skill_dir: Path, validator: Path | None) -> dict[str, Any]:
     if not validator:
         codex_home = Path(os.environ.get("CODEX_HOME", "~/.codex")).expanduser()
         default = codex_home / "skills" / ".system" / "skill-creator" / "scripts" / "quick_validate.py"
         validator = default if default.exists() else None
     if not validator or not validator.exists():
-        return {"available": False, "returnCode": None, "stdout": "", "stderr": "quick_validate.py not found"}
+        return fallback_quick_validate(skill_dir, reason="quick_validate.py not found")
     proc = subprocess.run([sys.executable, str(validator), str(skill_dir)], check=False, capture_output=True, text=True)
+    if proc.returncode != 0 and "No module named 'yaml'" in proc.stderr:
+        fallback = fallback_quick_validate(skill_dir, reason="quick_validate.py dependency missing: yaml")
+        fallback["command"] = [sys.executable, str(validator), str(skill_dir)]
+        fallback["originalReturnCode"] = proc.returncode
+        fallback["originalStdout"] = proc.stdout[-2000:]
+        fallback["originalStderr"] = proc.stderr[-2000:]
+        return fallback
     return {
         "available": True,
+        "fallbackUsed": False,
         "command": [sys.executable, str(validator), str(skill_dir)],
         "returnCode": proc.returncode,
         "stdout": proc.stdout[-2000:],

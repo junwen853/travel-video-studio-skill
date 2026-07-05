@@ -40,8 +40,9 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Runs a final-render quality bundle audit plus no-material smoke, requiring the final MP4 to be bound to render verification, visual/audio style, BGM audio, final BGM mix, rendered subtitle visibility, rendered title visibility, rendered transition proof, editorial watchdown, whole-film satisfaction, and package integrity before any DaVinci-level claim; the good synthetic package must expose `finalRenderQualityBundleReady=true`, and synthetic smoke must keep `claimsDaVinciLevelWithoutBundle=false`.
 - Runs a no-material whole-film satisfaction smoke, requiring the good synthetic package to pass opening/chapter/rhythm/audio/transition/reference/director/watchdown closure and the bad package to block on missing reports, open watchdown rows, and metric failures while keeping `claimsWholeFilmSatisfactionFromNoMaterial=false`.
 - Runs a no-material one-shot autonomy smoke, requiring raw intake, source selection, opening/chapter/rhythm, clean title, dense captions, BGM, transition watch/review, whole-film satisfaction, unattended repair, and Resolve preflight evidence before any "first draft reaches V14/DaVinci level" claim; the bad package must block while keeping `claimsOneShotV14FromNoMaterial=false`.
+- Runs a no-material forward-test smoke that validates a temporary installed-shape Skill against good and bad synthetic cross-trip evidence, requiring `goodForwardTestContractPassed=true`, `badForwardTestTrapBlocked=true`, known-good package proof, matched blocked project refusal, unknown mounted-root handling, blocked-project recovery planning, `claimsCrossTripGeneralizationFromNoMaterial=false`, and `claimsFutureTripPerfectionFromNoMaterial=false`.
 - Runs a no-material editor delivery matrix that combines the editor smoke, transition/music/title/viewer/rendered-watchdown/CapCut-draft smokes, Resolve writeability audit, Resolve live-write dry-run, and optional approved `--apply-resolve-all` proof for live write, V1/V3/A3 structure, and render settings without queueing a render.
-- Runs a full no-material editor drill that ties release audit, editor matrix, final-render bundle smoke, whole-film satisfaction smoke, one-shot autonomy smoke, focused Jianying/CapCut smoke, and optional DaVinci 4K render-export proof into one report while keeping `toolchainOnlyNoRealFootage=true`.
+- Runs a full no-material editor drill that ties release audit, editor matrix, final-render bundle smoke, whole-film satisfaction smoke, one-shot autonomy smoke, forward-test smoke, focused Jianying/CapCut smoke, and optional DaVinci 4K render-export proof into one report while keeping `toolchainOnlyNoRealFootage=true`.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render; the apply path now requires the nested V1/V3/A3 structure prerequisite to have accepted identity and `sourcePathsMatch` proof before render settings are trusted.
 - Runs an explicit no-material DaVinci render-export smoke that can queue/start one short synthetic Resolve render only with `--apply`, then ffprobe the output and sample frames while reporting `qualityProfile`, `renderStarted`, `renderCompleted`, `renderVideoQuality`, output resolution/FPS/bitrate, and `claimsFinalRender=false`; use `--quality-profile delivery-4k` to prove a short 3840x2160/59.94/high-VideoQuality export path.
@@ -136,9 +137,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.192.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.192/travel-video-studio-skill-v0.1.192.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.192.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.193.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.193/travel-video-studio-skill-v0.1.193.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.193.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -198,14 +199,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.192 \
+  --expected-version v0.1.193 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.192 \
+  --expected-version v0.1.193 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -250,6 +251,11 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_one_shot_aut
   --output-dir /tmp/travel-video-studio-one-shot-autonomy \
   --overwrite \
   --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_forward_test_smoke.py \
+  --skill-dir ~/.codex/skills/travel-video-studio \
+  --output-dir /tmp/travel-video-studio-forward-test-smoke \
+  --overwrite \
+  --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_capcut_draft_automation_smoke.py \
   --output-dir /tmp/travel-video-studio-capcut-draft-smoke \
   --overwrite \
@@ -292,7 +298,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_resolve_render_readiness
   --json
 ```
 
-For `run_no_material_full_editor_drill.py --apply-resolve-all`, inspect the top-level summary for `releaseAuditStatus`, `editorMatrixStatus`, `noMaterialDrillStageStatuses`, `noMaterialDrillStageBlockerCounts`, `noMaterialDrillStageWarningCounts`, `goodBgmMusicalityPassed`, `badBgmMusicalityTrapBlocked`, `badBgmMusicalityRejectedAsHumTone`, `humanListenStillRequiredForFinalBgm`, `claimsFinalBgmMusicality=false`, `wholeFilmSatisfactionSmokeStatus`, `goodWholeFilmSatisfactionPassed`, `badWholeFilmSatisfactionTrapBlocked`, `claimsWholeFilmSatisfactionFromNoMaterial=false`, `oneShotAutonomySmokeStatus`, `goodOneShotAutonomyPassed`, `badOneShotAutonomyTrapBlocked`, `requiresRawFolderToFinalChain=true`, `requiresNoExtraDiagnosis=true`, `requiresResolveBlueprintPreflight=true`, `claimsOneShotV14FromNoMaterial=false`, `claimsDaVinciLevelFirstRunFromNoMaterial=false`, `toolCandidateCount`, `cloudRenderCandidateCount`, `macosNoGuiFinalExportStillUnverified`, `requiresSeparateCloudRenderExperiment`, `claimsFinalCapcutBackendAutomation=false`, `resolveLiveWriteReadbackIdentityAccepted`, `resolveLiveWriteReadbackSourcePathsMatch`, `resolveDeliveryStructureReadbackIdentityAccepted`, `resolveDeliveryStructureReadbackSourcePathsMatch`, `resolveRenderSettingsApplied`, `resolveSetRenderSettingsAccepted`, `resolveRenderStructurePrerequisiteReadbackIdentityAccepted`, and `resolveRenderStructurePrerequisiteSourcePathsMatch`. These fields prove the release/editor stage state plus throwaway Resolve write/readback, BGM hum rejection, whole-film satisfaction trap coverage, one-shot raw-folder autonomy coverage, CapCut/Jianying backend proof boundaries, and render-settings prerequisites without requiring a nested report dive. Use `--require-jianying-installed` only when this machine is expected to have Jianying/CapCut installed; then `run_no_material_editor_smoke.py`, `run_editor_delivery_matrix.py`, and the full drill expose `jianyingInstalledRequired`, `jianyingBlockedByMissingApp`, `jianyingHandoffOnlyNotGuiProof`, and `jianyingClaimsTtsOrExport` so it is explicit whether the path is app-ready, missing-app blocked, or only handoff-ready.
+For `run_no_material_full_editor_drill.py --apply-resolve-all`, inspect the top-level summary for `releaseAuditStatus`, `editorMatrixStatus`, `noMaterialDrillStageStatuses`, `noMaterialDrillStageBlockerCounts`, `noMaterialDrillStageWarningCounts`, `goodBgmMusicalityPassed`, `badBgmMusicalityTrapBlocked`, `badBgmMusicalityRejectedAsHumTone`, `humanListenStillRequiredForFinalBgm`, `claimsFinalBgmMusicality=false`, `wholeFilmSatisfactionSmokeStatus`, `goodWholeFilmSatisfactionPassed`, `badWholeFilmSatisfactionTrapBlocked`, `claimsWholeFilmSatisfactionFromNoMaterial=false`, `oneShotAutonomySmokeStatus`, `goodOneShotAutonomyPassed`, `badOneShotAutonomyTrapBlocked`, `requiresRawFolderToFinalChain=true`, `requiresNoExtraDiagnosis=true`, `requiresResolveBlueprintPreflight=true`, `claimsOneShotV14FromNoMaterial=false`, `claimsDaVinciLevelFirstRunFromNoMaterial=false`, `forwardTestSmokeStatus`, `goodForwardTestContractPassed`, `badForwardTestTrapBlocked`, `requiresKnownGoodRenderedPackage`, `requiresMatchedBlockedProject`, `requiresUnknownMountedRoot`, `requiresBlockedProjectRecoveryPlan`, `claimsCrossTripGeneralizationFromNoMaterial=false`, `claimsFutureTripPerfectionFromNoMaterial=false`, `toolCandidateCount`, `cloudRenderCandidateCount`, `macosNoGuiFinalExportStillUnverified`, `requiresSeparateCloudRenderExperiment`, `claimsFinalCapcutBackendAutomation=false`, `resolveLiveWriteReadbackIdentityAccepted`, `resolveLiveWriteReadbackSourcePathsMatch`, `resolveDeliveryStructureReadbackIdentityAccepted`, `resolveDeliveryStructureReadbackSourcePathsMatch`, `resolveRenderSettingsApplied`, `resolveSetRenderSettingsAccepted`, `resolveRenderStructurePrerequisiteReadbackIdentityAccepted`, and `resolveRenderStructurePrerequisiteSourcePathsMatch`. These fields prove the release/editor stage state plus throwaway Resolve write/readback, BGM hum rejection, whole-film satisfaction trap coverage, one-shot raw-folder autonomy coverage, forward-test contract regression coverage, CapCut/Jianying backend proof boundaries, and render-settings prerequisites without requiring a nested report dive. Use `--require-jianying-installed` only when this machine is expected to have Jianying/CapCut installed; then `run_no_material_editor_smoke.py`, `run_editor_delivery_matrix.py`, and the full drill expose `jianyingInstalledRequired`, `jianyingBlockedByMissingApp`, `jianyingHandoffOnlyNotGuiProof`, and `jianyingClaimsTtsOrExport` so it is explicit whether the path is app-ready, missing-app blocked, or only handoff-ready.
 
 The Resolve live-write and delivery-structure smokes default to dry-run. Add `--apply` only when you explicitly want a throwaway Resolve project/timeline created and read back. The delivery-structure smoke proves V1/V3/A3 placement only; it is not real BGM musicality or final subtitle visibility proof. The render-readiness smoke proves only the render-plan settings contract by default; add `--apply-resolve-settings` only when you want a throwaway Resolve project/timeline created so Resolve `SetRenderSettings`/`GetRenderSettings` readback is proven without render queue/start. When applied, render-readiness must expose `resolveStructurePrerequisiteSourcePathsMatch=true` before trusting the render-settings readback.
 
@@ -314,7 +320,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.192 \
+  --expected-version v0.1.193 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -570,12 +576,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.192 \
+  --expected-version v0.1.193 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.192 \
+  --expected-version v0.1.193 \
   --overwrite \
   --apply-resolve-all \
   --json
