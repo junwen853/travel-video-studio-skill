@@ -17,6 +17,7 @@ import prepare_jianying_gui_verification_pack
 import fill_jianying_gui_proof_fields
 import run_resolve_render_export_smoke
 import run_no_material_final_render_quality_bundle_smoke
+import run_no_material_whole_film_satisfaction_smoke
 import run_skill_release_audit
 
 
@@ -82,6 +83,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Jianying/CapCut proof filler trap: `{report['outputs']['jianyingGuiProofFillerJson']}`",
             f"- Resolve render export smoke: `{report['outputs']['resolveRenderExportSmokeJson']}`",
             f"- Final render quality bundle smoke: `{report['outputs']['finalRenderQualityBundleSmokeJson']}`",
+            f"- Whole-film satisfaction smoke: `{report['outputs']['wholeFilmSatisfactionSmokeJson']}`",
         ]
     )
     lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
@@ -280,6 +282,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     final_render_bundle_smoke_report = run_no_material_final_render_quality_bundle_smoke.build_report(
         final_render_bundle_smoke_args
     )
+    whole_film_satisfaction_smoke_args = SimpleNamespace(
+        output_dir=str(output_dir / "whole_film_satisfaction_smoke"),
+        overwrite=True,
+        json=True,
+    )
+    whole_film_satisfaction_smoke_report = run_no_material_whole_film_satisfaction_smoke.build_report(
+        whole_film_satisfaction_smoke_args
+    )
 
     blockers: list[str] = []
     warnings: list[str] = []
@@ -293,6 +303,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "final_render_quality_bundle_smoke",
             "finalRenderQualityBundleSmoke",
             final_render_bundle_smoke_report,
+        ),
+        (
+            "whole_film_satisfaction_smoke",
+            "wholeFilmSatisfactionSmoke",
+            whole_film_satisfaction_smoke_report,
         ),
     ]
     for prefix, _stage_key, report in primary_stage_reports:
@@ -326,6 +341,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
 
     export_summary = resolve_export_report.get("summary") or {}
     final_render_bundle_summary = final_render_bundle_smoke_report.get("summary") or {}
+    whole_film_satisfaction_summary = whole_film_satisfaction_smoke_report.get("summary") or {}
     jianying_summary = jianying_report.get("summary") or {}
     jianying_pack_summary = jianying_pack_report.get("summary") or {}
     matrix_summary = matrix_report.get("summary") or {}
@@ -528,6 +544,31 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "claimsFinalRenderQualityFromNoMaterial": final_render_bundle_summary.get(
                 "claimsFinalRenderQualityFromNoMaterial"
             ),
+            "wholeFilmSatisfactionSmokeStatus": whole_film_satisfaction_smoke_report.get("status"),
+            "goodWholeFilmSatisfactionPassed": whole_film_satisfaction_summary.get(
+                "goodWholeFilmSatisfactionPassed"
+            ),
+            "badWholeFilmSatisfactionTrapBlocked": whole_film_satisfaction_summary.get(
+                "badWholeFilmSatisfactionTrapBlocked"
+            ),
+            "goodRequiredWholeFilmReportCount": whole_film_satisfaction_summary.get(
+                "goodRequiredWholeFilmReportCount"
+            ),
+            "goodPassedWholeFilmReportCount": whole_film_satisfaction_summary.get(
+                "goodPassedWholeFilmReportCount"
+            ),
+            "requiresCurrentFinalOutputWatchdown": whole_film_satisfaction_summary.get(
+                "requiresCurrentFinalOutputWatchdown"
+            ),
+            "requiresNoOpenUnattendedRepairRows": whole_film_satisfaction_summary.get(
+                "requiresNoOpenUnattendedRepairRows"
+            ),
+            "claimsReferenceLevelWithoutWholeFilmGate": whole_film_satisfaction_summary.get(
+                "claimsReferenceLevelWithoutWholeFilmGate"
+            ),
+            "claimsWholeFilmSatisfactionFromNoMaterial": whole_film_satisfaction_summary.get(
+                "claimsWholeFilmSatisfactionFromNoMaterial"
+            ),
             "jianyingFocusedSmokeStatus": jianying_report.get("status"),
             "jianyingGuiVerificationPackStatus": jianying_pack_report.get("status"),
             "jianyingInstalledRequired": jianying_installed_required,
@@ -579,6 +620,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "jianyingGuiProofFillerTrap": compact_report(proof_filler_report),
         "resolveRenderExportSmoke": compact_report(resolve_export_report),
         "finalRenderQualityBundleSmoke": compact_report(final_render_bundle_smoke_report),
+        "wholeFilmSatisfactionSmoke": compact_report(whole_film_satisfaction_smoke_report),
         "outputs": {
             "outputDir": str(output_dir),
             "reportJson": str(output_dir / "no_material_full_editor_drill_report.json"),
@@ -601,6 +643,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 output_dir
                 / "final_render_quality_bundle_smoke"
                 / "no_material_final_render_quality_bundle_smoke_report.json"
+            ),
+            "wholeFilmSatisfactionSmokeJson": str(
+                output_dir
+                / "whole_film_satisfaction_smoke"
+                / "no_material_whole_film_satisfaction_smoke.json"
             ),
         },
         "safety": {
