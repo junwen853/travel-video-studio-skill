@@ -140,6 +140,12 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.append("good_plaintext_fixture: plaintext draft experiment readiness did not pass safely")
     if not opaque_trap_blocked:
         blockers.append("opaque_draft_trap: encrypted/opaque draft fixture was not blocked for plaintext-template work")
+    if not good_summary.get("toolCandidateCount") or good_summary.get("draftAutomationCandidateCount", 0) < 3:
+        blockers.append("tool_registry: local draft/API candidate registry is missing or too shallow")
+    if good_summary.get("macosNoGuiFinalExportStillUnverified") is not True:
+        blockers.append("tool_registry: macOS no-GUI final export must remain unverified without export proof")
+    if good_summary.get("claimsFinalCapcutBackendAutomation") is not False:
+        blockers.append("tool_registry: must not claim final CapCut backend automation from registry evidence")
     if local_report.get("status") != "passed":
         warnings.extend(f"local_capcut_draft_automation: {item}" for item in local_report.get("warnings", []))
 
@@ -158,7 +164,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             ),
             "directDraftExportStillUnverified": good_summary.get("directDraftExportVerified") is False,
             "requiresGuiForFinalCapCutExport": good_summary.get("requiresGuiForFinalCapCutExport") is True,
+            "toolCandidateCount": good_summary.get("toolCandidateCount"),
+            "draftAutomationCandidateCount": good_summary.get("draftAutomationCandidateCount"),
+            "cloudRenderCandidateCount": good_summary.get("cloudRenderCandidateCount"),
+            "macosNoGuiFinalExportStillUnverified": good_summary.get("macosNoGuiFinalExportStillUnverified"),
+            "requiresSeparateCloudRenderExperiment": good_summary.get("requiresSeparateCloudRenderExperiment"),
             "claimsJianyingTtsOrExport": False,
+            "claimsFinalCapcutBackendAutomation": False,
             "claimsFinalCapcutDraftAutomation": False,
             "localCapcutDraftAutomationStatus": local_report.get("status"),
             "localDraftAutomationToolAvailable": local_summary.get("localDraftAutomationToolAvailable"),

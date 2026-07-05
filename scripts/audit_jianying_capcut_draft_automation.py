@@ -20,20 +20,96 @@ TOOL_SOURCES = [
         "url": "https://github.com/renezander030/capcut-cli",
         "evidence": "Unofficial CLI/library that reads and writes local CapCut/JianYing draft JSON and detects modern storage targets.",
         "kind": "node-cli",
+        "capabilities": ["local_draft_read", "local_draft_write", "media_import", "srt_import", "draft_lint"],
+        "finalExportPath": "unverified_local_app_export",
+        "macosFinalExportStatus": "not_proven_without_gui",
+        "requiresCloudCredentials": False,
     },
     {
         "name": "pyCapCut",
         "url": "https://github.com/GuanYixuan/pyCapCut",
         "evidence": "Python CapCut draft generator derived from pyJianYingDraft; creates local drafts, imports SRT, adds media/text/transitions.",
         "kind": "python-package",
+        "capabilities": ["local_draft_generate", "media_import", "srt_import", "text", "transitions"],
+        "finalExportPath": "windows_capcut_export_claim_needs_local_proof",
+        "macosFinalExportStatus": "draft_generation_only",
+        "requiresCloudCredentials": False,
     },
     {
         "name": "pyJianYingDraft",
         "url": "https://github.com/GuanYixuan/pyJianYingDraft",
         "evidence": "Python JianYing draft generator; README warns JianYing 6+ draft_content.json is usually not plaintext JSON.",
         "kind": "python-package",
+        "capabilities": ["local_draft_generate", "template_edit_when_plaintext", "media_import", "srt_import"],
+        "finalExportPath": "windows_old_version_export_claim_needs_local_proof",
+        "macosFinalExportStatus": "draft_generation_only",
+        "requiresCloudCredentials": False,
+    },
+    {
+        "name": "CapCutAPI",
+        "url": "https://github.com/tamedpanda/CapCutAPI",
+        "evidence": "Unofficial HTTP/API style CapCut draft generation project; useful as a draft/back-end integration candidate, not local app export proof.",
+        "kind": "api-server-candidate",
+        "capabilities": ["draft_generate_candidate", "http_api_candidate"],
+        "finalExportPath": "unverified",
+        "macosFinalExportStatus": "not_proven_without_gui",
+        "requiresCloudCredentials": False,
+    },
+    {
+        "name": "CapCut-Mate-API",
+        "url": "https://github.com/SamuraiAIOSS/CapCut-Mate-API",
+        "evidence": "Community project oriented around CapCut automation/cloud rendering workflows; treat as a separate cloud/API experiment requiring credentials and proof.",
+        "kind": "cloud-api-candidate",
+        "capabilities": ["cloud_render_candidate", "api_integration_candidate"],
+        "finalExportPath": "cloud_render_candidate",
+        "macosFinalExportStatus": "external_service_not_local_app_export",
+        "requiresCloudCredentials": True,
+    },
+    {
+        "name": "jianying-editor-skill",
+        "url": "https://github.com/JGP-Tech/jianying-editor-skill",
+        "evidence": "Agent skill for Jianying draft automation; useful as compatibility evidence, but GUI/export support varies by platform and app version.",
+        "kind": "agent-skill-candidate",
+        "capabilities": ["draft_generate_candidate", "agent_handoff_candidate"],
+        "finalExportPath": "platform_dependent_needs_gui_or_version_proof",
+        "macosFinalExportStatus": "not_proven_without_gui",
+        "requiresCloudCredentials": False,
+    },
+    {
+        "name": "capcut-export",
+        "url": "https://github.com/cooperka/capcut-export",
+        "evidence": "Utility-style project for extracting or packaging CapCut draft media; useful for inspection/handoff, not a final-render backend.",
+        "kind": "export-helper-candidate",
+        "capabilities": ["draft_media_extract_candidate", "handoff_candidate"],
+        "finalExportPath": "not_final_render_export",
+        "macosFinalExportStatus": "not_final_render_export",
+        "requiresCloudCredentials": False,
     },
 ]
+
+
+def registry_summary() -> dict[str, Any]:
+    draft_candidates = [
+        item
+        for item in TOOL_SOURCES
+        if any("draft" in capability for capability in item.get("capabilities", []))
+        or item.get("kind") in {"node-cli", "python-package", "api-server-candidate", "agent-skill-candidate"}
+    ]
+    cloud_candidates = [item for item in TOOL_SOURCES if item.get("requiresCloudCredentials")]
+    local_final_export_candidates = [
+        item
+        for item in TOOL_SOURCES
+        if item.get("macosFinalExportStatus") not in {"draft_generation_only", "not_proven_without_gui", "external_service_not_local_app_export", "not_final_render_export"}
+    ]
+    return {
+        "toolCandidateCount": len(TOOL_SOURCES),
+        "draftAutomationCandidateCount": len(draft_candidates),
+        "cloudRenderCandidateCount": len(cloud_candidates),
+        "localFinalExportCandidateCount": len(local_final_export_candidates),
+        "macosNoGuiFinalExportStillUnverified": True,
+        "requiresSeparateCloudRenderExperiment": bool(cloud_candidates),
+        "claimsFinalCapcutBackendAutomation": False,
+    }
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -222,6 +298,7 @@ def build_report(
     capcut_cli = capcut_cli_state()
     pycapcut = python_module_available("pycapcut")
     pyjianying = python_module_available("pyJianYingDraft")
+    tool_registry = registry_summary()
     tool_state_source = "local"
     if tool_state_override:
         tool_state_source = "fixture"
@@ -291,6 +368,12 @@ def build_report(
         },
         "Draft JSON tooling can prepare/edit a local project, but final CapCut/JianYing render and in-app TTS still need app proof.",
     )
+    add_check(
+        "Community tooling registry separates draft generation, cloud candidates, and final export proof",
+        "passed",
+        tool_registry,
+        "GitHub/community tools can justify draft experiments or cloud/API experiments, but macOS no-GUI final export is still unverified.",
+    )
 
     blockers = [check["name"] for check in checks if check["status"] == "blocked"]
     warnings = [check["name"] for check in checks if check["status"] == "warning"]
@@ -319,9 +402,15 @@ def build_report(
             "directDraftAutomationReady": direct_draft_automation_ready,
             "directDraftExportVerified": direct_export_verified,
             "requiresGuiForFinalCapCutExport": True,
+            "toolCandidateCount": tool_registry["toolCandidateCount"],
+            "draftAutomationCandidateCount": tool_registry["draftAutomationCandidateCount"],
+            "cloudRenderCandidateCount": tool_registry["cloudRenderCandidateCount"],
+            "macosNoGuiFinalExportStillUnverified": tool_registry["macosNoGuiFinalExportStillUnverified"],
+            "requiresSeparateCloudRenderExperiment": tool_registry["requiresSeparateCloudRenderExperiment"],
             "detectsJianyingEncryptedDrafts": True,
             "decryptsJianyingDrafts": False,
             "claimsJianyingTtsOrExport": False,
+            "claimsFinalCapcutBackendAutomation": False,
             "passed": sum(1 for check in checks if check["status"] == "passed"),
             "blocked": len(blockers),
             "warnings": len(warnings),
@@ -332,6 +421,7 @@ def build_report(
             "pyCapCut": pycapcut,
             "pyJianYingDraft": pyjianying,
         },
+        "toolRegistry": tool_registry,
         "draftRoots": {
             "searched": [str(root) for root in roots],
             "existing": [str(root) for root in existing_roots],
@@ -341,6 +431,7 @@ def build_report(
         "nextActions": [
             "Prefer DaVinci Resolve for the current fully automated finishing path.",
             "If CapCut International or plaintext draft roots exist, run a throwaway draft-generation experiment before using real media.",
+            "If cloud/API render tooling is selected, run a separate credentials-safe experiment and audit the exported MP4 before treating it as a backend path.",
             "If only encrypted JianYing 6+ drafts are found, do not decrypt or modify them; use GUI proof or switch to CapCut/plaintext draft workflow.",
             "Never claim Jianying/CapCut TTS or final export from draft JSON evidence alone.",
         ],

@@ -625,6 +625,22 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "directDraftExportStillUnverified": (capcut_draft_report.get("summary") or {}).get(
                 "directDraftExportStillUnverified"
             ),
+            "toolCandidateCount": (capcut_draft_report.get("summary") or {}).get("toolCandidateCount"),
+            "draftAutomationCandidateCount": (capcut_draft_report.get("summary") or {}).get(
+                "draftAutomationCandidateCount"
+            ),
+            "cloudRenderCandidateCount": (capcut_draft_report.get("summary") or {}).get(
+                "cloudRenderCandidateCount"
+            ),
+            "macosNoGuiFinalExportStillUnverified": (capcut_draft_report.get("summary") or {}).get(
+                "macosNoGuiFinalExportStillUnverified"
+            ),
+            "requiresSeparateCloudRenderExperiment": (capcut_draft_report.get("summary") or {}).get(
+                "requiresSeparateCloudRenderExperiment"
+            ),
+            "claimsFinalCapcutBackendAutomation": (capcut_draft_report.get("summary") or {}).get(
+                "claimsFinalCapcutBackendAutomation"
+            ),
             "claimsFinalCapcutDraftAutomation": (capcut_draft_report.get("summary") or {}).get(
                 "claimsFinalCapcutDraftAutomation"
             ),
