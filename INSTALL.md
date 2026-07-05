@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.187.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.187/travel-video-studio-skill-v0.1.187.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.187.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.188.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.188/travel-video-studio-skill-v0.1.188.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.188.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,19 +96,19 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.187 \
+  --expected-version v0.1.188 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.187 \
+  --expected-version v0.1.188 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.187 \
+  --expected-version v0.1.188 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -128,6 +128,10 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_transition_s
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_music_pacing_smoke.py \
   --output-dir /tmp/travel-video-studio-music-pacing \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_bgm_musicality_smoke.py \
+  --output-dir /tmp/travel-video-studio-bgm-musicality \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_cover_title_composition_smoke.py \
@@ -232,6 +236,7 @@ test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_transition_smoothness_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_music_pacing_smoke.py
+test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_bgm_musicality_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_cover_title_composition_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_no_material_viewer_friction_smoke.py
 test -f ~/.codex/skills/travel-video-studio/scripts/run_resolve_live_write_smoke.py
@@ -317,7 +322,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/check_project_state.py \
   --project-dir "$VIDEO_CLAW_STUDIO_DIR"
 ```
 
-When `run_no_material_full_editor_drill.py --apply-resolve-all` passes, its top-level summary should include `releaseAuditStatus`, `editorMatrixStatus`, `noMaterialDrillStageStatuses`, `noMaterialDrillStageBlockerCounts`, `noMaterialDrillStageWarningCounts`, `badTransitionTrapBlocked`, `smoothImportantTransitionsHaveBridgeOrMatch`, `claimsFinalTransitionSmoothness=false`, `badMusicPacingTrapBlocked`, `importantCutsLandOnBgmHitOrPhrase`, `noHumOrPlaceholderBgm`, `claimsFinalMusicPacing=false`, `badCoverTitleTrapBlocked`, `noDuplicateOrGhostedTitle`, `noRouteDateInternalOverlay`, `titleSubtitleSafeZonePassed`, `claimsFinalCoverTitle=false`, `badViewerFrictionTrapBlocked`, `viewerFacingCaptionsPassed`, `noInternalWorkflowText`, `noBlackSlateOpeningOrEnding`, `bridgeContinuityPassed`, `claimsFinalViewerFriction=false`, `badRenderedWatchdownTrapBlocked`, `goodFrameSamplesNonblank`, `goodAudioNotHumLike`, `claimsFinalRenderedWatchdown=false`, `goodPlaintextDraftExperimentReady`, `opaqueDraftTrapBlocked`, `encryptedDraftDetectedNotModified`, `directDraftExportStillUnverified`, `claimsFinalCapcutDraftAutomation=false`, `directDraftAutomationReady`, `directDraftExportVerified`, `requiresGuiForFinalCapCutExport`, `resolveLiveWriteReadbackIdentityAccepted`, `resolveLiveWriteReadbackSourcePathsMatch`, `resolveDeliveryStructureReadbackIdentityAccepted`, `resolveDeliveryStructureReadbackSourcePathsMatch`, `resolveRenderSettingsApplied`, `resolveSetRenderSettingsAccepted`, `resolveRenderStructurePrerequisiteReadbackIdentityAccepted`, and `resolveRenderStructurePrerequisiteSourcePathsMatch`. Treat missing or false values as a stage-summary, transition-smoothness, music-pacing, cover/title, viewer-friction, rendered-watchdown, CapCut/Jianying draft-automation, or Resolve proof regression even if nested reports are present.
+When `run_no_material_full_editor_drill.py --apply-resolve-all` passes, its top-level summary should include `releaseAuditStatus`, `editorMatrixStatus`, `noMaterialDrillStageStatuses`, `noMaterialDrillStageBlockerCounts`, `noMaterialDrillStageWarningCounts`, `badTransitionTrapBlocked`, `smoothImportantTransitionsHaveBridgeOrMatch`, `claimsFinalTransitionSmoothness=false`, `badMusicPacingTrapBlocked`, `importantCutsLandOnBgmHitOrPhrase`, `noHumOrPlaceholderBgm`, `claimsFinalMusicPacing=false`, `goodBgmMusicalityPassed`, `badBgmMusicalityTrapBlocked`, `badBgmMusicalityRejectedAsHumTone`, `humanListenStillRequiredForFinalBgm`, `claimsFinalBgmMusicality=false`, `badCoverTitleTrapBlocked`, `noDuplicateOrGhostedTitle`, `noRouteDateInternalOverlay`, `titleSubtitleSafeZonePassed`, `claimsFinalCoverTitle=false`, `badViewerFrictionTrapBlocked`, `viewerFacingCaptionsPassed`, `noInternalWorkflowText`, `noBlackSlateOpeningOrEnding`, `bridgeContinuityPassed`, `claimsFinalViewerFriction=false`, `badRenderedWatchdownTrapBlocked`, `goodFrameSamplesNonblank`, `goodAudioNotHumLike`, `claimsFinalRenderedWatchdown=false`, `goodPlaintextDraftExperimentReady`, `opaqueDraftTrapBlocked`, `encryptedDraftDetectedNotModified`, `directDraftExportStillUnverified`, `claimsFinalCapcutDraftAutomation=false`, `directDraftAutomationReady`, `directDraftExportVerified`, `requiresGuiForFinalCapCutExport`, `resolveLiveWriteReadbackIdentityAccepted`, `resolveLiveWriteReadbackSourcePathsMatch`, `resolveDeliveryStructureReadbackIdentityAccepted`, `resolveDeliveryStructureReadbackSourcePathsMatch`, `resolveRenderSettingsApplied`, `resolveSetRenderSettingsAccepted`, `resolveRenderStructurePrerequisiteReadbackIdentityAccepted`, and `resolveRenderStructurePrerequisiteSourcePathsMatch`. Treat missing or false values as a stage-summary, transition-smoothness, music-pacing, BGM-musicality, cover/title, viewer-friction, rendered-watchdown, CapCut/Jianying draft-automation, or Resolve proof regression even if nested reports are present.
 
 The handoff package includes `gui_smoke_checklist.json` and `Jianying_GUI_SMOKE_CHECKLIST.md` for the GUI operator to fill during real import, in-app TTS, and export testing. Prefer `fill_jianying_gui_proof_fields.py --apply` after the real GUI export instead of manually editing the checklist. For non-GUI local draft automation, read `references/capcut-jianying-draft-automation.md` and require the draft audit to expose `directDraftAutomationReady`, `directDraftExportVerified=false`, and `requiresGuiForFinalCapCutExport=true`; plaintext draft readiness is only permission for a throwaway draft-generation experiment, not proof of in-app TTS or final export. The no-material smoke, matrix, and focused Jianying smoke expose `readyForGuiTtsExportSmoke`, `blockedByMissingApp`, `jianyingInstalledRequired`, `jianyingBlockedByMissingApp`, `jianyingHandoffOnlyNotGuiProof`, `claimsJianyingTtsOrExport`, `jianyingClaimsTtsOrExport`, `audienceCaptionBadProbeBlocked`, `bgmHumTrapBlocked`, `bgmHumTrapRejectedAsHumTone`, `guiProofPendingFields`, `proofStatus=completed_gui_proof`, proof-path checks including `postExportAuditJson`, `appPathMatchesStateApplication`, `postExportProofIdentity`, `currentAuditJsonWillBeWritten`, `currentAuditJsonMatchesChecklist`, `acceptedByCurrentRun`, `exportFileMatchesChecklist`, `exportFileIsPreparedInput`, `jianyingCurrentAuditBootstrapTrapBlocked`, `jianyingCurrentAuditBootstrapAcceptedByCurrentRun`, package-local checklist binding, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, a proof-filler source-input trap, and a current-audit bootstrap trap; pending fields must be empty, proof paths must exist or `postExportAuditJson` must match the current `--output-dir/jianying_tts_export_readiness_audit.json`, the app path must match a recognized state audit app, the manifest checklist path must match the current handoff folder, clean viewer-facing subtitles/TXT must pass through `audit_audience_caption_contract.py`, the bad-caption fixture must block, the procedural sine-hum BGM fixture must block through `audit_bgm_musicality_contract.py`, and the supplied export must match the checklist `exportFile` while not being source/handoff input media before a Jianying/CapCut TTS/export claim is valid. App detection checks common CapCut/Jianying/剪映 bundle names in system and user Applications folders, then uses Spotlight as a fallback. After a real Jianying/CapCut GUI export, let the proof filler set checklist `postExportAuditJson` to the planned output file and rerun `run_jianying_gui_tts_export_smoke.py` or `audit_jianying_tts_export_readiness.py` with `--export-file <mp4> --export-origin gui --output-dir <audit-dir>`; the first valid run may pass through `acceptedByCurrentRun` and then writes the durable audit JSON for later reuse. Do not use `--export-origin gui` for a synthetic fixture, Resolve export, arbitrary MP4, copied handoff with stale manifest paths, fake completed GUI proof, editor-facing captions, hum-like placeholder BGM, source/handoff input media, or without an export file.
 

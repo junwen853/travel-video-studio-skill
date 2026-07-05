@@ -8,6 +8,14 @@ Use this after `prepare_bgm_selection_package.py`, `prepare_bgm_phrase_blueprint
 python3 <skill-dir>/scripts/audit_bgm_musicality_contract.py --package-dir <package>
 ```
 
+After changing BGM selection, BGM fixture generation, music-pacing rules, or release gates, also run:
+
+```bash
+python3 <skill-dir>/scripts/run_no_material_bgm_musicality_smoke.py --output-dir /tmp/travel-video-studio-bgm-musicality --overwrite --json
+```
+
+That no-material smoke must surface `goodBgmMusicalityPassed=true`, `badBgmMusicalityTrapBlocked=true`, `badBgmMusicalityRejectedAsHumTone=true`, `humanListenStillRequiredForFinalBgm=true`, and `claimsFinalBgmMusicality=false`. It proves the Skill still rejects hum/tone placeholders and still requires a human listen pass before final BGM taste claims.
+
 The audit writes:
 
 - `bgm_musicality_contract_audit.json`

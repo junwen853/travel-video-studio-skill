@@ -13,6 +13,7 @@ from typing import Any
 
 import audit_resolve_writeability_state
 import run_no_material_capcut_draft_automation_smoke
+import run_no_material_bgm_musicality_smoke
 import run_no_material_editor_smoke
 import run_no_material_cover_title_composition_smoke
 import run_no_material_music_pacing_smoke
@@ -129,6 +130,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- No-material smoke: `{report['outputs']['noMaterialSmokeDir']}`",
             f"- Transition smoothness smoke: `{report['outputs']['transitionSmoothnessSmokeDir']}`",
             f"- Music pacing smoke: `{report['outputs']['musicPacingSmokeDir']}`",
+            f"- BGM musicality smoke: `{report['outputs']['bgmMusicalitySmokeDir']}`",
             f"- Cover title composition smoke: `{report['outputs']['coverTitleCompositionSmokeDir']}`",
             f"- Viewer friction smoke: `{report['outputs']['viewerFrictionSmokeDir']}`",
             f"- Rendered watchdown smoke: `{report['outputs']['renderedWatchdownSmokeDir']}`",
@@ -190,6 +192,24 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         json=True,
     )
     music_pacing_report = run_no_material_music_pacing_smoke.build_report(music_pacing_args)
+
+    bgm_musicality_args = SimpleNamespace(
+        output_dir=str(output_dir / "bgm_musicality_smoke"),
+        overwrite=True,
+        duration_seconds=12.0,
+        sample_rate=11025,
+        sample_seconds=12.0,
+        min_duration_seconds=10.0,
+        min_analyzed_seconds=8.0,
+        min_dynamic_range_db=3.0,
+        min_active_bands=4,
+        min_median_window_active_bands=3.0,
+        max_single_band_dominance=0.7,
+        min_centroid_range_hz=120.0,
+        min_bad_trap_blockers=4,
+        json=True,
+    )
+    bgm_musicality_report = run_no_material_bgm_musicality_smoke.build_report(bgm_musicality_args)
 
     cover_title_args = SimpleNamespace(
         output_dir=str(output_dir / "cover_title_composition_smoke"),
@@ -323,6 +343,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     elif status_has_warning(music_pacing_report.get("status"), music_pacing_report.get("warnings", [])):
         warnings.extend(f"music_pacing_smoke: {item}" for item in music_pacing_report.get("warnings", []))
 
+    if status_is_blocked(bgm_musicality_report.get("status")):
+        blockers.extend(f"bgm_musicality_smoke: {item}" for item in bgm_musicality_report.get("blockers", []))
+    elif status_has_warning(bgm_musicality_report.get("status"), bgm_musicality_report.get("warnings", [])):
+        warnings.extend(f"bgm_musicality_smoke: {item}" for item in bgm_musicality_report.get("warnings", []))
+
     if status_is_blocked(cover_title_report.get("status")):
         blockers.extend(f"cover_title_composition_smoke: {item}" for item in cover_title_report.get("blockers", []))
     elif status_has_warning(cover_title_report.get("status"), cover_title_report.get("warnings", [])):
@@ -447,6 +472,28 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "requiresRealBgmForFinalMusicPacing"
             ),
             "claimsFinalMusicPacing": (music_pacing_report.get("summary") or {}).get("claimsFinalMusicPacing"),
+            "bgmMusicalitySmokeStatus": bgm_musicality_report.get("status"),
+            "goodBgmMusicalityPassed": (bgm_musicality_report.get("summary") or {}).get("goodBgmMusicalityPassed"),
+            "badBgmMusicalityTrapBlocked": (bgm_musicality_report.get("summary") or {}).get(
+                "badBgmMusicalityTrapBlocked"
+            ),
+            "badBgmMusicalityRejectedAsHumTone": (bgm_musicality_report.get("summary") or {}).get(
+                "badBgmMusicalityRejectedAsHumTone"
+            ),
+            "goodBgmDynamicRangeDb": (bgm_musicality_report.get("summary") or {}).get("goodBgmDynamicRangeDb"),
+            "goodBgmActiveBandCount": (bgm_musicality_report.get("summary") or {}).get("goodBgmActiveBandCount"),
+            "goodBgmSingleBandDominance": (bgm_musicality_report.get("summary") or {}).get(
+                "goodBgmSingleBandDominance"
+            ),
+            "requiresRealBgmForFinalMusicality": (bgm_musicality_report.get("summary") or {}).get(
+                "requiresRealBgmForFinalMusicality"
+            ),
+            "humanListenStillRequiredForFinalBgm": (bgm_musicality_report.get("summary") or {}).get(
+                "humanListenStillRequiredForFinalBgm"
+            ),
+            "claimsFinalBgmMusicality": (bgm_musicality_report.get("summary") or {}).get(
+                "claimsFinalBgmMusicality"
+            ),
             "coverTitleCompositionSmokeStatus": cover_title_report.get("status"),
             "goodCoverTitleRowsPassed": (cover_title_report.get("summary") or {}).get("goodCoverTitleRowsPassed"),
             "badCoverTitleTrapBlocked": (cover_title_report.get("summary") or {}).get("badCoverTitleTrapBlocked"),
@@ -723,6 +770,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "noMaterialEditorSmoke": compact_smoke(no_material_report),
         "transitionSmoothnessSmoke": compact_smoke(transition_smoothness_report),
         "musicPacingSmoke": compact_smoke(music_pacing_report),
+        "bgmMusicalitySmoke": compact_smoke(bgm_musicality_report),
         "coverTitleCompositionSmoke": compact_smoke(cover_title_report),
         "viewerFrictionSmoke": compact_smoke(viewer_friction_report),
         "renderedWatchdownSmoke": compact_smoke(rendered_watchdown_report),
@@ -738,6 +786,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "noMaterialSmokeDir": str(output_dir / "no_material_editor_smoke"),
             "transitionSmoothnessSmokeDir": str(output_dir / "transition_smoothness_smoke"),
             "musicPacingSmokeDir": str(output_dir / "music_pacing_smoke"),
+            "bgmMusicalitySmokeDir": str(output_dir / "bgm_musicality_smoke"),
             "coverTitleCompositionSmokeDir": str(output_dir / "cover_title_composition_smoke"),
             "viewerFrictionSmokeDir": str(output_dir / "viewer_friction_smoke"),
             "renderedWatchdownSmokeDir": str(output_dir / "rendered_watchdown_smoke"),
