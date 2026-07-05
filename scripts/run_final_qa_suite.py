@@ -109,6 +109,7 @@ ACCEPTED_STATUSES = {
     "one_shot_autonomy_contract_audit": {"passed"},
     "skill_maturity_contract_audit": {"passed", "passed_with_warnings"},
     "v14_baseline_contract_audit": {"passed"},
+    "final_render_quality_bundle_audit": {"passed"},
 }
 
 
@@ -1251,6 +1252,21 @@ def build_suite(args: argparse.Namespace) -> dict[str, Any]:
             (
                 "v14_baseline_contract_audit",
                 [sys.executable, str(scripts / "audit_v14_baseline_contract.py"), "--package-dir", str(package_dir)],
+                False,
+            ),
+            (
+                "final_render_quality_bundle_audit",
+                [
+                    sys.executable,
+                    str(scripts / "audit_final_render_quality_bundle.py"),
+                    "--package-dir",
+                    str(package_dir),
+                    "--min-fps",
+                    str(args.min_fps),
+                    "--min-video-bitrate-mbps",
+                    str(args.min_video_bitrate_mbps),
+                ]
+                + (["--output", str(output)] if output else []),
                 False,
             ),
         ]

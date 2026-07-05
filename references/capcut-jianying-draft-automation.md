@@ -16,9 +16,15 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
   - Python package for Jianying draft generation and template editing.
   - The README warns Jianying 6+ `draft_content.json` is usually no longer plaintext JSON; default template loading supports plaintext, with an optional fallback loader for users who legally have one.
   - The README says macOS/Linux support draft generation and template mode, but automatic export is Windows-only and limited by Jianying version.
+- `JianyingDraft.PY`: https://github.com/notinmood/JianyingDraft.PY
+  - Python implementation for generating Jianying drafts from media/resource files.
+  - Treat as an additional local draft-generation candidate; it is not proof of no-GUI final export on macOS.
 - `CapCutAPI`: https://github.com/tamedpanda/CapCutAPI
   - Community HTTP/API-style project that can inform a backend draft-generation experiment.
   - Treat it as a candidate source, not proof of local app export.
+- `capcut-mcp-back`: https://github.com/MigueDuque/capcut-mcp-back
+  - REST API backend candidate for CapCut draft creation, media tracks, text overlays, effects, and keyframes.
+  - Treat as a backend/draft experiment candidate; require local output proof before using it in a delivery chain.
 - `CapCut-Mate-API`: https://github.com/SamuraiAIOSS/CapCut-Mate-API
   - Community project oriented around CapCut API/cloud-render style workflows.
   - Treat it as a separate cloud/API render experiment requiring credentials, output MP4 evidence, and normal render QA.

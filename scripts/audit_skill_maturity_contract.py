@@ -62,6 +62,8 @@ REQUIRED_SCRIPTS = {
         "run_no_material_cover_title_composition_smoke.py",
         "run_no_material_viewer_friction_smoke.py",
         "run_no_material_rendered_watchdown_smoke.py",
+        "audit_final_render_quality_bundle.py",
+        "run_no_material_final_render_quality_bundle_smoke.py",
         "run_no_material_capcut_draft_automation_smoke.py",
     ],
     "user_regression_gates": [
@@ -214,6 +216,8 @@ REQUIRED_SKILL_PATTERNS = {
     "no_material_cover_title_composition_smoke_rule": "run_no_material_cover_title_composition_smoke.py",
     "no_material_viewer_friction_smoke_rule": "run_no_material_viewer_friction_smoke.py",
     "no_material_rendered_watchdown_smoke_rule": "run_no_material_rendered_watchdown_smoke.py",
+    "final_render_quality_bundle_audit_rule": "audit_final_render_quality_bundle.py",
+    "no_material_final_render_quality_bundle_smoke_rule": "run_no_material_final_render_quality_bundle_smoke.py",
     "no_material_capcut_draft_automation_smoke_rule": "run_no_material_capcut_draft_automation_smoke.py",
     "resolve_live_write_smoke_rule": "run_resolve_live_write_smoke.py",
     "resolve_render_readiness_smoke_rule": "run_resolve_render_readiness_smoke.py",
