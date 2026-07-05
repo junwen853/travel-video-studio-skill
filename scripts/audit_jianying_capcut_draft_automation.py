@@ -18,12 +18,30 @@ TOOL_SOURCES = [
     {
         "name": "capcut-cli",
         "url": "https://github.com/renezander030/capcut-cli",
-        "evidence": "Unofficial CLI/library that reads and writes local CapCut/JianYing draft JSON and detects modern storage targets.",
+        "evidence": "Unofficial CLI/library that reads and writes local CapCut/JianYing draft JSON; package bin exposes capcut and capcut-cli.",
         "kind": "node-cli",
         "capabilities": ["local_draft_read", "local_draft_write", "media_import", "srt_import", "draft_lint"],
         "finalExportPath": "unverified_local_app_export",
         "macosFinalExportStatus": "not_proven_without_gui",
         "requiresCloudCredentials": False,
+    },
+    {
+        "name": "cutcli",
+        "url": "https://github.com/xuliang2024/cutcli-cookbook",
+        "evidence": "CapCut/Jianying draft CLI cookbook with Claude Code/MCP prompts; local draft creation is a draft experiment, cloud rendering requires API-key proof and exported MP4 QA.",
+        "kind": "draft-cli-cloud-candidate",
+        "capabilities": [
+            "local_draft_generate",
+            "media_import",
+            "captions",
+            "transitions",
+            "keyframes",
+            "cloud_render_candidate",
+            "agent_handoff_candidate",
+        ],
+        "finalExportPath": "cloud_render_candidate_needs_credentials_and_mp4_proof",
+        "macosFinalExportStatus": "draft_generation_or_cloud_render_experiment",
+        "requiresCloudCredentials": True,
     },
     {
         "name": "pyCapCut",
@@ -86,6 +104,16 @@ TOOL_SOURCES = [
         "requiresCloudCredentials": False,
     },
     {
+        "name": "cli-anything-capcut",
+        "url": "https://github.com/juliang8507/cli-anything-capcut",
+        "evidence": "Claude Code skill/CLI wrapper around pyCapCut-style draft scripting; useful as agent integration evidence, not export proof.",
+        "kind": "agent-skill-candidate",
+        "capabilities": ["draft_generate_candidate", "agent_handoff_candidate", "srt_import_candidate"],
+        "finalExportPath": "unverified_local_app_export",
+        "macosFinalExportStatus": "not_proven_without_gui",
+        "requiresCloudCredentials": False,
+    },
+    {
         "name": "capcut-ai-editor",
         "url": "https://github.com/mrbuslov/capcut-ai-editor",
         "evidence": "MCP-oriented CapCut project exporter for talking-head workflows; useful as project-file automation evidence, not a travel-film final export proof.",
@@ -102,6 +130,16 @@ TOOL_SOURCES = [
         "kind": "mcp-server-candidate",
         "capabilities": ["draft_generate_candidate", "mcp_candidate", "effects_candidate", "agent_handoff_candidate"],
         "finalExportPath": "unverified_local_app_export",
+        "macosFinalExportStatus": "not_proven_without_gui",
+        "requiresCloudCredentials": False,
+    },
+    {
+        "name": "capcut-mcp-api",
+        "url": "https://github.com/Capsnow467/capcut-mcp-api",
+        "evidence": "FastAPI/n8n oriented CapCut MCP API candidate; treat as backend draft/tool experiment until an exported MP4 is audited.",
+        "kind": "api-server-candidate",
+        "capabilities": ["draft_generate_candidate", "http_api_candidate", "agent_handoff_candidate"],
+        "finalExportPath": "unverified",
         "macosFinalExportStatus": "not_proven_without_gui",
         "requiresCloudCredentials": False,
     },
@@ -189,7 +227,14 @@ def registry_summary() -> dict[str, Any]:
     local_final_export_candidates = [
         item
         for item in TOOL_SOURCES
-        if item.get("macosFinalExportStatus") not in {"draft_generation_only", "not_proven_without_gui", "external_service_not_local_app_export", "not_final_render_export"}
+        if item.get("macosFinalExportStatus")
+        not in {
+            "draft_generation_only",
+            "draft_generation_or_cloud_render_experiment",
+            "not_proven_without_gui",
+            "external_service_not_local_app_export",
+            "not_final_render_export",
+        }
     ]
     return {
         "toolCandidateCount": len(TOOL_SOURCES),
@@ -198,6 +243,8 @@ def registry_summary() -> dict[str, Any]:
         "localFinalExportCandidateCount": len(local_final_export_candidates),
         "macosNoGuiFinalExportStillUnverified": True,
         "requiresSeparateCloudRenderExperiment": bool(cloud_candidates),
+        "cloudRenderVerified": False,
+        "claimsCutcliCloudRender": False,
         "claimsFinalCapcutBackendAutomation": False,
     }
 
@@ -211,8 +258,11 @@ def common_draft_roots() -> list[Path]:
     home = Path.home()
     candidates = [
         home / "Movies" / "CapCut Drafts",
+        home / "Movies" / "CapCut" / "User Data" / "Projects" / "com.lveditor.draft",
         home / "Movies" / "JianyingPro Drafts",
         home / "Movies" / "JianYingPro Drafts",
+        home / "Movies" / "JianyingPro" / "User Data" / "Projects" / "com.lveditor.draft",
+        home / "Movies" / "JianYingPro" / "User Data" / "Projects" / "com.lveditor.draft",
         home / "Movies" / "剪映草稿",
         home / "Documents" / "CapCut Drafts",
         home / "Documents" / "JianyingPro Drafts",
@@ -222,8 +272,11 @@ def common_draft_roots() -> list[Path]:
         home / "Library" / "Application Support" / "JianyingPro",
         home / "Library" / "Application Support" / "JianYingPro",
         home / "Library" / "Containers" / "com.lemon.lv",
+        home / "Library" / "Containers" / "com.lemon.lv" / "Data" / "Movies" / "JianyingPro" / "User Data" / "Projects" / "com.lveditor.draft",
         home / "Library" / "Containers" / "com.lemon.lvoverseas",
+        home / "Library" / "Containers" / "com.lemon.lvoverseas" / "Data" / "Movies" / "CapCut" / "User Data" / "Projects" / "com.lveditor.draft",
         home / "Library" / "Containers" / "com.bytedance.capcut",
+        home / "Library" / "Containers" / "com.bytedance.capcut" / "Data" / "Movies" / "CapCut" / "User Data" / "Projects" / "com.lveditor.draft",
     ]
     seen: set[str] = set()
     roots: list[Path] = []
@@ -275,6 +328,27 @@ def capcut_cli_state() -> dict[str, Any]:
         "binary": binary,
         "versionProbe": version_probe,
         "doctorProbe": doctor_probe,
+    }
+
+
+def cutcli_state() -> dict[str, Any]:
+    binary = shutil.which("cutcli")
+    if not binary:
+        return {
+            "available": False,
+            "binary": None,
+            "versionProbe": None,
+            "cloudAuthProbe": None,
+            "cloudRenderVerified": False,
+        }
+    version_probe = run_command([binary, "--version"])
+    cloud_auth_probe = run_command([binary, "auth", "status"], timeout=12.0)
+    return {
+        "available": True,
+        "binary": binary,
+        "versionProbe": version_probe,
+        "cloudAuthProbe": cloud_auth_probe,
+        "cloudRenderVerified": False,
     }
 
 
@@ -379,13 +453,17 @@ def build_report(
     require_ready: bool = False,
     require_plaintext_template: bool = False,
     tool_state_override: dict[str, Any] | None = None,
+    include_common_roots: bool = True,
 ) -> dict[str, Any]:
     supplied_roots = [Path(item).expanduser() for item in (draft_roots or [])]
-    roots = supplied_roots + [root for root in common_draft_roots() if root not in supplied_roots]
+    roots = supplied_roots
+    if include_common_roots:
+        roots = supplied_roots + [root for root in common_draft_roots() if root not in supplied_roots]
     existing_roots = [root for root in roots if root.exists() and root.is_dir()]
     projects = [inspect_project(path) for path in find_project_dirs(existing_roots)]
 
     capcut_cli = capcut_cli_state()
+    cutcli = cutcli_state()
     pycapcut = python_module_available("pycapcut")
     pyjianying = python_module_available("pyJianYingDraft")
     tool_registry = registry_summary()
@@ -393,9 +471,15 @@ def build_report(
     if tool_state_override:
         tool_state_source = "fixture"
         capcut_cli = tool_state_override.get("capcutCli", capcut_cli)
+        cutcli = tool_state_override.get("cutcli", cutcli)
         pycapcut = tool_state_override.get("pyCapCut", pycapcut)
         pyjianying = tool_state_override.get("pyJianYingDraft", pyjianying)
-    tool_available = bool(capcut_cli.get("available") or pycapcut.get("available") or pyjianying.get("available"))
+    tool_available = bool(
+        capcut_cli.get("available")
+        or cutcli.get("available")
+        or pycapcut.get("available")
+        or pyjianying.get("available")
+    )
 
     readable_project_count = sum(1 for project in projects if project.get("hasReadableDraftJson"))
     opaque_project_count = sum(1 for project in projects if project.get("hasEncryptedOrOpaqueDraft"))
@@ -414,10 +498,11 @@ def build_report(
         "passed" if tool_available else ("blocked" if require_ready else "warning"),
         {
             "capcutCliAvailable": capcut_cli.get("available"),
+            "cutcliAvailable": cutcli.get("available"),
             "pyCapCutAvailable": pycapcut.get("available"),
             "pyJianYingDraftAvailable": pyjianying.get("available"),
         },
-        "Install capcut-cli, pycapcut, or pyJianYingDraft before attempting non-GUI draft generation.",
+        "Install capcut-cli, cutcli, pycapcut, or pyJianYingDraft before attempting non-GUI draft generation.",
     )
     add_check(
         "Local draft root exists",
@@ -455,6 +540,8 @@ def build_report(
             "directModifyDraftPossible": direct_modify_possible,
             "directDraftExportVerified": direct_export_verified,
             "requiresGuiForFinalCapCutExport": True,
+            "cutcliCloudRenderVerified": cutcli.get("cloudRenderVerified") is True,
+            "claimsCutcliCloudRender": False,
         },
         "Draft JSON tooling can prepare/edit a local project, but final CapCut/JianYing render and in-app TTS still need app proof.",
     )
@@ -477,11 +564,16 @@ def build_report(
         "summary": {
             "capcutCliAvailable": capcut_cli.get("available"),
             "capcutCliBinary": capcut_cli.get("binary"),
+            "cutcliAvailable": cutcli.get("available"),
+            "cutcliBinary": cutcli.get("binary"),
+            "cutcliCloudRenderVerified": cutcli.get("cloudRenderVerified") is True,
+            "claimsCutcliCloudRender": False,
             "pyCapCutAvailable": pycapcut.get("available"),
             "pyJianYingDraftAvailable": pyjianying.get("available"),
             "localDraftAutomationToolAvailable": tool_available,
             "toolStateSource": tool_state_source,
             "draftRootCount": len(existing_roots),
+            "includeCommonDraftRoots": include_common_roots,
             "draftProjectCount": len(projects),
             "readableDraftProjectCount": readable_project_count,
             "encryptedOrOpaqueDraftProjectCount": opaque_project_count,
@@ -495,6 +587,7 @@ def build_report(
             "toolCandidateCount": tool_registry["toolCandidateCount"],
             "draftAutomationCandidateCount": tool_registry["draftAutomationCandidateCount"],
             "cloudRenderCandidateCount": tool_registry["cloudRenderCandidateCount"],
+            "cloudRenderVerified": tool_registry["cloudRenderVerified"],
             "macosNoGuiFinalExportStillUnverified": tool_registry["macosNoGuiFinalExportStillUnverified"],
             "requiresSeparateCloudRenderExperiment": tool_registry["requiresSeparateCloudRenderExperiment"],
             "detectsJianyingEncryptedDrafts": True,
@@ -508,6 +601,7 @@ def build_report(
         },
         "tools": {
             "capcutCli": capcut_cli,
+            "cutcli": cutcli,
             "pyCapCut": pycapcut,
             "pyJianYingDraft": pyjianying,
         },
@@ -515,6 +609,7 @@ def build_report(
         "draftRoots": {
             "searched": [str(root) for root in roots],
             "existing": [str(root) for root in existing_roots],
+            "includeCommonDraftRoots": include_common_roots,
         },
         "draftProjects": projects,
         "researchSources": TOOL_SOURCES,

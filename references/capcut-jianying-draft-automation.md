@@ -7,8 +7,13 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
 - `capcut-cli`: https://github.com/renezander030/capcut-cli
   - Unofficial CLI/library for local CapCut/JianYing draft stores.
   - Reads/writes local draft JSON and exposes commands such as `info`, `lint`, `add-video`, `add-audio`, `import-srt`, `compile`, `diagnose`, and `decrypt`.
+  - Current package metadata exposes the local command aliases `capcut` and `capcut-cli`; detect both before claiming local draft tooling is installed.
   - Its docs say CapCut/JianYing projects are local JSON, but newer versions may use multiple timeline files such as `draft_content.json`, `draft_info.json`, `draft_meta_info.json`, and `template-2.tmp`.
   - Its JianYing encryption policy is detect-only: JianYing 6.0+ encrypted `draft_content.json` should be detected and explained, not decrypted by default.
+- `cutcli` cookbook: https://github.com/xuliang2024/cutcli-cookbook
+  - Cookbook, examples, prompts, and docs for a CapCut/Jianying draft CLI aimed at Cursor, Claude Code, ChatGPT, and MCP agents.
+  - The local path creates editable CapCut/Jianying draft folders for the desktop app to open; this is draft-prep proof, not final-render proof.
+  - The cookbook documents a `cutcli cloud render` path that uploads a draft and submits it to a cloud renderer. Treat that as a separate credentialed cloud-render experiment requiring API-key approval, returned job/result evidence, ffprobe-readable MP4, and normal render QA before it can compete with DaVinci Resolve.
 - `pyCapCut`: https://github.com/GuanYixuan/pyCapCut
   - Python package for generating CapCut drafts, adding local video/audio/text, importing SRT, and adding transitions/effects.
   - The README states Linux/macOS can install and generate drafts, but generated drafts still need Windows CapCut for export.
@@ -25,9 +30,15 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
 - `capcut-mcp-back`: https://github.com/MigueDuque/capcut-mcp-back
   - REST API backend candidate for CapCut draft creation, media tracks, text overlays, effects, and keyframes.
   - Treat as a backend/draft experiment candidate; require local output proof before using it in a delivery chain.
+- `capcut-mcp-api`: https://github.com/Capsnow467/capcut-mcp-api
+  - FastAPI/n8n-oriented CapCut MCP API candidate.
+  - Treat as backend draft tooling until a real exported MP4 is audited.
 - `capcut-mcp`: https://github.com/fancyboi999/capcut-mcp
   - MCP server candidate for LLM-driven CapCut draft operations.
   - Treat it as a draft/tooling experiment; it is not proof of final app export.
+- `cli-anything-capcut`: https://github.com/juliang8507/cli-anything-capcut
+  - CapCut/Jianying draft scripting CLI and Claude Code skill candidate built around pyCapCut-style workflows.
+  - Treat it as an agent integration candidate; it does not remove the need for app/cloud export proof.
 - `capcut-ai-editor`: https://github.com/mrbuslov/capcut-ai-editor
   - MCP-style CapCut project exporter aimed at talking-head automation, subtitle work, and draft handoff.
   - Treat its workflow assumptions as format evidence only; long-form travel delivery still needs normal source, BGM, title, transition, and render QA.
@@ -63,7 +74,7 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
 - Treat MCP/HTTP projects as automation surfaces that may create or modify drafts; do not treat them as local macOS export proof until a current exported MP4 is audited.
 - Run `scripts/audit_jianying_capcut_draft_automation.py` before trying local draft automation.
 - Only consider local draft automation ready when a compatible tool is available and either a draft root exists for new draft creation or at least one plaintext draft timeline is readable.
-- Require `toolCandidateCount`, `cloudRenderCandidateCount`, `macosNoGuiFinalExportStillUnverified=true`, `requiresSeparateCloudRenderExperiment=true`, and `claimsFinalCapcutBackendAutomation=false` when judging whether GitHub/community tools changed the CapCut/Jianying path.
+- Require `toolCandidateCount`, `cloudRenderCandidateCount`, `cloudRenderVerified=false`, `cutcliCloudRenderVerified=false`, `claimsCutcliCloudRender=false`, `macosNoGuiFinalExportStillUnverified=true`, `requiresSeparateCloudRenderExperiment=true`, and `claimsFinalCapcutBackendAutomation=false` when judging whether GitHub/community tools changed the CapCut/Jianying path.
 - Treat cloud/API render candidates as a separate experiment: credentials must be approved, the export must be ffprobe-readable, and the normal rendered-watchdown/client QA chain must pass before it can compete with DaVinci Resolve.
 - Use `--require-plaintext-template` before modifying or learning from an existing draft/template; opaque Jianying 6+ draft files are not acceptable template evidence.
 - Run `scripts/run_no_material_capcut_draft_automation_smoke.py` after changing draft automation logic; it must prove `goodPlaintextDraftExperimentReady=true`, `opaqueDraftTrapBlocked=true`, `encryptedDraftDetectedNotModified=true`, `directDraftExportStillUnverified=true`, and `claimsFinalCapcutDraftAutomation=false`.

@@ -632,6 +632,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "cloudRenderCandidateCount": (capcut_draft_report.get("summary") or {}).get(
                 "cloudRenderCandidateCount"
             ),
+            "cloudRenderVerified": (capcut_draft_report.get("summary") or {}).get("cloudRenderVerified"),
+            "cutcliAvailableInFixture": (capcut_draft_report.get("summary") or {}).get(
+                "cutcliAvailableInFixture"
+            ),
+            "cutcliCloudRenderVerified": (capcut_draft_report.get("summary") or {}).get(
+                "cutcliCloudRenderVerified"
+            ),
+            "claimsCutcliCloudRender": (capcut_draft_report.get("summary") or {}).get(
+                "claimsCutcliCloudRender"
+            ),
             "macosNoGuiFinalExportStillUnverified": (capcut_draft_report.get("summary") or {}).get(
                 "macosNoGuiFinalExportStillUnverified"
             ),

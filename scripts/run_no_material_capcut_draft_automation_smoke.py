@@ -56,6 +56,13 @@ def fixture_tool_state() -> dict[str, Any]:
             "versionProbe": {"available": True, "returncode": 0, "stdout": "capcut-cli fixture"},
             "doctorProbe": {"available": True, "returncode": 0, "stdout": "fixture ready"},
         },
+        "cutcli": {
+            "available": True,
+            "binary": "/fixture/bin/cutcli",
+            "versionProbe": {"available": True, "returncode": 0, "stdout": "cutcli fixture"},
+            "cloudAuthProbe": {"available": True, "returncode": 0, "stdout": "not authenticated fixture"},
+            "cloudRenderVerified": False,
+        },
         "pyCapCut": {"module": "pycapcut", "available": False, "origin": None},
         "pyJianYingDraft": {"module": "pyJianYingDraft", "available": False, "origin": None},
     }
@@ -101,12 +108,14 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         require_ready=True,
         require_plaintext_template=True,
         tool_state_override=tool_state,
+        include_common_roots=False,
     )
     opaque_report = audit_jianying_capcut_draft_automation.build_report(
         [str(opaque_root)],
         require_ready=True,
         require_plaintext_template=True,
         tool_state_override=tool_state,
+        include_common_roots=False,
     )
     local_report = audit_jianying_capcut_draft_automation.build_report(
         args.draft_root,
@@ -144,6 +153,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.append("tool_registry: local draft/API candidate registry is missing or too shallow")
     if good_summary.get("macosNoGuiFinalExportStillUnverified") is not True:
         blockers.append("tool_registry: macOS no-GUI final export must remain unverified without export proof")
+    if good_summary.get("cloudRenderVerified") is not False:
+        blockers.append("tool_registry: cloud render must remain unverified without a credentialed MP4 proof")
+    if good_summary.get("claimsCutcliCloudRender") is not False:
+        blockers.append("tool_registry: cutcli cloud render must not be claimed from registry or auth evidence alone")
     if good_summary.get("claimsFinalCapcutBackendAutomation") is not False:
         blockers.append("tool_registry: must not claim final CapCut backend automation from registry evidence")
     if local_report.get("status") != "passed":
@@ -167,6 +180,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "toolCandidateCount": good_summary.get("toolCandidateCount"),
             "draftAutomationCandidateCount": good_summary.get("draftAutomationCandidateCount"),
             "cloudRenderCandidateCount": good_summary.get("cloudRenderCandidateCount"),
+            "cloudRenderVerified": good_summary.get("cloudRenderVerified"),
+            "cutcliAvailableInFixture": good_summary.get("cutcliAvailable"),
+            "cutcliCloudRenderVerified": good_summary.get("cutcliCloudRenderVerified"),
+            "claimsCutcliCloudRender": good_summary.get("claimsCutcliCloudRender"),
             "macosNoGuiFinalExportStillUnverified": good_summary.get("macosNoGuiFinalExportStillUnverified"),
             "requiresSeparateCloudRenderExperiment": good_summary.get("requiresSeparateCloudRenderExperiment"),
             "claimsJianyingTtsOrExport": False,
