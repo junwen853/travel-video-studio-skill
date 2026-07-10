@@ -462,18 +462,37 @@ def build_report(
     existing_roots = [root for root in roots if root.exists() and root.is_dir()]
     projects = [inspect_project(path) for path in find_project_dirs(existing_roots)]
 
-    capcut_cli = capcut_cli_state()
-    cutcli = cutcli_state()
-    pycapcut = python_module_available("pycapcut")
-    pyjianying = python_module_available("pyJianYingDraft")
     tool_registry = registry_summary()
-    tool_state_source = "local"
     if tool_state_override:
         tool_state_source = "fixture"
-        capcut_cli = tool_state_override.get("capcutCli", capcut_cli)
-        cutcli = tool_state_override.get("cutcli", cutcli)
-        pycapcut = tool_state_override.get("pyCapCut", pycapcut)
-        pyjianying = tool_state_override.get("pyJianYingDraft", pyjianying)
+        capcut_cli = tool_state_override.get(
+            "capcutCli",
+            {"available": False, "binary": None, "versionProbe": None, "doctorProbe": None},
+        )
+        cutcli = tool_state_override.get(
+            "cutcli",
+            {
+                "available": False,
+                "binary": None,
+                "versionProbe": None,
+                "cloudAuthProbe": None,
+                "cloudRenderVerified": False,
+            },
+        )
+        pycapcut = tool_state_override.get(
+            "pyCapCut",
+            {"module": "pycapcut", "available": False, "origin": None},
+        )
+        pyjianying = tool_state_override.get(
+            "pyJianYingDraft",
+            {"module": "pyJianYingDraft", "available": False, "origin": None},
+        )
+    else:
+        tool_state_source = "local"
+        capcut_cli = capcut_cli_state()
+        cutcli = cutcli_state()
+        pycapcut = python_module_available("pycapcut")
+        pyjianying = python_module_available("pyJianYingDraft")
     tool_available = bool(
         capcut_cli.get("available")
         or cutcli.get("available")

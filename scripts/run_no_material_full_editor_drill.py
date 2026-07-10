@@ -511,6 +511,26 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "requiresSeparateCloudRenderExperiment": matrix_summary.get("requiresSeparateCloudRenderExperiment"),
             "claimsFinalCapcutBackendAutomation": matrix_summary.get("claimsFinalCapcutBackendAutomation"),
             "claimsFinalCapcutDraftAutomation": matrix_summary.get("claimsFinalCapcutDraftAutomation"),
+            "capcutToolingBootstrapSmokeStatus": matrix_summary.get("capcutToolingBootstrapSmokeStatus"),
+            "toolingBootstrapReady": matrix_summary.get("toolingBootstrapReady"),
+            "safeThrowawayExperimentReady": matrix_summary.get("safeThrowawayExperimentReady"),
+            "missingToolTrapBlocked": matrix_summary.get("missingToolTrapBlocked"),
+            "temporaryInstallPlanPrepared": matrix_summary.get("temporaryInstallPlanPrepared"),
+            "postInstallProofCommandsPrepared": matrix_summary.get("postInstallProofCommandsPrepared"),
+            "allInstallCommandsSandboxScoped": matrix_summary.get("allInstallCommandsSandboxScoped"),
+            "downloadOrInstallRan": matrix_summary.get("downloadOrInstallRan"),
+            "realDraftModificationAllowed": matrix_summary.get("realDraftModificationAllowed"),
+            "requiresDaVinciDefaultFinish": matrix_summary.get("requiresDaVinciDefaultFinish"),
+            "capcutToolingCloudRenderVerified": matrix_summary.get("capcutToolingCloudRenderVerified"),
+            "capcutToolingClaimsCutcliCloudRender": matrix_summary.get(
+                "capcutToolingClaimsCutcliCloudRender"
+            ),
+            "capcutToolingClaimsFinalCapcutBackendAutomation": matrix_summary.get(
+                "capcutToolingClaimsFinalCapcutBackendAutomation"
+            ),
+            "capcutToolingClaimsFinalCapcutDraftAutomation": matrix_summary.get(
+                "capcutToolingClaimsFinalCapcutDraftAutomation"
+            ),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveReachable": matrix_summary.get("resolveReachable"),
             "resolveWriteabilityStatus": matrix_summary.get("resolveWriteabilityStatus"),
