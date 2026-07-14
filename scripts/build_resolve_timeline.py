@@ -277,6 +277,140 @@ def append_markers(timeline: Any, blueprint: dict[str, Any], fps: float) -> tupl
     return appended, skipped
 
 
+TRANSFORM_PROPERTY_TYPES = {
+    "ZoomGang": bool,
+    "ZoomX": float,
+    "ZoomY": float,
+    "Pan": float,
+    "Tilt": float,
+    "CropBottom": float,
+}
+
+
+def property_matches(expected: Any, actual: Any, value_type: type) -> bool:
+    if value_type is bool:
+        if isinstance(actual, str):
+            return actual.strip().lower() in {"true", "1", "yes", "on"} if expected else actual.strip().lower() in {"false", "0", "no", "off"}
+        return bool(actual) is bool(expected)
+    try:
+        return abs(float(actual) - float(expected)) <= max(0.01, abs(float(expected)) * 0.002)
+    except (TypeError, ValueError):
+        return False
+
+
+def timeline_item_source_path(item: Any) -> str:
+    try:
+        media_item = item.GetMediaPoolItem()
+    except Exception:  # noqa: BLE001
+        return ""
+    for key in ("File Path", "FilePath", "Source File", "SourceFile"):
+        value = media_property(media_item, key)
+        if value:
+            return clip_key(value)
+    return ""
+
+
+def apply_resolve_transforms(
+    timeline: Any,
+    clip_rows: list[dict[str, Any]],
+    target_height: int,
+) -> dict[str, Any]:
+    requested = [row for row in clip_rows if isinstance(row.get("resolveTransform"), dict) and row.get("resolveTransform")]
+    details = []
+    matched_rows = 0
+    fully_applied = 0
+    fully_verified = 0
+    by_track: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for row in clip_rows:
+        by_track[int(row.get("trackIndex") or 1)].append(row)
+    for track_index, rows in by_track.items():
+        rows = sorted(rows, key=lambda row: float(row.get("timelineStartSeconds") or 0.0))
+        try:
+            items = list(timeline.GetItemListInTrack("video", track_index) or [])
+        except Exception as exc:  # noqa: BLE001
+            details.append({"trackIndex": track_index, "status": "track_read_failed", "error": str(exc)})
+            continue
+        try:
+            items.sort(key=lambda item: float(item.GetStart()))
+        except Exception:  # noqa: BLE001
+            pass
+        item_rows = [
+            {"item": item, "sourcePath": timeline_item_source_path(item), "used": False}
+            for item in items
+        ]
+        for row in rows:
+            transform = row.get("resolveTransform") if isinstance(row.get("resolveTransform"), dict) else {}
+            source_path = clip_key(str(row.get("sourcePath") or "")) if row.get("sourcePath") else ""
+            matched_item = next(
+                (
+                    candidate
+                    for candidate in item_rows
+                    if not candidate["used"] and source_path and candidate["sourcePath"] == source_path
+                ),
+                None,
+            )
+            if matched_item is None and not any(candidate["sourcePath"] for candidate in item_rows):
+                matched_item = next((candidate for candidate in item_rows if not candidate["used"]), None)
+            if not transform:
+                if matched_item is not None:
+                    matched_item["used"] = True
+                continue
+            if matched_item is None:
+                details.append(
+                    {
+                        "sourcePath": row.get("sourcePath"),
+                        "timelineStartSeconds": row.get("timelineStartSeconds"),
+                        "trackIndex": track_index,
+                        "status": "timeline_item_source_mismatch",
+                    }
+                )
+                continue
+            matched_item["used"] = True
+            item = matched_item["item"]
+            matched_rows += 1
+            property_rows = []
+            for key, value_type in TRANSFORM_PROPERTY_TYPES.items():
+                if key not in transform:
+                    continue
+                expected = value_type(transform[key])
+                if key == "Tilt":
+                    reference_height = float(row.get("resolveTransformReferenceHeight") or target_height or 2160)
+                    if reference_height > 0:
+                        expected = value_type(float(expected) * float(target_height or 2160) / reference_height)
+                try:
+                    set_ok = bool(item.SetProperty(key, expected))
+                    actual = item.GetProperty(key)
+                    verified = set_ok and property_matches(expected, actual, value_type)
+                    property_rows.append(
+                        {"property": key, "expected": expected, "actual": actual, "setOk": set_ok, "verified": verified}
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    property_rows.append(
+                        {"property": key, "expected": expected, "setOk": False, "verified": False, "error": str(exc)}
+                    )
+            applied = bool(property_rows) and all(row.get("setOk") for row in property_rows)
+            verified = bool(property_rows) and all(row.get("verified") for row in property_rows)
+            fully_applied += int(applied)
+            fully_verified += int(verified)
+            details.append(
+                {
+                    "sourcePath": row.get("sourcePath"),
+                    "timelineStartSeconds": row.get("timelineStartSeconds"),
+                    "trackIndex": track_index,
+                    "dashboardCropBottomFraction": row.get("dashboardCropBottomFraction"),
+                    "status": "verified" if verified else "apply_or_readback_failed",
+                    "properties": property_rows,
+                }
+            )
+    return {
+        "requestedTransformClipCount": len(requested),
+        "matchedTransformClipCount": matched_rows,
+        "appliedTransformClipCount": fully_applied,
+        "verifiedTransformClipCount": fully_verified,
+        "details": details,
+    }
+
+
 def build_timeline(
     blueprint: dict[str, Any],
     render_jobs: bool = False,
@@ -341,6 +475,7 @@ def build_timeline(
     imported = import_media(resolve, existing_paths)
 
     clip_infos = []
+    appended_clip_rows = []
     skipped = []
     source_fps_cache: dict[str, float] = {}
     for clip in blueprint.get("clips", []):
@@ -372,8 +507,14 @@ def build_timeline(
         if not clip.get("includeSourceAudio"):
             clip_info["mediaType"] = int(clip.get("mediaType") or 1)
         clip_infos.append(clip_info)
+        appended_clip_rows.append(clip)
 
     appended = media_pool.AppendToTimeline(clip_infos) if clip_infos else []
+    transform_report = apply_resolve_transforms(
+        timeline,
+        appended_clip_rows,
+        int(resolution.get("height") or 2160),
+    )
     audio_appended, audio_skipped, appended_audio_assets = append_audio_assets(media_pool, imported, blueprint, fps)
     markers_appended, marker_skipped = append_markers(timeline, blueprint, fps)
     skipped.extend(audio_skipped)
@@ -398,6 +539,7 @@ def build_timeline(
         "importedFileCount": len(imported),
         "requestedClipCount": len(blueprint.get("clips", [])),
         "appendedClipCount": len(appended or []),
+        "resolveTransforms": transform_report,
         "requestedSourceAudioClipCount": sum(1 for clip in blueprint.get("clips", []) if clip.get("includeSourceAudio")),
         "sourceAudioTimelineItemCount": source_audio_timeline_item_count,
         "appendedAudioAssetCount": audio_appended,

@@ -7,6 +7,11 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 ## What It Does
 
 - Scans local or external-drive footage without modifying source media.
+- Classifies Mini-series drone, DJI Action, phone, and synchronized dual-capture footage from embedded device metadata instead of trusting ambiguous `DJI_*` filenames.
+- Detects persistent dashboard/vehicle obstruction in the lower 15-35% of driving clips, carries a 16:9 zoom/tilt repair into Resolve, and verifies the final rendered pixels instead of trusting property writes alone.
+- Keeps approved authentic Action-camera speech on A1, rejects low-confidence transcript text from audience captions, disables generated voiceover, and ducks real A3 music during speech.
+- Analyzes user-supplied local music, assigns energetic opening/driving cues and calmer ending cues, builds the actual A3 bed, and rejects hum, tone, beep, or procedural placeholders.
+- Uses drone footage as destination proof, opening/ending scale, and short chapter/route bridges while phone and Action footage carry lived-in detail and first-person continuity.
 - Extracts and reviews representative frames so Codex can identify likely filming locations from visual evidence.
 - Reconstructs a trip route from unordered clips, folder names, dates, OCR/signage evidence, and optional cloud or local recognition passes.
 - Scores and tiers raw footage before first assembly, then audits that large folders are actually cut from full-source hero/main/texture bridge candidates instead of filename order or blueprint fallback samples.
@@ -138,9 +143,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.195.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.195/travel-video-studio-skill-v0.1.195.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.195.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.196.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.196/travel-video-studio-skill-v0.1.196.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.196.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -191,8 +196,13 @@ For a safe local workflow:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_delivery_workflow.py \
   --project-dir "$VIDEO_CLAW_STUDIO_DIR" \
+  --transcript-dir /path/to/local-srt-or-whisper-json \
+  --music-dir /path/to/local-music \
+  --music-recursive \
   --target-duration-minutes 20
 ```
+
+For mixed Mini 5 Pro, Action 4, phone synchronized dual capture, dash-mounted driving footage, authentic camera speech, and local music, the workflow now runs camera intake, dashboard repair, sync-sound planning, source selection, music placement, A3 construction, and Resolve-blueprint generation in that order. Source media remains read-only. When the blueprint contains a dashboard repair, final QA automatically runs `audit_dashboard_reframe_render.py` against the rendered MP4.
 
 If you do not have footage yet, run a no-material self-test:
 
@@ -200,14 +210,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.195 \
+  --expected-version v0.1.196 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.195 \
+  --expected-version v0.1.196 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -329,7 +339,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.195 \
+  --expected-version v0.1.196 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -585,12 +595,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.195 \
+  --expected-version v0.1.196 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.195 \
+  --expected-version v0.1.196 \
   --overwrite \
   --apply-resolve-all \
   --json

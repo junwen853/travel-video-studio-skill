@@ -127,13 +127,17 @@ def chapter_markers(delivery: dict[str, Any]) -> list[dict[str, Any]]:
 
 def voiceover_plan(delivery: dict[str, Any], blueprint: dict[str, Any]) -> dict[str, Any]:
     assets = blueprint.get("assets") if isinstance(blueprint.get("assets"), dict) else {}
-    path = Path(str(assets.get("voiceover") or "")).expanduser()
-    duration = ffprobe_duration(path) if str(path) else None
+    raw_path = assets.get("voiceover")
+    path = Path(str(raw_path)).expanduser() if raw_path else None
+    exists = bool(path and path.is_file())
+    generated_allowed = bool((delivery.get("voiceover") or {}).get("generatedVoiceoverAllowed", True))
+    duration = ffprobe_duration(path) if exists and path else None
     return {
         "role": "voiceover",
         "trackIndex": 2,
-        "sourcePath": str(path) if str(path) else "",
-        "exists": path.exists() if str(path) else False,
+        "sourcePath": str(path) if path else "",
+        "exists": exists,
+        "generatedVoiceoverAllowed": generated_allowed,
         "durationSeconds": duration,
         "timelineStartSeconds": 0.0,
         "targetMix": {
@@ -142,7 +146,7 @@ def voiceover_plan(delivery: dict[str, Any], blueprint: dict[str, Any]) -> dict[
             "duckBgmUnderVoiceDb": -24,
             "musicOnlyBedDb": -18,
         },
-        "status": "ready_to_import" if path.exists() else "pending_tts_or_recording",
+        "status": "disabled" if not generated_allowed else "ready_to_import" if exists else "pending_tts_or_recording",
         "scriptFile": delivery.get("voiceover", {}).get("scriptFile"),
     }
 
@@ -276,6 +280,7 @@ def build_enrichment(delivery: dict[str, Any], blueprint: dict[str, Any], packag
     subtitle_path = Path(str(assets.get("subtitles") or delivery.get("subtitles", {}).get("srtFile") or package_dir / "subtitles.srt")).expanduser()
     subtitle_cues = parse_srt(subtitle_path)
     voice = voiceover_plan(delivery, blueprint)
+    generated_voiceover_allowed = bool(voice.get("generatedVoiceoverAllowed"))
     bgm = bgm_plan(delivery)
     stock = stock_plan(delivery)
     transitions = transition_plan(delivery)
@@ -296,7 +301,11 @@ def build_enrichment(delivery: dict[str, Any], blueprint: dict[str, Any], packag
         "audioPlan": {
             "voiceover": voice,
             "bgmCues": bgm,
-            "sourceAudioPolicy": "keep original sound on A1 where useful; duck under voiceover and BGM during narration",
+            "sourceAudioPolicy": (
+                "keep original sound on A1 where useful; duck under voiceover and BGM during narration"
+                if generated_voiceover_allowed
+                else "retain only approved authentic A1 speech; keep generated A2 voiceover disabled and duck A3 under speech"
+            ),
             "ambienceTrack": {"trackIndex": 4, "status": "planned_for_street_station_room_tone"},
         },
         "stockInsertPlan": stock,
@@ -313,7 +322,11 @@ def build_enrichment(delivery: dict[str, Any], blueprint: dict[str, Any], packag
             "unverifiedStockPlaceholderCount": sum(1 for item in stock if item.get("status") == "license_unverified_placeholder"),
         },
         "status": "planned_with_placeholders",
-        "readyRule": "Subtitle sidecar, voiceover audio, BGM and stock placeholders must be resolved into approved media or accepted sidecar handoff before final render.",
+        "readyRule": (
+            "Subtitle sidecar, voiceover audio, BGM and stock placeholders must be resolved into approved media or accepted sidecar handoff before final render."
+            if generated_voiceover_allowed
+            else "Subtitle sidecar, authentic A1 speech decisions, BGM, and stock placeholders must be resolved before final render; generated A2 voiceover remains disabled."
+        ),
     }
     return enrichment
 

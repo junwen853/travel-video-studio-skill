@@ -3792,6 +3792,35 @@ def safe_workflow(args: argparse.Namespace) -> dict[str, Any]:
         route_apply_cmd += ["--project-name", args.project_name]
     steps.append(run_step("route_decision_application", route_apply_cmd, ok_codes={0, 2}))
 
+    multicamera_cmd = [
+        "python3",
+        str(SCRIPTS_DIR / "prepare_multicamera_intake_plan.py"),
+        "--project-dir",
+        str(project_dir),
+        "--json",
+    ]
+    steps.append(run_step("prepare_multicamera_intake_plan", multicamera_cmd, ok_codes={0, 2}))
+
+    dashboard_reframe_cmd = [
+        "python3",
+        str(SCRIPTS_DIR / "prepare_dashboard_reframe_plan.py"),
+        "--project-dir",
+        str(project_dir),
+        "--json",
+    ]
+    steps.append(run_step("prepare_dashboard_reframe_plan", dashboard_reframe_cmd, ok_codes={0, 2}))
+
+    sync_sound_cmd = [
+        "python3",
+        str(SCRIPTS_DIR / "prepare_sync_sound_plan.py"),
+        "--project-dir",
+        str(project_dir),
+        "--json",
+    ]
+    if args.transcript_dir:
+        sync_sound_cmd += ["--transcript-dir", str(Path(args.transcript_dir).expanduser().resolve())]
+    steps.append(run_step("prepare_sync_sound_plan", sync_sound_cmd, ok_codes={0, 2}))
+
     footage_select_cmd = ["python3", str(SCRIPTS_DIR / "prepare_footage_select_plan.py"), "--project-dir", str(project_dir), "--json"]
     steps.append(run_step("prepare_footage_select_plan", footage_select_cmd, ok_codes={0, 2}))
 
@@ -3813,6 +3842,47 @@ def safe_workflow(args: argparse.Namespace) -> dict[str, Any]:
         return finish_report(args, started, steps, package_dir, status="failed")
 
     package_dir = discover_output_dir(steps[-1], args.output_dir)
+
+    music_plan_dir = package_dir / "music_library_plan"
+    music_plan_cmd = [
+        "python3",
+        str(SCRIPTS_DIR / "prepare_music_library_plan.py"),
+        "--project-dir",
+        str(project_dir),
+        "--blueprint",
+        str(package_dir / "resolve_timeline_blueprint.json"),
+        "--output-dir",
+        str(music_plan_dir),
+        "--target-duration-seconds",
+        str(args.target_duration_minutes * 60.0),
+        "--json",
+    ]
+    for music_dir in args.music_dir:
+        music_plan_cmd += ["--music-dir", str(Path(music_dir).expanduser().resolve())]
+    if args.music_recursive:
+        music_plan_cmd.append("--recursive")
+    steps.append(run_step("prepare_music_library_plan", music_plan_cmd, ok_codes={0, 2}))
+    music_plan_path = music_plan_dir / "music_library_plan.json"
+    music_plan_payload = load_json(music_plan_path) if music_plan_path.exists() else {}
+    if isinstance(music_plan_payload, dict) and music_plan_payload.get("placements"):
+        bgm_output = package_dir / "audio" / "bgm_master.m4a"
+        bgm_cmd = [
+            "python3",
+            str(SCRIPTS_DIR / "build_bgm_bed.py"),
+            "--placement-plan",
+            str(music_plan_path),
+            "--ducking-plan",
+            str(package_dir / "resolve_timeline_blueprint.json"),
+            "--update-blueprint",
+            str(package_dir / "resolve_timeline_blueprint.json"),
+            "--output",
+            str(bgm_output),
+            "--manifest-output",
+            str(package_dir / "audio" / "bgm_master.manifest.json"),
+            "--duration",
+            str(args.target_duration_minutes * 60.0),
+        ]
+        steps.append(run_step("build_real_local_bgm_bed", bgm_cmd))
 
     raw_intake_cmd = [
         "python3",
@@ -6201,6 +6271,9 @@ def main() -> int:
     parser.add_argument("--reference-dir", action="append", default=[], help="Directory of reference videos for batch style profiling. Can be repeated.")
     parser.add_argument("--reference-recursive", action="store_true", help="Search --reference-dir recursively.")
     parser.add_argument("--target-duration-minutes", type=float, default=20.0)
+    parser.add_argument("--transcript-dir", help="Optional local SRT/Whisper JSON directory for authentic camera speech.")
+    parser.add_argument("--music-dir", action="append", default=[], help="Local user-supplied music directory. Can be repeated.")
+    parser.add_argument("--music-recursive", action="store_true", help="Search local music directories recursively.")
     parser.add_argument("--generate-local-voiceover", action="store_true")
     parser.add_argument("--force-title-cards", action="store_true")
     parser.add_argument("--force-voiceover", action="store_true")

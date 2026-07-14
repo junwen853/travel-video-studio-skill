@@ -382,6 +382,21 @@ def active_exclusions(project_dir: Path) -> tuple[set[str], set[str]]:
     return paths, ids
 
 
+def multicamera_lookup(project_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    path = project_dir / "multicamera_intake_plan" / "multicamera_intake_plan.json"
+    payload = load_json(path) or {}
+    rows = payload.get("sourceRows") if isinstance(payload.get("sourceRows"), list) else []
+    lookup: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        for key in ("sourcePath", "sourceName", "fileId"):
+            value = str(row.get(key) or "")
+            if value:
+                lookup[value] = row
+    return lookup, payload
+
+
 def blueprint_rows(package_dir: Path | None) -> list[dict[str, Any]]:
     if not package_dir:
         return []
@@ -419,6 +434,7 @@ def score_row(
     recognition: dict[str, Any] | None,
     frame_count: int,
     excluded: bool,
+    camera: dict[str, Any] | None = None,
 ) -> tuple[int, list[str], list[str]]:
     text = media_text(row, recognition)
     duration = media_duration(row)
@@ -511,14 +527,44 @@ def score_row(
         score += 5
         signals.append("gps_metadata_available")
 
+    device_family = str((camera or {}).get("deviceFamily") or "")
+    if device_family == "drone":
+        score += 14
+        signals.extend(["embedded_drone_identity", "aerial_opening_bridge_ending_candidate"])
+    elif device_family == "action_camera":
+        score += 9
+        signals.extend(["embedded_action_camera_identity", "embodied_route_motion_candidate"])
+    elif device_family == "phone":
+        score += 5
+        signals.append("phone_human_detail_candidate")
+    elif device_family in {"unknown_camera", "dji_camera_unresolved"}:
+        score -= 12
+        risks.append("camera_identity_needs_review")
+    if (camera or {}).get("isDualCapture"):
+        score += 5
+        signals.append("dual_capture_alternate_angle_candidate")
+
     return max(0, min(100, score)), signals, risks
 
 
-def infer_function(text: str, score: int, orientation: str, excluded: bool) -> str:
+def infer_function(
+    text: str,
+    score: int,
+    orientation: str,
+    excluded: bool,
+    camera: dict[str, Any] | None = None,
+) -> str:
     if excluded:
         return "reject_excluded_source"
     if orientation in {"vertical", "square", "unknown"} and score < 50:
         return "orientation_repair_review"
+    device_family = str((camera or {}).get("deviceFamily") or "")
+    if device_family == "drone":
+        return "destination_payoff_or_title_candidate"
+    if device_family == "action_camera":
+        return "route_movement_bridge"
+    if device_family == "phone" and (camera or {}).get("isDualCapture"):
+        return "lived_in_texture"
     if contains_any(text, MOVEMENT_TERMS):
         return "route_movement_bridge"
     if contains_any(text, LIVED_IN_TERMS):
@@ -600,10 +646,12 @@ def build_rows(project_dir: Path | None, package_dir: Path | None, rows: list[di
     frame_counts: dict[str, int] = {}
     excluded_paths: set[str] = set()
     excluded_ids: set[str] = set()
+    camera_lookup: dict[str, dict[str, Any]] = {}
     if project_dir:
         by_path, by_id, _report = recognition_lookup(project_dir)
         frame_counts = load_frame_counts(project_dir)
         excluded_paths, excluded_ids = active_exclusions(project_dir)
+        camera_lookup, _camera_plan = multicamera_lookup(project_dir)
 
     output: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -616,11 +664,12 @@ def build_rows(project_dir: Path | None, package_dir: Path | None, rows: list[di
         recognition = by_path.get(path) or by_id.get(file_id) or {}
         frame_count = max(frame_counts.get(path, 0), frame_counts.get(file_id, 0))
         excluded = bool(path in excluded_paths or file_id in excluded_ids)
-        score, signals, risks = score_row(row, recognition, frame_count, excluded)
+        camera = camera_lookup.get(path) or camera_lookup.get(name) or camera_lookup.get(file_id) or {}
+        score, signals, risks = score_row(row, recognition, frame_count, excluded, camera)
         text = media_text(row, recognition)
         orient = display_orientation(row)
         orientation = str(orient.get("orientation") or "unknown")
-        function = infer_function(text, score, orientation, excluded)
+        function = infer_function(text, score, orientation, excluded, camera)
         tier = tier_for(score, function, risks)
         duration = media_duration(row)
         row_status = "ready_for_first_cut_selection"
@@ -644,6 +693,14 @@ def build_rows(project_dir: Path | None, package_dir: Path | None, rows: list[di
                 "confidenceLevel": recognition.get("confidenceLevel") or row.get("confidenceLevel") or "unknown",
                 "needsHumanReview": bool(recognition.get("needsHumanReview")),
                 "frameEvidenceCount": frame_count,
+                "deviceFamily": camera.get("deviceFamily") or "unknown_camera",
+                "deviceModel": camera.get("deviceModel") or "unknown",
+                "deviceConfidence": camera.get("deviceConfidence") or "missing",
+                "deviceEvidence": camera.get("deviceEvidence") or [],
+                "cameraEditorialRole": camera.get("cameraEditorialRole") or "manual_camera_role_review_before_first_assembly",
+                "isDualCapture": bool(camera.get("isDualCapture")),
+                "synchronizedGroupId": camera.get("synchronizedGroupId"),
+                "sourceAudioPolicy": camera.get("sourceAudioPolicy") or "mute_until_reviewed",
                 "selectionScore": score,
                 "selectionTier": tier,
                 "creatorFunction": function,
@@ -740,6 +797,8 @@ def build_plan(project_dir: Path | None, package_dir: Path | None, output_dir: P
         "reject_excluded", 0
     )
     recognition_report = latest_recognition_report(project_dir) if project_dir else {}
+    camera_plan = multicamera_lookup(project_dir)[1] if project_dir else {}
+    device_counts = Counter(str(row.get("deviceFamily") or "unknown_camera") for row in selection_rows)
     status = "blocked_missing_media_index_or_blueprint"
     if selection_rows and input_source == "media_index":
         status = "ready_with_footage_select_plan"
@@ -776,6 +835,12 @@ def build_plan(project_dir: Path | None, package_dir: Path | None, output_dir: P
             "medianSelectionScore": round(statistics.median(scores), 3) if scores else 0.0,
             "tierCounts": dict(tier_counts),
             "functionCounts": dict(function_counts),
+            "deviceFamilyCounts": dict(device_counts),
+            "droneClipCount": device_counts.get("drone", 0),
+            "actionCameraClipCount": device_counts.get("action_camera", 0),
+            "phoneClipCount": device_counts.get("phone", 0),
+            "dualCaptureClipCount": sum(1 for row in selection_rows if row.get("isDualCapture")),
+            "synchronizedGroupCount": (camera_plan.get("summary") or {}).get("synchronizedGroupCount", 0),
         },
         "policy": {
             "rawFootageSelectionBeforeAssembly": True,
@@ -783,6 +848,10 @@ def build_plan(project_dir: Path | None, package_dir: Path | None, output_dir: P
             "derivedExportsRejected": True,
             "orientationRepairBeforeUse": True,
             "localFootageFirstForBridges": True,
+            "embeddedCameraIdentityBeforeFilenameHeuristic": True,
+            "droneForOpeningChapterBridgeAndEnding": True,
+            "actionCameraForEmbodiedMotion": True,
+            "phoneAndDualCaptureForHumanDetail": True,
             "chapterVarietyRequiredBeforeEffects": True,
             "doesNotModifySourceFootage": True,
             "writesResolve": False,
@@ -808,6 +877,8 @@ def build_plan(project_dir: Path | None, package_dir: Path | None, output_dir: P
         "nextActions": [
             "Use hero_candidate rows for opening, chapter payoff, and ending before searching stock footage.",
             "Use route_movement_bridge and lived_in_texture rows to support transitions and avoid hard day/place jumps.",
+            "Use verified drone rows for opening, chapter establishing, route-gap bridges, and ending aftertaste before stock aerial fallback.",
+            "Use synchronizedGroupId to choose one primary angle and motivated alternate-angle cutaways instead of duplicating simultaneous coverage.",
             "Reject or repair every repair_before_use and reject_or_review row before Resolve apply.",
             "After build_delivery_package.py runs, confirm the package copied this plan and sorted chapter media by selection score.",
         ],

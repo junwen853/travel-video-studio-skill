@@ -340,6 +340,32 @@ def build_suite(args: argparse.Namespace) -> dict[str, Any]:
             cmd += ["--bgm-manifest", str(bgm_manifest)]
         commands.append(("visual_audio_style_audit", cmd, False))
 
+    blueprint = load_json(package_dir / "resolve_timeline_blueprint.json") or {}
+    dashboard_rows = [
+        row
+        for row in blueprint.get("clips") or []
+        if isinstance(row, dict) and row.get("dashboardObstructionDetected") and row.get("resolveTransform")
+    ]
+    if dashboard_rows:
+        if not output:
+            raise FileNotFoundError("Final output MP4 is required for dashboard reframe pixel verification.")
+        commands.append(
+            (
+                "dashboard_reframe_render_audit",
+                [
+                    sys.executable,
+                    str(scripts / "audit_dashboard_reframe_render.py"),
+                    "--blueprint",
+                    str(package_dir / "resolve_timeline_blueprint.json"),
+                    "--render",
+                    str(output),
+                    "--output",
+                    str(package_dir / "dashboard_reframe_render_audit.json"),
+                ],
+                False,
+            )
+        )
+
     commands.extend(
         [
             (

@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.195.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.195/travel-video-studio-skill-v0.1.195.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.195.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.196.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.196/travel-video-studio-skill-v0.1.196.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.196.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -96,19 +96,19 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.195 \
+  --expected-version v0.1.196 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.195 \
+  --expected-version v0.1.196 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.195 \
+  --expected-version v0.1.196 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -120,6 +120,14 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_editor_delivery_matrix.p
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_editor_smoke.py \
   --output-dir /tmp/travel-video-studio-editor-smoke \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_multicamera_drone_smoke.py \
+  --output-dir /tmp/travel-video-studio-multicamera-drone \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_xinjiang_edit_smoke.py \
+  --output-dir /tmp/travel-video-studio-xinjiang-edit \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_final_render_quality_bundle_smoke.py \

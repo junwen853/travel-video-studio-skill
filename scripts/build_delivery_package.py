@@ -118,6 +118,22 @@ def load_footage_select_plan(project_dir: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def load_multicamera_intake_plan(project_dir: Path) -> dict[str, Any]:
+    path = project_dir / "multicamera_intake_plan" / "multicamera_intake_plan.json"
+    if not path.exists():
+        return {}
+    data = load_json(path)
+    return data if isinstance(data, dict) else {}
+
+
+def load_capture_plan(project_dir: Path, directory: str, filename: str) -> dict[str, Any]:
+    path = project_dir / directory / filename
+    if not path.exists():
+        return {}
+    data = load_json(path)
+    return data if isinstance(data, dict) else {}
+
+
 def footage_selection_lookup(plan: dict[str, Any]) -> dict[str, dict[str, Any]]:
     rows = plan.get("selectionRows") if isinstance(plan.get("selectionRows"), list) else []
     lookup: dict[str, dict[str, Any]] = {}
@@ -136,6 +152,120 @@ def selection_row_for_media(media: dict[str, Any], lookup: dict[str, dict[str, A
     name = str(media.get("name") or (Path(path).name if path else ""))
     file_id = str(media.get("fileId") or "")
     return lookup.get(path) or lookup.get(name) or lookup.get(file_id) or {}
+
+
+def plan_row_lookup(plan: dict[str, Any], row_key: str = "clipRows") -> dict[str, dict[str, Any]]:
+    lookup: dict[str, dict[str, Any]] = {}
+    rows = plan.get(row_key) if isinstance(plan.get(row_key), list) else []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        for key in ("sourcePath", "sourceName", "fileId"):
+            value = str(row.get(key) or "")
+            if value:
+                lookup[value] = row
+    return lookup
+
+
+def plan_row_for_media(media: dict[str, Any], lookup: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    path = str(media.get("path") or "")
+    name = str(media.get("name") or (Path(path).name if path else ""))
+    file_id = str(media.get("fileId") or "")
+    return lookup.get(path) or lookup.get(name) or lookup.get(file_id) or {}
+
+
+def apply_capture_plans_to_chapters(
+    chapters: list[dict[str, Any]],
+    dashboard_plan: dict[str, Any],
+    sync_sound_plan: dict[str, Any],
+) -> dict[str, Any]:
+    dashboard_lookup = plan_row_lookup(dashboard_plan)
+    sync_lookup = plan_row_lookup(sync_sound_plan)
+    annotated_count = 0
+    reframe_count = 0
+    speech_count = 0
+    for chapter in chapters:
+        annotated_media = []
+        for media in chapter.get("media") or []:
+            if not isinstance(media, dict):
+                continue
+            annotated = dict(media)
+            dashboard = plan_row_for_media(annotated, dashboard_lookup)
+            sync = plan_row_for_media(annotated, sync_lookup)
+            if dashboard.get("dashboardObstructionDetected"):
+                annotated.update(
+                    {
+                        "dashboardObstructionDetected": True,
+                        "dashboardCropBottomFraction": dashboard.get("cropBottomFraction"),
+                        "dashboardReframeConfidence": dashboard.get("confidence"),
+                        "resolveTransform": dashboard.get("resolveTransform") or {},
+                        "resolveTransformReferenceHeight": dashboard.get("resolveTransformReferenceHeight") or 2160,
+                    }
+                )
+                reframe_count += 1
+            speech_segments = [row for row in sync.get("speechSegments") or [] if isinstance(row, dict)]
+            timing_proved = bool(sync.get("transcriptTimingAvailable") or sync.get("transcriptSidecar"))
+            if speech_segments:
+                annotated.update(
+                    {
+                        "speechCandidateDetected": bool(sync.get("speechCandidateDetected")),
+                        "speechSegments": speech_segments,
+                        "authenticSpeechAutoKeep": timing_proved,
+                        "authenticSpeechReviewRequired": not timing_proved,
+                        "captionReviewRequired": bool(sync.get("captionReviewRequired")),
+                    }
+                )
+                speech_count += 1
+            if dashboard or sync:
+                annotated_count += 1
+            annotated_media.append(annotated)
+        chapter["media"] = annotated_media
+    return {
+        "annotatedMediaCount": annotated_count,
+        "dashboardReframeMediaCount": reframe_count,
+        "speechCandidateMediaCount": speech_count,
+        "generatedVoiceoverAllowed": False,
+    }
+
+
+def annotate_media_from_selection(media: dict[str, Any], selection: dict[str, Any]) -> dict[str, Any]:
+    annotated = dict(media)
+    for key in (
+        "selectionScore",
+        "selectionTier",
+        "creatorFunction",
+        "deviceFamily",
+        "deviceModel",
+        "deviceConfidence",
+        "cameraEditorialRole",
+        "isDualCapture",
+        "synchronizedGroupId",
+        "sourceAudioPolicy",
+    ):
+        if key in selection:
+            annotated[key] = selection.get(key)
+    return annotated
+
+
+def balanced_camera_order(media_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Open with one aerial when available, then alternate grounded camera families."""
+    buckets: dict[str, list[dict[str, Any]]] = {"drone": [], "action_camera": [], "phone": [], "other": []}
+    for media in media_rows:
+        family = str(media.get("deviceFamily") or "other")
+        buckets[family if family in buckets else "other"].append(media)
+    ordered: list[dict[str, Any]] = []
+    if buckets["drone"]:
+        ordered.append(buckets["drone"].pop(0))
+    pattern = ("action_camera", "phone", "other", "action_camera", "phone", "drone")
+    while any(buckets.values()):
+        added = False
+        for family in pattern:
+            if buckets[family]:
+                ordered.append(buckets[family].pop(0))
+                added = True
+        if not added:
+            break
+    return ordered
 
 
 def apply_footage_selection_to_chapters(chapters: list[dict[str, Any]], plan: dict[str, Any]) -> dict[str, Any]:
@@ -158,7 +288,10 @@ def apply_footage_selection_to_chapters(chapters: list[dict[str, Any]], plan: di
         media_rows = [row for row in chapter.get("media", []) if isinstance(row, dict)]
         if not media_rows:
             continue
-        annotated = [(media, selection_row_for_media(media, lookup)) for media in media_rows]
+        annotated = [
+            (annotate_media_from_selection(media, selection_row_for_media(media, lookup)), selection_row_for_media(media, lookup))
+            for media in media_rows
+        ]
         preferred = [
             media
             for media, select in annotated
@@ -173,7 +306,7 @@ def apply_footage_selection_to_chapters(chapters: list[dict[str, Any]], plan: di
             score = int(select.get("selectionScore") or 0)
             name = str(media.get("name") or media.get("path") or "")
             return (tier_rank.get(tier, 9), -score, name)
-        media_rows = sorted(media_rows, key=key)
+        media_rows = balanced_camera_order(sorted(media_rows, key=key))
         candidate_count += sum(
             1
             for media in media_rows
@@ -191,6 +324,8 @@ def apply_footage_selection_to_chapters(chapters: list[dict[str, Any]], plan: di
                     "sourceName": selection_row_for_media(media, lookup).get("sourceName") or media.get("name"),
                     "selectionTier": selection_row_for_media(media, lookup).get("selectionTier"),
                     "selectionScore": selection_row_for_media(media, lookup).get("selectionScore"),
+                    "deviceFamily": media.get("deviceFamily"),
+                    "cameraEditorialRole": media.get("cameraEditorialRole"),
                 }
                 for media in media_rows[:5]
             ],
@@ -415,23 +550,67 @@ def split_subtitle_text(line: str, max_len: int = 24) -> list[str]:
 
 
 def srt_time(seconds: float) -> str:
-    ms = int(round((seconds - int(seconds)) * 1000))
-    total = int(seconds)
+    total_ms = max(0, int(round(seconds * 1000.0)))
+    total, ms = divmod(total_ms, 1000)
     h, rem = divmod(total, 3600)
     m, s = divmod(rem, 60)
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
-def make_srt(lines: list[str]) -> str:
-    entries = []
+def subtitle_seconds(value: Any, default: float = -1.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def narration_subtitle_cues(lines: list[str]) -> list[dict[str, Any]]:
+    cues: list[dict[str, Any]] = []
     cursor = 0.0
-    idx = 1
     for line in lines:
         for part in split_subtitle_text(line):
             duration = max(2.2, min(6.5, len(part) / 5.2 + 0.8))
-            entries.append(f"{idx}\n{srt_time(cursor)} --> {srt_time(cursor + duration)}\n{part}\n")
+            cues.append({"startSeconds": cursor, "endSeconds": cursor + duration, "text": part})
             cursor += duration + 0.15
-            idx += 1
+    return cues
+
+
+def make_srt(lines: list[str], authentic_cues: list[dict[str, Any]] | None = None) -> str:
+    timed_authentic: list[dict[str, Any]] = []
+    for cue in authentic_cues or []:
+        if not isinstance(cue, dict):
+            continue
+        start = subtitle_seconds(cue.get("timelineStartSeconds"))
+        end = subtitle_seconds(cue.get("timelineEndSeconds"))
+        parts = split_subtitle_text(str(cue.get("text") or ""))
+        if start < 0 or end <= start or not parts:
+            continue
+        part_duration = (end - start) / len(parts)
+        for index, part in enumerate(parts):
+            part_start = start + index * part_duration
+            part_end = end if index == len(parts) - 1 else part_start + part_duration
+            timed_authentic.append({"startSeconds": part_start, "endSeconds": part_end, "text": part})
+
+    narration = narration_subtitle_cues(lines)
+    if timed_authentic:
+        narration = [
+            cue
+            for cue in narration
+            if not any(
+                float(cue["endSeconds"]) > float(authentic["startSeconds"])
+                and float(cue["startSeconds"]) < float(authentic["endSeconds"])
+                for authentic in timed_authentic
+            )
+        ]
+    cues = sorted(
+        narration + timed_authentic,
+        key=lambda cue: (float(cue["startSeconds"]), float(cue["endSeconds"]), str(cue["text"])),
+    )
+    entries = []
+    for idx, cue in enumerate(cues, 1):
+        entries.append(
+            f"{idx}\n{srt_time(float(cue['startSeconds']))} --> {srt_time(float(cue['endSeconds']))}\n{cue['text']}\n"
+        )
     return "\n".join(entries).strip() + "\n"
 
 
@@ -524,10 +703,47 @@ def media_duration(media: dict[str, Any]) -> float:
 
 def pick_clip_duration(media: dict[str, Any]) -> float:
     duration = max(0.1, media_duration(media))
+    speech_rows = speech_segments_for_media(media)
+    if media.get("authenticSpeechAutoKeep") and speech_rows:
+        first = speech_rows[0]
+        speech_span = max(0.0, first["endSeconds"] - first["startSeconds"])
+        return min(duration - 0.1, max(5.0, min(24.0, speech_span + 1.6)))
+    family = str(media.get("deviceFamily") or "")
+    if family == "drone":
+        return min(duration - 0.1, max(4.5, min(11.0, duration * 0.32)))
+    if family == "action_camera":
+        return min(duration - 0.1, max(2.5, min(7.5, duration * 0.22)))
+    if family == "phone" and media.get("isDualCapture"):
+        return min(duration - 0.1, max(2.0, min(5.0, duration * 0.20)))
+    if family == "phone":
+        return min(duration - 0.1, max(2.5, min(7.0, duration * 0.25)))
     if duration <= 4.0:
         return max(1.5, duration * 0.9)
     target = duration * 0.78
     return max(4.0, min(28.0, target, duration - 0.25))
+
+
+def speech_segments_for_media(media: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for segment in media.get("speechSegments") or []:
+        if not isinstance(segment, dict):
+            continue
+        try:
+            start = float(segment.get("startSeconds") or 0.0)
+            end = float(segment.get("endSeconds") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if end <= start:
+            continue
+        rows.append({**segment, "startSeconds": start, "endSeconds": end})
+    return sorted(rows, key=lambda row: (row["startSeconds"], row["endSeconds"]))
+
+
+def preferred_source_start(media: dict[str, Any], role: str) -> float:
+    if role != "main_footage" or not media.get("authenticSpeechAutoKeep"):
+        return 0.0
+    rows = speech_segments_for_media(media)
+    return max(0.0, rows[0]["startSeconds"] - 0.8) if rows else 0.0
 
 
 def make_blueprint_clip(
@@ -548,7 +764,31 @@ def make_blueprint_clip(
     actual_duration = source_end - source_start
     if actual_duration < 1.0:
         return None
-    return {
+    source_audio_policy = str(media.get("sourceAudioPolicy") or "")
+    speech_rows = []
+    for segment in speech_segments_for_media(media):
+        overlap_start = max(source_start, segment["startSeconds"])
+        overlap_end = min(source_end, segment["endSeconds"])
+        if overlap_end <= overlap_start:
+            continue
+        timeline_speech_start = timeline_start + (overlap_start - source_start)
+        timeline_speech_end = timeline_start + (overlap_end - source_start)
+        speech_rows.append(
+            {
+                **segment,
+                "sourceStartSeconds": round(overlap_start, 3),
+                "sourceEndSeconds": round(overlap_end, 3),
+                "timelineStartSeconds": round(timeline_speech_start, 3),
+                "timelineEndSeconds": round(timeline_speech_end, 3),
+            }
+        )
+    authentic_sync_audio = bool(role == "main_footage" and media.get("authenticSpeechAutoKeep") and speech_rows)
+    include_source_audio = authentic_sync_audio or not (
+        "mute" in source_audio_policy.lower()
+        or role in {"opening_visual_bed", "transition_bridge_footage", "ending_visual_bed"}
+        or str(media.get("deviceFamily") or "") in {"drone", "action_camera", "phone"}
+    )
+    clip = {
         "role": role,
         "chapterIndex": chapter.get("index"),
         "place": chapter.get("place"),
@@ -560,10 +800,51 @@ def make_blueprint_clip(
         "trackType": "video",
         "trackIndex": 1,
         "mediaType": 1,
-        "includeSourceAudio": True,
+        "includeSourceAudio": include_source_audio,
         "sourceAudioTrackIndex": 1,
         "purpose": purpose,
+        "selectionScore": media.get("selectionScore"),
+        "selectionTier": media.get("selectionTier"),
+        "creatorFunction": media.get("creatorFunction"),
+        "deviceFamily": media.get("deviceFamily"),
+        "deviceModel": media.get("deviceModel"),
+        "cameraEditorialRole": media.get("cameraEditorialRole"),
+        "isDualCapture": bool(media.get("isDualCapture")),
+        "synchronizedGroupId": media.get("synchronizedGroupId"),
+        "sourceAudioPolicy": source_audio_policy or "review_before_mix",
+        "syncSoundMode": "authentic_sync_speech" if authentic_sync_audio else "source_audio_muted_or_review_only",
+        "authenticSpeechSegments": speech_rows if authentic_sync_audio else [],
+        "bgmDuckingWindows": [
+            {
+                "timelineStartSeconds": row["timelineStartSeconds"],
+                "timelineEndSeconds": row["timelineEndSeconds"],
+                "targetDb": -25.0,
+                "attackSeconds": 0.35,
+                "releaseSeconds": 0.7,
+            }
+            for row in speech_rows
+        ]
+        if authentic_sync_audio
+        else [],
+        "authenticSpeechCaptionCues": [
+            {
+                "timelineStartSeconds": row["timelineStartSeconds"],
+                "timelineEndSeconds": row["timelineEndSeconds"],
+                "text": row.get("transcript") or "",
+            }
+            for row in speech_rows
+            if row.get("captionTextApproved") and row.get("transcript")
+        ]
+        if authentic_sync_audio
+        else [],
+        "dashboardObstructionDetected": bool(media.get("dashboardObstructionDetected")),
+        "dashboardCropBottomFraction": media.get("dashboardCropBottomFraction"),
     }
+    transform = media.get("resolveTransform") if isinstance(media.get("resolveTransform"), dict) else {}
+    if transform:
+        clip["resolveTransform"] = transform
+        clip["resolveTransformReferenceHeight"] = media.get("resolveTransformReferenceHeight") or 2160
+    return clip
 
 
 def media_pool(chapters: list[dict[str, Any]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
@@ -621,12 +902,42 @@ def fill_long_form_gaps(
     section_roles = {section.get("chapterIndex"): section for section in sections}
     ending_start = float(section_roles.get(999, {}).get("startSeconds") or max(0.0, target_seconds - 75.0))
     added = []
-    pool_index = 0
+    usage_count: dict[str, int] = {}
+    previous_path = ""
     for gap_start, gap_end in coverage_gaps(clips, target_seconds):
         cursor = gap_start
         while cursor < gap_end - 1.0 and pool:
-            chapter, media = pool[pool_index % len(pool)]
-            pool_index += 1
+            if cursor < 60.0:
+                role = "opening_visual_bed"
+                purpose = "opening route promise with verified aerial or strongest local establishing footage"
+            elif cursor >= ending_start:
+                role = "ending_visual_bed"
+                purpose = "closing aerial callback and emotional aftertaste"
+            else:
+                role = "transition_bridge_footage"
+                purpose = "chapter-gap bridge using aerial scale, embodied movement, or grounded route texture"
+
+            def candidate_key(item: tuple[dict[str, Any], dict[str, Any]]) -> tuple[float, str]:
+                _chapter, candidate = item
+                path_value = str(candidate.get("path") or "")
+                family = str(candidate.get("deviceFamily") or "other")
+                camera_role = str(candidate.get("cameraEditorialRole") or "").lower()
+                creator = str(candidate.get("creatorFunction") or "").lower()
+                score = float(candidate.get("selectionScore") or 0)
+                if role in {"opening_visual_bed", "ending_visual_bed"}:
+                    score += 80 if family == "drone" else 0
+                    score += 20 if any(term in camera_role for term in ("opening", "ending", "establishing")) else 0
+                else:
+                    score += 45 if family == "drone" else 0
+                    score += 38 if family == "action_camera" else 0
+                    score += 18 if family == "phone" else 0
+                    score += 20 if any(term in creator for term in ("route_movement", "lived_in_texture")) else 0
+                score -= usage_count.get(path_value, 0) * 24
+                if path_value and path_value == previous_path:
+                    score -= 120
+                return (-score, path_value)
+
+            chapter, media = sorted(pool, key=candidate_key)[0]
             path = media.get("path")
             if not path:
                 continue
@@ -641,15 +952,6 @@ def fill_long_form_gaps(
                 wanted = min(remaining_gap, remaining_source, max(6.0, wanted))
             if wanted < 1.0:
                 continue
-            if cursor < 60.0:
-                role = "opening_visual_bed"
-                purpose = "opening route promise and visual atmosphere"
-            elif cursor >= ending_start:
-                role = "ending_visual_bed"
-                purpose = "closing callback and emotional aftertaste"
-            else:
-                role = "transition_bridge_footage"
-                purpose = "long-form chapter bridge, transport, map, or street texture"
             clip = make_blueprint_clip(role, chapter, media, source_start, wanted, cursor, purpose)
             if not clip:
                 continue
@@ -660,14 +962,21 @@ def fill_long_form_gaps(
                     "timelineStartSeconds": clip["timelineStartSeconds"],
                     "timelineEndSeconds": clip["timelineEndSeconds"],
                     "sourcePath": clip["sourcePath"],
+                    "deviceFamily": clip.get("deviceFamily"),
+                    "cameraEditorialRole": clip.get("cameraEditorialRole"),
                 }
             )
             usage[path] = max(usage.get(path, 0.0), float(clip["sourceEndSeconds"]))
+            usage_count[path] = usage_count.get(path, 0) + 1
+            previous_path = str(path)
             cursor = float(clip["timelineEndSeconds"])
     return {
         "addedClipCount": len(added),
         "addedSeconds": round(sum(float(item["timelineEndSeconds"]) - float(item["timelineStartSeconds"]) for item in added), 2),
         "gapsFilled": added,
+        "droneGapClipCount": sum(1 for item in added if item.get("deviceFamily") == "drone"),
+        "actionCameraGapClipCount": sum(1 for item in added if item.get("deviceFamily") == "action_camera"),
+        "phoneGapClipCount": sum(1 for item in added if item.get("deviceFamily") == "phone"),
     }
 
 
@@ -692,12 +1001,21 @@ def make_resolve_blueprint(
         cursor = chapter_start
         for media in chapter.get("media", []):
             duration = pick_clip_duration(media)
+            source_start = preferred_source_start(media, "main_footage")
             remaining = chapter_end - cursor
             if remaining < 2.0:
                 break
             if duration > remaining:
                 duration = remaining
-            clip = make_blueprint_clip("main_footage", chapter, media, 0.0, duration, cursor, "route-grounded long-form footage")
+            clip = make_blueprint_clip(
+                "main_footage",
+                chapter,
+                media,
+                source_start,
+                duration,
+                cursor,
+                "route-grounded long-form footage with approved authentic sync speech when proved",
+            )
             if not clip:
                 continue
             clips.append(clip)
@@ -708,6 +1026,8 @@ def make_resolve_blueprint(
     fill_summary = fill_long_form_gaps(clips, chapters, sections, target_seconds)
     clips = sorted(clips, key=lambda c: (float(c.get("timelineStartSeconds") or 0), int(c.get("trackIndex") or 1), str(c.get("role") or "")))
     coverage = clip_coverage(clips)
+    bgm_ducking_windows = [window for clip in clips for window in clip.get("bgmDuckingWindows") or []]
+    authentic_caption_cues = [cue for clip in clips for cue in clip.get("authenticSpeechCaptionCues") or []]
     return {
         "version": 1,
         "createdAt": datetime.now().isoformat(timespec="seconds"),
@@ -724,6 +1044,9 @@ def make_resolve_blueprint(
             "coverageFillAddedClipCount": fill_summary.get("addedClipCount", 0),
             "finalVideoCoverageSeconds": round(coverage, 2),
             "targetDurationSeconds": round(target_seconds, 2),
+            "droneGapClipCount": fill_summary.get("droneGapClipCount", 0),
+            "actionCameraGapClipCount": fill_summary.get("actionCameraGapClipCount", 0),
+            "phoneGapClipCount": fill_summary.get("phoneGapClipCount", 0),
         },
         "outputDir": str(output_dir),
         "tracks": [
@@ -731,13 +1054,25 @@ def make_resolve_blueprint(
             {"type": "video", "index": 2, "name": "V2 Titles maps aerial inserts"},
             {"type": "subtitle", "index": 1, "name": "S1 Chinese subtitles"},
             {"type": "audio", "index": 1, "name": "A1 Source audio"},
-            {"type": "audio", "index": 2, "name": "A2 Voiceover"},
+            {"type": "audio", "index": 2, "name": "A2 Generated voiceover disabled"},
             {"type": "audio", "index": 3, "name": "A3 BGM"},
             {"type": "audio", "index": 4, "name": "A4 Ambience"},
         ],
         "clips": clips,
+        "audioPlan": {
+            "mode": "authentic_sync_speech_plus_real_local_bgm_no_generated_voiceover",
+            "generatedVoiceoverAllowed": False,
+            "sourceSpeechTrack": "A1",
+            "generatedVoiceoverTrack": "A2_disabled",
+            "bgmTrack": "A3",
+            "bgmDuckingWindows": bgm_ducking_windows,
+            "bgmTargetDbOutsideSpeech": -17.0,
+            "bgmTargetDbUnderSpeech": -25.0,
+            "generatedToneForbidden": True,
+        },
+        "authenticSpeechCaptionCues": authentic_caption_cues,
         "assets": {
-            "voiceover": str(output_dir / "voiceover" / "voiceover.m4a"),
+            "voiceover": None,
             "subtitles": str(output_dir / "subtitles.srt"),
             "bgm": [],
             "aerials": [],
@@ -745,6 +1080,7 @@ def make_resolve_blueprint(
         "notes": [
             "This blueprint is a first assembly skeleton, not the final creative pass.",
             "Resolve write script creates a new project/timeline and imports only referenced source files.",
+            "Only approved authentic camera speech may reach A1; generated voiceover remains disabled.",
             "BGM, stock aerials, typography, subtitles, and titles require approved assets before final render.",
         ],
     }
@@ -919,12 +1255,19 @@ def build_package(args: argparse.Namespace) -> dict[str, Any]:
     chapters = route_chapters(route, media_index if isinstance(media_index, dict) else None)
     enrich_chapter_media(chapters, media_index if isinstance(media_index, dict) else None)
     footage_select_plan = load_footage_select_plan(project_dir)
+    multicamera_intake_plan = load_multicamera_intake_plan(project_dir)
+    dashboard_reframe_plan = load_capture_plan(
+        project_dir,
+        "dashboard_reframe_plan",
+        "dashboard_reframe_plan.json",
+    )
+    sync_sound_plan = load_capture_plan(project_dir, "sync_sound_plan", "sync_sound_plan.json")
     footage_selection_summary = apply_footage_selection_to_chapters(chapters, footage_select_plan)
+    capture_plan_summary = apply_capture_plans_to_chapters(chapters, dashboard_reframe_plan, sync_sound_plan)
     target_seconds = args.target_duration_minutes * 60.0
     sections = allocate_chapter_durations(chapters, target_seconds)
 
     lines = narration_lines(project if isinstance(project, dict) else {}, chapters, args.target_duration_minutes)
-    subtitles = make_srt(lines)
     asset_queries = build_asset_queries(chapters)
     bgm_cues = build_bgm_cues(chapters)
     typography = typography_plan(chapters)
@@ -940,12 +1283,31 @@ def build_package(args: argparse.Namespace) -> dict[str, Any]:
         args.fps,
         target_seconds,
     )
+    subtitles = make_srt(lines, resolve_blueprint.get("authenticSpeechCaptionCues") or [])
     resolve_blueprint["footageSelection"] = {
         "status": footage_selection_summary.get("status"),
         "usedForSorting": footage_selection_summary.get("usedForSorting"),
         "planStatus": footage_selection_summary.get("planStatus"),
         "candidateRowsUsed": footage_selection_summary.get("candidateRowsUsed"),
         "droppedFromFirstChoice": footage_selection_summary.get("droppedFromFirstChoice"),
+    }
+    resolve_blueprint["multicameraIntake"] = {
+        "status": multicamera_intake_plan.get("status"),
+        "summary": multicamera_intake_plan.get("summary") or {},
+        "embeddedModelBeatsFilename": True,
+        "droneOpeningBridgeEndingPolicy": True,
+        "resolveDefaultFinish": True,
+    }
+    resolve_blueprint["dashboardReframePlan"] = {
+        "status": dashboard_reframe_plan.get("status"),
+        "summary": dashboard_reframe_plan.get("summary") or {},
+        "transformAppliedInBlueprint": True,
+    }
+    resolve_blueprint["authenticSyncSoundPlan"] = {
+        "status": sync_sound_plan.get("status"),
+        "summary": sync_sound_plan.get("summary") or {},
+        "capturePlanSummary": capture_plan_summary,
+        "generatedVoiceoverAllowed": False,
     }
     status = "draft"
     if warnings or any(ch["needsHumanReview"] for ch in chapters):
@@ -973,6 +1335,22 @@ def build_package(args: argparse.Namespace) -> dict[str, Any]:
             "excludedVideos": [{"fileId": item.get("fileId"), "name": item.get("name"), "path": item.get("path")} for item in excluded_media],
         },
         "footageSelection": footage_selection_summary,
+        "multicameraIntake": {
+            "status": multicamera_intake_plan.get("status"),
+            "summary": multicamera_intake_plan.get("summary") or {},
+            "source": "multicamera_intake_plan/multicamera_intake_plan.json",
+        },
+        "dashboardReframe": {
+            "status": dashboard_reframe_plan.get("status"),
+            "summary": dashboard_reframe_plan.get("summary") or {},
+            "source": "dashboard_reframe_plan/dashboard_reframe_plan.json",
+        },
+        "authenticSyncSound": {
+            "status": sync_sound_plan.get("status"),
+            "summary": sync_sound_plan.get("summary") or {},
+            "capturePlanSummary": capture_plan_summary,
+            "source": "sync_sound_plan/sync_sound_plan.json",
+        },
         "target": {
             "durationMinutes": args.target_duration_minutes,
             "format": "long-form travel film, scalable to 20-40 minutes",
@@ -991,8 +1369,9 @@ def build_package(args: argparse.Namespace) -> dict[str, Any]:
         "voiceover": {
             "scriptFile": str(output_dir / "voiceover_script.txt"),
             "lineCount": len(lines),
-            "policy": "sparse narration for a 20-minute film; natural sound and music carry long stretches",
-            "ttsNextStep": "python3 <skill-dir>/scripts/make_voiceover_audio.py --script voiceover_script.txt --output-dir voiceover",
+            "policy": "text-only audience narration handoff; no generated voiceover audio",
+            "ttsNextStep": None,
+            "generatedVoiceoverAllowed": False,
         },
         "subtitles": {"srtFile": str(output_dir / "subtitles.srt"), "timing": "estimated"},
         "bgmCues": bgm_cues,
@@ -1017,6 +1396,9 @@ def build_package(args: argparse.Namespace) -> dict[str, Any]:
             "asset_ledger/asset_license_ledger.json",
             "asset_sourcing/asset_sourcing_packet.json",
             "footage_select_plan/footage_select_plan.json",
+            "multicamera_intake_plan/multicamera_intake_plan.json",
+            "dashboard_reframe_plan/dashboard_reframe_plan.json",
+            "sync_sound_plan/sync_sound_plan.json",
             "bgm_cues.md",
             "edit_decision_plan.md",
             "resolve_timeline_enrichment.json",
@@ -1043,8 +1425,44 @@ def build_package(args: argparse.Namespace) -> dict[str, Any]:
             source_md = project_dir / "footage_select_plan" / "footage_select_plan.md"
             if source_md.exists():
                 write_text(footage_dir / "footage_select_plan.md", source_md.read_text(encoding="utf-8"))
+        if multicamera_intake_plan:
+            camera_dir = output_dir / "multicamera_intake_plan"
+            write_text(
+                camera_dir / "multicamera_intake_plan.json",
+                json.dumps(multicamera_intake_plan, ensure_ascii=False, indent=2) + "\n",
+            )
+            source_md = project_dir / "multicamera_intake_plan" / "multicamera_intake_plan.md"
+            if source_md.exists():
+                write_text(camera_dir / "multicamera_intake_plan.md", source_md.read_text(encoding="utf-8"))
+        for plan, directory, filename in (
+            (dashboard_reframe_plan, "dashboard_reframe_plan", "dashboard_reframe_plan.json"),
+            (sync_sound_plan, "sync_sound_plan", "sync_sound_plan.json"),
+        ):
+            if not plan:
+                continue
+            destination = output_dir / directory
+            write_text(destination / filename, json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
+            source_md = project_dir / directory / filename.replace(".json", ".md")
+            if source_md.exists():
+                write_text(destination / source_md.name, source_md.read_text(encoding="utf-8"))
         enrichment = build_enrichment(delivery, resolve_blueprint, output_dir)
         resolve_blueprint = apply_enrichment_to_blueprint(resolve_blueprint, enrichment)
+        audio_plan = resolve_blueprint.setdefault("audioPlan", {})
+        audio_plan["voiceover"] = {
+            "status": "disabled",
+            "generatedVoiceoverAllowed": False,
+            "trackIndex": 2,
+            "reason": "retain approved authentic camera speech on A1; deliver TXT/SRT instead of generated narration audio",
+        }
+        audio_plan["mode"] = "authentic_sync_speech_plus_real_local_bgm_no_generated_voiceover"
+        audio_plan["generatedVoiceoverAllowed"] = False
+        audio_plan["sourceAudioPolicy"] = "retain only approved authentic speech; mute drone, dashcam, wind, handling noise, and non-story voice"
+        audio_plan["bgmDuckingWindows"] = [
+            window
+            for clip in resolve_blueprint.get("clips") or []
+            for window in clip.get("bgmDuckingWindows") or []
+        ]
+        audio_plan["generatedToneForbidden"] = True
         write_text(output_dir / "resolve_timeline_enrichment.json", json.dumps(enrichment, ensure_ascii=False, indent=2) + "\n")
         write_text(output_dir / "resolve_timeline_blueprint.json", json.dumps(resolve_blueprint, ensure_ascii=False, indent=2) + "\n")
         write_asset_ledger(output_dir, delivery)

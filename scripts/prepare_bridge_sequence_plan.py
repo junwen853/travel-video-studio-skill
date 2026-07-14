@@ -106,7 +106,22 @@ def source_name(clip: dict[str, Any] | None) -> str:
 def clip_text(clip: dict[str, Any]) -> str:
     return " ".join(
         str(clip.get(key) or "")
-        for key in ("role", "purpose", "place", "titleText", "subtitle", "sourcePath", "name", "notes", "creatorFunction", "editorialTier")
+        for key in (
+            "role",
+            "purpose",
+            "place",
+            "titleText",
+            "subtitle",
+            "sourcePath",
+            "name",
+            "notes",
+            "creatorFunction",
+            "editorialTier",
+            "deviceFamily",
+            "deviceModel",
+            "cameraEditorialRole",
+            "synchronizedGroupId",
+        )
     ).lower()
 
 
@@ -246,6 +261,20 @@ def candidate_score(clip: dict[str, Any], beat_function: str, row: dict[str, Any
         score += 3 if beat_function in {"route_motion", "lived_in_texture", "exit_context"} else 1
     if "texture" in role or "street" in role:
         score += 2 if beat_function in {"lived_in_texture", "exit_context", "visual_match"} else 0
+    device_family = str(clip.get("deviceFamily") or "")
+    if device_family == "drone":
+        if beat_function in {"arrival_establishing", "destination_payoff", "title_clean_hold", "aftertaste"}:
+            score += 8
+            semantic_match = True
+        elif beat_function in {"route_motion", "visual_match"}:
+            score += 3
+            semantic_match = True
+    elif device_family == "action_camera" and beat_function in {"route_motion", "exit_context", "visual_match"}:
+        score += 6
+        semantic_match = True
+    elif device_family == "phone" and beat_function in {"lived_in_texture", "exit_context", "visual_match"}:
+        score += 4
+        semantic_match = True
     if source_name(clip) in {source_name(row.get("fromClip")), source_name(row.get("toClip"))}:
         score += 1
     distance = 999999.0
@@ -282,6 +311,10 @@ def candidates_for_beat(clips: list[dict[str, Any]], beat_function: str, row: di
                 "purpose": clip.get("purpose"),
                 "creatorFunction": clip.get("creatorFunction"),
                 "editorialTier": clip.get("editorialTier") or clip.get("selectionTier"),
+                "deviceFamily": clip.get("deviceFamily"),
+                "deviceModel": clip.get("deviceModel"),
+                "cameraEditorialRole": clip.get("cameraEditorialRole"),
+                "synchronizedGroupId": clip.get("synchronizedGroupId"),
                 "timelineStartSeconds": timeline_start(clip),
                 "timelineEndSeconds": timeline_end(clip),
             }
