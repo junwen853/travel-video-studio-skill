@@ -82,6 +82,8 @@ def analyze_one(
     skip_audio_analysis: bool,
     scene_threshold: float,
     frames: int,
+    timeline_strip_seconds: float,
+    skip_full_timeline_review: bool,
 ) -> dict[str, Any]:
     json_path = item_dir / "reference_analysis.json"
     if json_path.exists() and not force:
@@ -100,6 +102,8 @@ def analyze_one(
         str(scene_threshold),
         "--frames",
         str(frames),
+        "--timeline-strip-seconds",
+        str(timeline_strip_seconds),
         "--json",
     ]
     if skip_contact_sheet:
@@ -108,6 +112,8 @@ def analyze_one(
         cmd.append("--skip-scene-detect")
     if skip_audio_analysis:
         cmd.append("--skip-audio-analysis")
+    if skip_full_timeline_review:
+        cmd.append("--skip-full-timeline-review")
     result = subprocess.run(cmd, check=False, capture_output=True, text=True)
     if result.returncode != 0:
         return {
@@ -203,13 +209,17 @@ def style_targets(summary: dict[str, Any], pacing: dict[str, Any], audio: dict[s
     avg = float(pacing.get("averageShotLengthSeconds") or 5.0)
     med = float(pacing.get("medianShotLengthSeconds") or 3.0)
     p90 = float(pacing.get("p90ShotLengthSeconds") or 12.0)
+    average_lower = round(max(3.5, avg * 0.75), 3)
+    average_upper = round(max(average_lower, min(12.0, max(7.5, avg * 1.8))), 3)
+    median_lower = round(max(1.8, med * 0.75), 3)
+    median_upper = round(max(median_lower, min(7.5, max(4.0, med * 2.0))), 3)
     return {
         "referenceVideoCount": summary.get("referenceVideoCount"),
         "totalReferenceMinutes": summary.get("totalDurationMinutes"),
         "averageShotLengthReferenceSeconds": round(avg, 3),
         "medianShotLengthReferenceSeconds": round(med, 3),
-        "targetAverageRangeSeconds": [round(max(3.5, avg * 0.75), 3), round(min(12.0, max(7.5, avg * 1.8)), 3)],
-        "targetMedianRangeSeconds": [round(max(1.8, med * 0.75), 3), round(min(7.5, max(4.0, med * 2.0)), 3)],
+        "targetAverageRangeSeconds": [average_lower, average_upper],
+        "targetMedianRangeSeconds": [median_lower, median_upper],
         "longShotSoftLimitSeconds": round(min(20.0, max(10.0, p90)), 3),
         "audioMeanVolumeReferenceDb": audio.get("meanVolumeDb"),
         "openingTarget": "viewer promise, destination proof, clean hero title, practical arrival, lived-in texture, first handoff",
@@ -244,6 +254,8 @@ def build_profile(args: argparse.Namespace) -> dict[str, Any]:
             skip_audio_analysis=args.skip_audio_analysis,
             scene_threshold=args.scene_threshold,
             frames=args.frames,
+            timeline_strip_seconds=args.timeline_strip_seconds,
+            skip_full_timeline_review=args.skip_full_timeline_review,
         )
         for index, reference in enumerate(references, start=1)
     ]
@@ -291,6 +303,12 @@ def build_profile(args: argparse.Namespace) -> dict[str, Any]:
                 "averageShotLengthSeconds": (report.get("pacingProfile") or {}).get("averageShotLengthSeconds") if isinstance(report.get("pacingProfile"), dict) else None,
                 "medianShotLengthSeconds": (report.get("pacingProfile") or {}).get("medianShotLengthSeconds") if isinstance(report.get("pacingProfile"), dict) else None,
                 "sampleFrameCount": len(report.get("sampleFrames") or []) if isinstance(report.get("sampleFrames"), list) else 0,
+                "fullTimelineStatus": (report.get("fullTimelineReview") or {}).get("status")
+                if isinstance(report.get("fullTimelineReview"), dict)
+                else None,
+                "fullDecodeFrameCoverage": (report.get("fullTimelineReview") or {}).get("fullDecodeFrameCoverage")
+                if isinstance(report.get("fullTimelineReview"), dict)
+                else None,
                 "batchReuse": report.get("batchReuse"),
                 "error": report.get("error"),
             }
@@ -403,9 +421,11 @@ def main() -> int:
     parser.add_argument("--max-samples", type=int, default=80)
     parser.add_argument("--frames", type=int, default=18)
     parser.add_argument("--scene-threshold", type=float, default=0.35)
+    parser.add_argument("--timeline-strip-seconds", type=float, default=2.0)
     parser.add_argument("--skip-contact-sheet", action="store_true")
     parser.add_argument("--skip-scene-detect", action="store_true")
     parser.add_argument("--skip-audio-analysis", action="store_true")
+    parser.add_argument("--skip-full-timeline-review", action="store_true")
     parser.add_argument("--force", action="store_true", help="Re-analyze references even when per-video JSON exists.")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()

@@ -1,0 +1,177 @@
+{
+  "draftName": "Homeward Flight POV",
+  "canvas": {
+    "width": 3840,
+    "height": 2160,
+    "fps": 60
+  },
+  "editorialPolicy": {
+    "profile": "homeward_flight_pov",
+    "deliveryMode": "bgm_only",
+    "sourceAudioMuted": true,
+    "viewerFacingCaptionsRequired": true,
+    "cleanTitleRequired": true,
+    "minimumWidth": 3840,
+    "minimumHeight": 2160,
+    "minimumFps": 50,
+    "motionTransitionShareMax": 0.18,
+    "minimumStableBoundariesBetweenMotionAccents": 5,
+    "ttsForbidden": true,
+    "humanBgmListenRequired": true,
+    "fullExportWatchdownRequired": true
+  },
+  "clips": [
+    {
+      "path": "/absolute/path/to/hotel-door-and-luggage.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 3.8,
+      "volume": 0.0,
+      "phase": "leave",
+      "role": "cold_open_departure_action",
+      "continuityAnchor": "hand opens door while suitcase begins moving",
+      "viewerPurpose": "prove the journey home has started"
+    },
+    {
+      "path": "/absolute/path/to/elevator-and-lobby.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 4.4,
+      "volume": 0.0,
+      "phase": "leave",
+      "role": "threshold_detail",
+      "continuityAnchor": "suitcase and forward walking direction",
+      "viewerPurpose": "carry departure through a physical threshold",
+      "transitionAfter": {
+        "name": "叠化",
+        "durationSeconds": 0.45,
+        "family": "soft_phase_breath",
+        "intent": "open a quiet title window after the action-first cold open",
+        "motionAccent": false,
+        "bgmHitAligned": true,
+        "titleSafe": true
+      }
+    },
+    {
+      "path": "/absolute/path/to/generated-clean-city-title.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 5.2,
+      "volume": 0.0,
+      "phase": "handoff",
+      "role": "clean_title_establishing",
+      "continuityAnchor": "recognizable city or airport establishing image",
+      "viewerPurpose": "state the route once without duplicate date or debug text"
+    },
+    {
+      "path": "/absolute/path/to-road-and-vehicle-motion.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 5.5,
+      "volume": 0.0,
+      "phase": "travel",
+      "role": "transport_compression",
+      "continuityAnchor": "consistent left-to-right road movement",
+      "viewerPurpose": "compress the drive while preserving direction",
+      "transitionAfter": {
+        "name": "横向分割",
+        "durationSeconds": 0.38,
+        "family": "horizontal_split_accent",
+        "intent": "mark the drive-to-airport phase change on one musical hit",
+        "motionAccent": true,
+        "motionEvidence": "outgoing road and landing airport approach both move left to right",
+        "bgmHitAligned": true,
+        "titleSafe": true,
+        "minimumLandingHoldSeconds": 1.0
+      }
+    },
+    {
+      "path": "/absolute/path/to-airport-establishing.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 5.2,
+      "volume": 0.0,
+      "phase": "arrive",
+      "role": "location_confirmation",
+      "continuityAnchor": "terminal exterior, sign, trolley, or parking threshold",
+      "viewerPurpose": "make airport arrival immediately legible"
+    },
+    {
+      "path": "/absolute/path/to-checkin-and-security.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 4.5,
+      "volume": 0.0,
+      "phase": "process",
+      "role": "task_chain_detail",
+      "continuityAnchor": "luggage, boarding pass, hands, and forward movement",
+      "viewerPurpose": "turn logistics into progress"
+    },
+    {
+      "path": "/absolute/path/to-gate-and-jetbridge.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 5.2,
+      "volume": 0.0,
+      "phase": "threshold",
+      "role": "boarding_threshold",
+      "continuityAnchor": "gate sign and jet-bridge walking direction",
+      "viewerPurpose": "show the route is nearly complete",
+      "transitionAfter": {
+        "name": "叠化",
+        "durationSeconds": 0.42,
+        "family": "arrival_breath",
+        "intent": "soften the threshold-to-settled-state handoff",
+        "motionAccent": false,
+        "bgmHitAligned": true,
+        "titleSafe": true
+      }
+    },
+    {
+      "path": "/absolute/path/to-aircraft-seat-ending.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 5.8,
+      "volume": 0.0,
+      "phase": "new_state",
+      "role": "settled_ending_aftertaste",
+      "continuityAnchor": "seat, window, or settled luggage",
+      "viewerPurpose": "close after the traveler reaches a new state"
+    }
+  ],
+  "audio": [
+    {
+      "path": "/absolute/path/to/licensed-musical-homeward-bgm.mp3",
+      "timelineStartSeconds": 0.0,
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 39.6,
+      "volume": 0.28,
+      "fadeInSeconds": 0.8,
+      "fadeOutSeconds": 1.6,
+      "role": "bgm",
+      "track": "bgm"
+    }
+  ],
+  "subtitles": {
+    "path": "/absolute/path/to/viewer-facing-homeward-subtitles.srt",
+    "track": "viewer_subtitles",
+    "style": {
+      "size": 7.5,
+      "bold": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "autoWrapping": true,
+      "maxLineWidth": 0.76,
+      "transformX": 0.0,
+      "transformY": -0.74
+    }
+  },
+  "tts": {
+    "enabled": false,
+    "preferredVoice": null,
+    "freeVoiceFallbacks": [
+      "沉稳男声",
+      "女生",
+      "解说小帅",
+      "男生",
+      "台湾小哥",
+      "广告男声"
+    ],
+    "allowVipVoice": false
+  }
+}

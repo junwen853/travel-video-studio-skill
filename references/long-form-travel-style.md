@@ -4,7 +4,7 @@
 
 Default target is a 20-minute travel film, not a short recap. A 1-2 minute output is a failure unless the user explicitly changes the target duration. Local reference films may be 20-40 minutes, so the workflow must scale beyond short recap pacing.
 
-Use `analyze_reference_video.py` to write `reference_analysis.json` and a contact sheet before copying its pacing assumptions into a new project.
+Use `analyze_reference_video.py` to write `reference_analysis.json`, >=95% full-decode coverage, ordered timeline sheets, candidate-boundary sheets, whole-film audio evidence, and a contact sheet before applying its non-copying pacing assumptions to a new project. Automated scene candidates still require human classification and continuous playback around opening, phase changes, audio decisions, and ending.
 
 Use `prepare_reference_batch_profile.py` when the user provides multiple reference videos. The generated `reference_batch_profile.json` should become the pacing/audio/sample-frame source for rhythm planning and reference-style audits.
 

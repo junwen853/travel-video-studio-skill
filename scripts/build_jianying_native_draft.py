@@ -207,6 +207,187 @@ def collect_track_names(spec: dict[str, Any]) -> dict[str, list[str]]:
     return names
 
 
+def jianying_story_contract(spec: dict[str, Any], clips: list[dict[str, Any]]) -> dict[str, Any]:
+    policy = spec.get("editorialPolicy") if isinstance(spec.get("editorialPolicy"), dict) else {}
+    if not policy:
+        return {
+            "status": "not_requested",
+            "policy": {},
+            "summary": {"motionAccentCount": 0, "motionAccentShare": 0.0},
+            "blockers": [],
+            "warnings": ["No editorialPolicy was supplied; native draft construction will enforce structure but not story-profile intent."],
+        }
+
+    blockers: list[str] = []
+    warnings: list[str] = []
+    profile = str(policy.get("profile") or "").strip().lower()
+    visual_boundaries = max(0, len(clips) - 1)
+    transition_rows: list[dict[str, Any]] = []
+    motion_rows: list[dict[str, Any]] = []
+    clip_timeline_rows: list[dict[str, Any]] = []
+    sequential_cursor = 0.0
+    for clip_index, clip in enumerate(clips):
+        start = float(as_float(clip.get("timelineStartSeconds"), sequential_cursor) or 0.0)
+        duration = float(as_float(clip.get("durationSeconds"), 0.0) or 0.0)
+        clip_timeline_rows.append({"index": clip_index, "start": start, "end": start + duration, "clip": clip})
+        sequential_cursor = max(sequential_cursor, start + duration)
+        transition = clip.get("transitionAfter") if isinstance(clip.get("transitionAfter"), dict) else None
+        if not transition:
+            continue
+        row = {**transition, "boundaryIndex": clip_index}
+        transition_rows.append(row)
+        if transition.get("motionAccent") is True:
+            motion_rows.append(row)
+
+    delivery_mode = str(policy.get("deliveryMode") or "").strip().lower()
+    if delivery_mode == "bgm_only":
+        audible_source_rows = [
+            index
+            for index, clip in enumerate(clips, start=1)
+            if float(as_float(clip.get("volume"), 1.0) or 0.0) > 0.0001
+        ]
+        if audible_source_rows:
+            blockers.append(f"BGM-only policy has audible source clips: {audible_source_rows}")
+        bgm_rows = [
+            row
+            for row in (spec.get("audio") or [])
+            if isinstance(row, dict) and str(row.get("role") or "bgm").strip().lower() == "bgm"
+        ]
+        if not bgm_rows:
+            blockers.append("BGM-only policy requires at least one BGM audio row")
+        else:
+            intervals = sorted(
+                (
+                    float(as_float(row.get("timelineStartSeconds"), 0.0) or 0.0),
+                    float(as_float(row.get("timelineStartSeconds"), 0.0) or 0.0)
+                    + float(as_float(row.get("durationSeconds"), 0.0) or 0.0),
+                )
+                for row in bgm_rows
+            )
+            coverage_end = 0.0
+            for start, end in intervals:
+                if start > coverage_end + 0.10:
+                    blockers.append(f"BGM-only policy has an uncovered music gap at {coverage_end:.3f}-{start:.3f}s")
+                    break
+                coverage_end = max(coverage_end, end)
+            if intervals and intervals[0][0] > 0.10:
+                blockers.append("BGM-only policy does not start the music bed at the opening")
+            if coverage_end < sequential_cursor - 0.10:
+                blockers.append(
+                    f"BGM-only music coverage ends at {coverage_end:.3f}s before the {sequential_cursor:.3f}s visual timeline"
+                )
+        tts = spec.get("tts") if isinstance(spec.get("tts"), dict) else {}
+        if tts.get("enabled") is True:
+            blockers.append("BGM-only policy forbids enabled Jianying TTS")
+
+    if policy.get("sourceAudioMuted") is True:
+        if any(float(as_float(clip.get("volume"), 1.0) or 0.0) > 0.0001 for clip in clips):
+            blockers.append("sourceAudioMuted=true but one or more clips have non-zero volume")
+    if policy.get("ttsForbidden") is True:
+        tts = spec.get("tts") if isinstance(spec.get("tts"), dict) else {}
+        if tts.get("enabled") is True:
+            blockers.append("ttsForbidden=true but TTS is enabled")
+    if policy.get("viewerFacingCaptionsRequired") is True:
+        subtitles = spec.get("subtitles") if isinstance(spec.get("subtitles"), dict) else {}
+        if not str(subtitles.get("path") or "").strip():
+            blockers.append("viewerFacingCaptionsRequired=true but subtitles.path is missing")
+    if policy.get("cleanTitleRequired") is True:
+        title_rows = [clip for clip in clips if str(clip.get("role") or "") == "clean_title_establishing"]
+        if len(title_rows) != 1:
+            blockers.append(f"cleanTitleRequired=true requires exactly one clean_title_establishing clip; found {len(title_rows)}")
+
+    if profile == "homeward_flight_pov":
+        canvas = spec.get("canvas") if isinstance(spec.get("canvas"), dict) else {}
+        minimum_width = int(as_float(policy.get("minimumWidth"), 3840) or 3840)
+        minimum_height = int(as_float(policy.get("minimumHeight"), 2160) or 2160)
+        minimum_fps = float(as_float(policy.get("minimumFps"), 50.0) or 50.0)
+        if int(as_float(canvas.get("width"), 0.0) or 0) < minimum_width:
+            blockers.append(f"homeward profile canvas width is below {minimum_width}")
+        if int(as_float(canvas.get("height"), 0.0) or 0) < minimum_height:
+            blockers.append(f"homeward profile canvas height is below {minimum_height}")
+        if float(as_float(canvas.get("fps"), 0.0) or 0.0) < minimum_fps:
+            blockers.append(f"homeward profile frame rate is below {minimum_fps:g} fps")
+        if not clips or str(clips[0].get("role") or "") != "cold_open_departure_action":
+            blockers.append("homeward profile must start with a cold_open_departure_action clip")
+        if not clips or str(clips[-1].get("role") or "") != "settled_ending_aftertaste":
+            blockers.append("homeward profile must end on a settled_ending_aftertaste clip")
+        title_timeline_rows = [
+            row for row in clip_timeline_rows if str(row["clip"].get("role") or "") == "clean_title_establishing"
+        ]
+        if title_timeline_rows and float(title_timeline_rows[0]["start"]) > 12.0:
+            blockers.append("homeward clean title starts after the first 12 seconds")
+        expected_phases = ["leave", "handoff", "travel", "arrive", "process", "threshold", "new_state"]
+        observed_phases = [str(clip.get("phase") or "") for clip in clips]
+        cursor = 0
+        for phase in observed_phases:
+            if cursor < len(expected_phases) and phase == expected_phases[cursor]:
+                cursor += 1
+        if cursor != len(expected_phases):
+            blockers.append("homeward task chain is missing or misorders leave/handoff/travel/arrive/process/threshold/new_state")
+        for index, clip in enumerate(clips, start=1):
+            if not str(clip.get("continuityAnchor") or "").strip():
+                blockers.append(f"homeward clip {index} lacks a continuityAnchor")
+            if not str(clip.get("viewerPurpose") or "").strip():
+                blockers.append(f"homeward clip {index} lacks a viewerPurpose")
+        if policy.get("humanBgmListenRequired") is not True:
+            blockers.append("homeward profile must require a human BGM listen")
+        if policy.get("fullExportWatchdownRequired") is not True:
+            blockers.append("homeward profile must require a beginning-to-end export watchdown")
+
+    max_motion_share = float(as_float(policy.get("motionTransitionShareMax"), 0.18) or 0.18)
+    motion_share = len(motion_rows) / visual_boundaries if visual_boundaries else 0.0
+    if motion_share > max_motion_share + 0.0001:
+        blockers.append(f"motion transition share {motion_share:.3f} exceeds {max_motion_share:.3f}")
+    minimum_stable = int(as_float(policy.get("minimumStableBoundariesBetweenMotionAccents"), 5) or 5)
+    motion_indexes = [int(row["boundaryIndex"]) for row in motion_rows]
+    for previous, current in zip(motion_indexes, motion_indexes[1:]):
+        if current - previous - 1 < minimum_stable:
+            blockers.append(
+                f"motion accents at boundaries {previous + 1} and {current + 1} have fewer than {minimum_stable} stable boundaries between them"
+            )
+    for row in motion_rows:
+        boundary_number = int(row["boundaryIndex"]) + 1
+        if not str(row.get("motionEvidence") or "").strip():
+            blockers.append(f"motion accent boundary {boundary_number} lacks two-sided motionEvidence")
+        if row.get("bgmHitAligned") is not True:
+            blockers.append(f"motion accent boundary {boundary_number} is not BGM-hit aligned")
+        if row.get("titleSafe") is not True:
+            blockers.append(f"motion accent boundary {boundary_number} is not title-safe")
+        duration = float(as_float(row.get("durationSeconds"), 0.0) or 0.0)
+        if duration < 0.24 or duration > 0.50:
+            blockers.append(f"motion accent boundary {boundary_number} duration {duration:.3f}s is outside 0.24-0.50s")
+        if float(as_float(row.get("minimumLandingHoldSeconds"), 0.0) or 0.0) < 0.8:
+            blockers.append(f"motion accent boundary {boundary_number} lacks a >=0.8s landing-hold requirement")
+
+    if not transition_rows:
+        warnings.append("Editorial policy has no transitions; confirm that clean/action cuts still make every phase change legible")
+    return {
+        "status": "passed" if not blockers else "blocked",
+        "policy": policy,
+        "summary": {
+            "clipCount": len(clips),
+            "visualBoundaryCount": visual_boundaries,
+            "transitionCount": len(transition_rows),
+            "motionAccentCount": len(motion_rows),
+            "motionAccentShare": round(motion_share, 4),
+            "maxMotionAccentShare": max_motion_share,
+            "minimumStableBoundariesBetweenMotionAccents": minimum_stable,
+            "bgmOnly": delivery_mode == "bgm_only",
+            "sourceAudioMuted": policy.get("sourceAudioMuted") is True,
+            "viewerFacingCaptionsRequired": policy.get("viewerFacingCaptionsRequired") is True,
+            "cleanTitleRequired": policy.get("cleanTitleRequired") is True,
+            "ttsForbidden": policy.get("ttsForbidden") is True,
+            "profile": profile,
+            "visualTimelineDurationSeconds": round(sequential_cursor, 3),
+            "homewardTaskChainRequired": profile == "homeward_flight_pov",
+            "humanBgmListenRequired": policy.get("humanBgmListenRequired") is True,
+            "fullExportWatchdownRequired": policy.get("fullExportWatchdownRequired") is True,
+        },
+        "blockers": blockers,
+        "warnings": warnings,
+    }
+
+
 def resolve_media(
     source: Path,
     *,
@@ -280,7 +461,19 @@ def add_video_clip(
             ),
             duration=seconds_text(transition_duration),
         )
-        transitions.append({"name": transition_name, "durationSeconds": transition_duration})
+        transitions.append(
+            {
+                "name": transition_name,
+                "durationSeconds": transition_duration,
+                "family": transition.get("family"),
+                "intent": transition.get("intent"),
+                "motionAccent": transition.get("motionAccent") is True,
+                "motionEvidence": transition.get("motionEvidence"),
+                "bgmHitAligned": transition.get("bgmHitAligned"),
+                "titleSafe": transition.get("titleSafe"),
+                "minimumLandingHoldSeconds": transition.get("minimumLandingHoldSeconds"),
+            }
+        )
 
     effects: list[dict[str, Any]] = []
     for effect in row.get("effects") or []:
@@ -360,6 +553,12 @@ def add_video_clip(
         "effects": effects,
         "filters": filters,
         "animations": animations,
+        "editorialIntent": {
+            "phase": row.get("phase"),
+            "role": row.get("role"),
+            "continuityAnchor": row.get("continuityAnchor"),
+            "viewerPurpose": row.get("viewerPurpose"),
+        },
     }
 
 
@@ -517,6 +716,9 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
     clips = [row for row in (spec.get("clips") or []) if isinstance(row, dict)]
     if not clips:
         raise ValueError("At least one video clip is required")
+    story_contract = jianying_story_contract(spec, clips)
+    if story_contract["blockers"]:
+        raise ValueError("Jianying story contract blocked the edit specification: " + "; ".join(story_contract["blockers"]))
 
     folder = draft.DraftFolder(str(draft_root))
     script = folder.create_draft(draft_name, width, height, fps=fps, allow_replace=args.replace)
@@ -743,6 +945,9 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
             "ttsStatus": tts_job["status"],
             "claimsTtsGenerated": False,
             "claimsFinalExport": False,
+            "storyContractStatus": story_contract["status"],
+            "motionAccentCount": story_contract["summary"]["motionAccentCount"],
+            "motionAccentShare": story_contract["summary"]["motionAccentShare"],
         },
         "clips": clip_reports,
         "audio": audio_reports,
@@ -750,6 +955,8 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
         "nativeAssetEntitlements": native_asset_audit,
         "subtitles": subtitle_report,
         "ttsJob": tts_job,
+        "editorialPolicy": spec.get("editorialPolicy") if isinstance(spec.get("editorialPolicy"), dict) else {},
+        "storyContract": story_contract,
         "copiedAssets": copied,
         "compatibility": compatibility,
         "materialReferenceAudit": ref_audit,

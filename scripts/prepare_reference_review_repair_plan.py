@@ -14,6 +14,7 @@ from typing import Any
 PROFILE_ACCEPTED = {"ready_with_reference_batch_profile"}
 MIN_REFERENCE_COUNT = 2
 MIN_SAMPLE_FRAMES_PER_REFERENCE = 12
+MIN_FULL_DECODE_COVERAGE = 0.95
 TIME_RANGE_RE = re.compile(r"(?i)(?:\bfull\b|\bentire\b|\bwhole\b|全片|完整|全程|从头到尾|\d{1,2}:\d{2}(?::\d{2})?)")
 NON_COPYING_RE = re.compile(r"(?i)(?:non[- ]?copy|do not copy|without copying|不要照搬|不照搬|非复制|不复制|只借鉴|借鉴.*不.*搬)")
 GENERIC_DECISION_TEXT = {
@@ -244,6 +245,59 @@ def reference_row_evidence(row: dict[str, Any], package_dir: Path) -> dict[str, 
     coverage = sample_coverage(sample_frames, duration_seconds)
     pacing = data.get("pacingProfile") if isinstance(data.get("pacingProfile"), dict) else {}
     audio = data.get("audioProfile") if isinstance(data.get("audioProfile"), dict) else {}
+    full_timeline = data.get("fullTimelineReview") if isinstance(data.get("fullTimelineReview"), dict) else {}
+    timeline_strip = full_timeline.get("timelineStrip") if isinstance(full_timeline.get("timelineStrip"), dict) else {}
+    boundary_evidence = (
+        full_timeline.get("boundaryEvidence") if isinstance(full_timeline.get("boundaryEvidence"), dict) else {}
+    )
+    audio_evidence = (
+        full_timeline.get("wholeFilmAudioEvidence")
+        if isinstance(full_timeline.get("wholeFilmAudioEvidence"), dict)
+        else {}
+    )
+    timeline_manifest = resolve_path(timeline_strip.get("manifestPath"), base=analysis_dir)
+    boundary_manifest = resolve_path(boundary_evidence.get("manifestPath"), base=analysis_dir)
+    timeline_sheets = [
+        resolved
+        for value in (timeline_strip.get("sheetPaths") or [])
+        if (resolved := resolve_path(value, base=analysis_dir)) is not None
+    ]
+    boundary_sheets = [
+        resolved
+        for value in (boundary_evidence.get("sheetPaths") or [])
+        if (resolved := resolve_path(value, base=analysis_dir)) is not None
+    ]
+    waveform_path = resolve_path(audio_evidence.get("waveform"), base=analysis_dir)
+    spectrogram_path = resolve_path(audio_evidence.get("spectrogram"), base=analysis_dir)
+    boundary_candidate_count = int(boundary_evidence.get("candidateCount") or 0)
+    boundary_frame_count = int(boundary_evidence.get("frameCount") or 0)
+    full_decode_coverage = float(full_timeline.get("fullDecodeFrameCoverage") or 0.0)
+    full_timeline_evidence_ready = bool(
+        full_timeline.get("status") == "evidence_ready_human_review_required"
+        and full_timeline.get("fullDecodeCoveragePassed") is True
+        and full_decode_coverage >= MIN_FULL_DECODE_COVERAGE
+        and timeline_strip.get("status") == "extracted"
+        and float(timeline_strip.get("timelineCoverage") or 0.0) >= MIN_FULL_DECODE_COVERAGE
+        and int(timeline_strip.get("frameCount") or 0) > 0
+        and timeline_manifest
+        and timeline_manifest.exists()
+        and timeline_sheets
+        and all(path.exists() for path in timeline_sheets)
+        and boundary_evidence.get("status") in {"extracted", "no_candidates"}
+        and (
+            boundary_candidate_count == 0
+            or (
+                boundary_manifest
+                and boundary_manifest.exists()
+                and boundary_frame_count >= boundary_candidate_count * 4
+                and boundary_sheets
+                and all(path.exists() for path in boundary_sheets)
+            )
+        )
+        and full_timeline.get("humanReviewRequired") is True
+        and full_timeline.get("automatedEvidenceDoesNotApproveLearning") is True
+        and full_timeline.get("allBoundaryCandidatesIncluded") is True
+    )
     md_path = analysis_markdown_path(analysis_path) if analysis_path else None
     return {
         "referencePath": row.get("referencePath"),
@@ -259,7 +313,40 @@ def reference_row_evidence(row: dict[str, Any], package_dir: Path) -> dict[str, 
         "audioStatus": row.get("audioStatus") or audio.get("status"),
         "estimatedShotCount": row.get("estimatedShotCount") or pacing.get("estimatedShotCount"),
         "sceneCutCount": pacing.get("sceneCutCount"),
+        "rawThresholdFrameCount": pacing.get("rawThresholdFrameCount"),
+        "suppressedCandidateFrameCount": pacing.get("suppressedCandidateFrameCount"),
         "sampleFrameCount": len(sample_frames) or int(row.get("sampleFrameCount") or 0),
+        "fullTimelineStatus": full_timeline.get("status"),
+        "fullTimelineEvidenceReady": full_timeline_evidence_ready,
+        "fullDecodeFrameCoverage": full_decode_coverage,
+        "fullDecodeCoveragePassed": full_timeline.get("fullDecodeCoveragePassed") is True,
+        "timelineStripFrameCount": int(timeline_strip.get("frameCount") or 0),
+        "timelineStripSheetCount": len(timeline_sheets),
+        "timelineStripManifest": str(timeline_manifest) if timeline_manifest else None,
+        "timelineStripManifestExists": bool(timeline_manifest and timeline_manifest.exists()),
+        "timelineStripAllSheetsExist": bool(timeline_sheets) and all(path.exists() for path in timeline_sheets),
+        "timelineCoverage": float(timeline_strip.get("timelineCoverage") or 0.0),
+        "boundaryCandidateCount": boundary_candidate_count,
+        "boundaryEvidenceFrameCount": boundary_frame_count,
+        "boundaryEvidenceSheetCount": len(boundary_sheets),
+        "boundaryManifest": str(boundary_manifest) if boundary_manifest else None,
+        "boundaryManifestExists": bool(boundary_manifest and boundary_manifest.exists()),
+        "boundaryEvidenceComplete": boundary_candidate_count == 0
+        or bool(
+            boundary_manifest
+            and boundary_manifest.exists()
+            and boundary_frame_count >= boundary_candidate_count * 4
+            and boundary_sheets
+            and all(path.exists() for path in boundary_sheets)
+        ),
+        "allBoundaryCandidatesIncluded": full_timeline.get("allBoundaryCandidatesIncluded") is True,
+        "wholeFilmWaveform": str(waveform_path) if waveform_path else None,
+        "wholeFilmWaveformExists": bool(waveform_path and waveform_path.exists()),
+        "wholeFilmSpectrogram": str(spectrogram_path) if spectrogram_path else None,
+        "wholeFilmSpectrogramExists": bool(spectrogram_path and spectrogram_path.exists()),
+        "humanReviewStillRequired": full_timeline.get("humanReviewRequired") is True,
+        "automatedEvidenceDoesNotApproveLearning": full_timeline.get("automatedEvidenceDoesNotApproveLearning")
+        is True,
         **coverage,
     }
 
@@ -287,6 +374,26 @@ def evidence_issues(evidence: dict[str, Any]) -> list[str]:
         issues.append("sample evidence does not cover the middle")
     if not evidence.get("hasEndingCoverage"):
         issues.append("sample evidence does not cover the ending")
+    if evidence.get("fullTimelineStatus") != "evidence_ready_human_review_required":
+        issues.append("full decoded timeline evidence pack is missing or incomplete")
+    if not evidence.get("fullDecodeCoveragePassed") or float(evidence.get("fullDecodeFrameCoverage") or 0) < MIN_FULL_DECODE_COVERAGE:
+        issues.append(f"full decoded scene-score coverage is below {MIN_FULL_DECODE_COVERAGE:.0%}")
+    if not evidence.get("timelineStripManifestExists") or not evidence.get("timelineStripAllSheetsExist"):
+        issues.append("beginning-to-end timeline strip manifest or sheets are missing")
+    if float(evidence.get("timelineCoverage") or 0) < MIN_FULL_DECODE_COVERAGE:
+        issues.append(f"timeline strip coverage is below {MIN_FULL_DECODE_COVERAGE:.0%}")
+    if not evidence.get("boundaryEvidenceComplete"):
+        issues.append("candidate boundary before/after evidence is incomplete")
+    if not evidence.get("allBoundaryCandidatesIncluded"):
+        issues.append("one or more adaptive boundary candidates are missing from the review evidence pack")
+    if evidence.get("audioStatus") == "analyzed" and not (
+        evidence.get("wholeFilmWaveformExists") and evidence.get("wholeFilmSpectrogramExists")
+    ):
+        issues.append("whole-film waveform or spectrogram evidence is missing")
+    if not evidence.get("humanReviewStillRequired") or not evidence.get("automatedEvidenceDoesNotApproveLearning"):
+        issues.append("analysis does not preserve the mandatory human beginning-to-end review gate")
+    if not evidence.get("fullTimelineEvidenceReady"):
+        issues.append("full-timeline evidence is not ready for human review")
     return issues
 
 
@@ -372,9 +479,9 @@ def build_reference_row(
         "issue": "; ".join(dict.fromkeys(issues)),
         "ownerScript": "analyze_reference_video.py + Codex visual review",
         "requiredArtifact": "reference_review_repair_plan/reference_review_repair_plan.json",
-        "command": "python3 <skill-dir>/scripts/analyze_reference_video.py --reference <reference-video> --output-dir <package>/reference/reference_items/<id> --frames 48 --json",
-        "requiredAction": "Review the reference as a full film: opening/title construction, chapter rhythm, transition context, ending aftertaste, audio/BGM/caption behavior, and non-copying takeaways. Fill every decision field in this row before rerunning the plan.",
-        "acceptanceEvidence": "The row has reviewAccepted=true plus ISO reviewedAt, timecoded/full-film timeline-strip evidence, concrete observations for opening/title, chapter rhythm, transition language, ending, audio/BGM/caption, and reusable non-copying Skill lessons.",
+        "command": "python3 <skill-dir>/scripts/analyze_reference_video.py --reference <reference-video> --output-dir <package>/reference/reference_items/<id> --frames 48 --timeline-strip-seconds 2 --json",
+        "requiredAction": "Review every generated timeline sheet in order, classify every boundary candidate, then watch the opening, all phase changes, audio decisions, and ending in continuous playback. Record title construction, chapter rhythm, transition context, ending aftertaste, audio/BGM/caption behavior, rejected weak habits, and non-copying takeaways. Fill every decision field before rerunning the plan.",
+        "acceptanceEvidence": "The analysis has >=95% decoded/timeline coverage, timeline and boundary sheets, whole-film audio evidence, and the row has reviewAccepted=true plus ISO reviewedAt, timecoded/full-film evidence, concrete observations for opening/title, chapter rhythm, transition language, ending, audio/BGM/caption, and reusable non-copying Skill lessons.",
         "forbiddenWorkaround": "Do not mark this closed from sampled-frame impressions alone, copied reference titles/music/subtitles, vague style adjectives, or unreviewed contact sheets.",
         "affectedEvidence": evidence,
         "decisionIssues": decision_issues,
@@ -450,6 +557,17 @@ def build_plan(package_dir: Path, output_dir: Path) -> dict[str, Any]:
             for item in reference_evidence
             if item.get("hasOpeningCoverage") and item.get("hasMiddleCoverage") and item.get("hasEndingCoverage")
         ),
+        "referencesWithFullTimelineEvidenceReady": sum(
+            1 for item in reference_evidence if item.get("fullTimelineEvidenceReady")
+        ),
+        "referencesWithCompleteBoundaryEvidence": sum(
+            1 for item in reference_evidence if item.get("boundaryEvidenceComplete")
+        ),
+        "referencesWithWholeFilmAudioEvidence": sum(
+            1
+            for item in reference_evidence
+            if item.get("wholeFilmWaveformExists") and item.get("wholeFilmSpectrogramExists")
+        ),
         "ownerScripts": sorted({str(row.get("ownerScript")) for row in repair_rows if row.get("ownerScript")}),
     }
     return {
@@ -470,8 +588,8 @@ def build_plan(package_dir: Path, output_dir: Path) -> dict[str, Any]:
         "decisionArchive": {str(item["repairId"]): item["decision"] for item in reference_decisions},
         "repairRows": repair_rows,
         "nextActions": [
-            "Generate or refresh the reference batch profile with enough timeline samples for each supplied reference video.",
-            "Review every reference video as a full film, not only a few frames: opening, chapters, transitions, ending, BGM/audio/captions, and title/cover construction.",
+            "Generate or refresh each reference analysis with full decode coverage, ordered timeline sheets, boundary candidate sheets, and whole-film audio evidence.",
+            "Review every timeline sheet and boundary row, then watch the opening, phase changes, transitions, audio decisions, and ending in continuous playback.",
             "Fill the decision fields in each repair row, then rerun this script until it returns ready_no_reference_review_repairs_needed.",
             "Only then run reference profile application, reference transition profile, transition flow, final QA, V14, and Skill maturity gates.",
         ],
@@ -518,7 +636,8 @@ def write_markdown(path: Path, plan: dict[str, Any]) -> None:
             "",
             "## Contract",
             "- Reference learning is not complete until full-film evidence exists for each supplied reference video.",
-            "- Contact sheets are navigation aids; final style rules must be based on beginning-to-end review of opening, chapters, transitions, ending, audio, captions, and title/cover construction.",
+            "- A sparse contact sheet cannot satisfy this gate. Require >=95% full-decode coverage, ordered timeline sheets, candidate-boundary before/after evidence, and whole-film waveform/spectrogram evidence.",
+            "- Timeline and boundary sheets are navigation aids; final style rules still require continuous playback around opening, phase changes, transitions, audio decisions, and ending.",
             "- Do not copy reference assets. Convert observations into non-copying rhythm, shot-function, title, transition, BGM, caption, and ending rules.",
         ]
     )

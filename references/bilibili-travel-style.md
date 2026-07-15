@@ -16,6 +16,7 @@ This file converts user-requested reference creators and an optional local refer
 - Optional local reference film: analyze any user-supplied long-form travel reference with `scripts/analyze_reference_video.py`.
 - User-specified creator reference: `叽叽歪歪的平行世界`
 - Local four-video creator learning profile: read `references/parallel-world-vlog-style.md` and `references/reference-batch-profile-engine.md` when the user provides downloaded videos or cover/title screenshots from `叽叽歪歪的平行世界`.
+- First-person hotel/car/airport/gate/aircraft departure profile: read `references/homeward-flight-pov-style.md` for task-chain clarity, action anchors, transport compression, restrained Jianying `横向分割`, BGM-only correction, viewer captions, and state-change ending.
 
 The Bilibili pages may be dynamic or partially inaccessible in headless browsing. Treat them as style references to study visually when available, not as sources to copy.
 

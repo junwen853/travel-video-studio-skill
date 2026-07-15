@@ -9,7 +9,8 @@ Analyze a reference folder:
 ```bash
 python3 <skill-dir>/scripts/prepare_reference_batch_profile.py \
   --reference-dir <folder-with-reference-videos> \
-  --package-dir <package>
+  --package-dir <package> \
+  --timeline-strip-seconds 2
 ```
 
 Analyze explicit files:
@@ -34,7 +35,7 @@ Then run the full-review closure gate:
 python3 <skill-dir>/scripts/prepare_reference_review_repair_plan.py --package-dir <package> --json
 ```
 
-Read `references/reference-review-completeness-contract.md` before closing rows. The gate must return `ready_no_reference_review_repairs_needed` before reference-profile application, reference-transition-profile, final QA, V14 baseline, or Skill maturity can be treated as handoff-ready.
+Read `references/reference-review-completeness-contract.md` before closing rows. Every per-video analysis must have >=95% full-decode/timeline coverage, ordered timeline sheets, complete boundary-candidate sheets, and whole-film audio evidence before the human decision can close. The gate must return `ready_no_reference_review_repairs_needed` before reference-profile application, reference-transition-profile, final QA, V14 baseline, or Skill maturity can be treated as handoff-ready.
 
 ## What It Measures
 
@@ -47,6 +48,7 @@ The batch profile aggregates:
 - short-shot and long-breathing-shot counts
 - audio loudness and silence evidence
 - sampled frame worksheet rows
+- full-decode scene-score coverage, ordered timeline sheets, boundary-candidate sheets, and whole-film waveform/spectrogram evidence
 - non-copying usage contract
 - downstream style targets for rhythm, transition, transition family balance, opening, and ending
 
@@ -58,6 +60,7 @@ Pass only when:
 - per-video analysis JSON exists or is freshly generated
 - aggregate `pacingProfile.status` and `audioProfile.status` are `analyzed`
 - `sampleFrames` carries enough worksheet rows for visual review
+- every per-video `fullTimelineReview` evidence pack is ready for mandatory human beginning-to-end review
 - the profile is explicitly non-copying
 - `reference_review_repair_plan/reference_review_repair_plan.json` returns `ready_no_reference_review_repairs_needed`
 

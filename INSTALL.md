@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.197.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.197/travel-video-studio-skill-v0.1.197.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.197.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.198.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.198/travel-video-studio-skill-v0.1.198.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.198.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -107,28 +107,32 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_jianying_nat
   --output-dir /tmp/travel-video-studio-jianying-native-roundtrip \
   --overwrite \
   --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_jianying_homeward_story_smoke.py \
+  --output-dir /tmp/travel-video-studio-jianying-homeward-story \
+  --overwrite \
+  --json
 ```
 
-The native builder is portable, but app paths, draft roots, cached free voices, and paid entitlements are machine-specific. Each machine must rerun `audit_jianying_capcut_state.py` and `audit_jianying_resource_entitlements.py`; never copy a prior machine's TTS/export proof. Use `build_jianying_native_draft.py` to create the project, `record_jianying_gui_proof.py` after real app TTS/export actions, and `audit_jianying_native_draft.py` for strict readback. Subtitle files remain viewer-facing and do not enable narration unless the edit specification explicitly sets `tts.enabled=true`.
+The native builder is portable, but app paths, draft roots, cached free voices, and paid entitlements are machine-specific. Each machine must rerun `audit_jianying_capcut_state.py` and `audit_jianying_resource_entitlements.py`; never copy a prior machine's TTS/export proof. Use `build_jianying_native_draft.py` to create the project, `record_jianying_gui_proof.py` after real app TTS/export actions, and `audit_jianying_native_draft.py` for strict readback. Subtitle files remain viewer-facing and do not enable narration unless the edit specification explicitly sets `tts.enabled=true`. For a hotel/car/airport/gate/aircraft chapter, read `references/homeward-flight-pov-style.md` and replace paths in `examples/jianying-homeward-pov-edit-spec.example.json`; its `editorialPolicy` blocks weak BGM-only/title/caption/motion-accent specifications before draft creation.
 
 ## Verify
 
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.197 \
+  --expected-version v0.1.198 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.197 \
+  --expected-version v0.1.198 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.197 \
+  --expected-version v0.1.198 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -173,6 +177,14 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_forward_test
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_transition_smoothness_smoke.py \
   --output-dir /tmp/travel-video-studio-transition-smoothness \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_reference_full_timeline_smoke.py \
+  --output-dir /tmp/travel-video-studio-reference-full-timeline \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_jianying_homeward_story_smoke.py \
+  --output-dir /tmp/travel-video-studio-jianying-homeward-story \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_music_pacing_smoke.py \

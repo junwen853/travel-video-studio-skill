@@ -22,7 +22,8 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Audits shot-flow continuity so every chapter's final clip order reads as setup/movement/texture/payoff/aftertaste instead of random scenic jumps hidden by effects.
 - Builds recognition reports, route reviews, route decision sheets, and delivery packages.
 - Learns from multiple local reference videos as an aggregate, non-copying batch profile.
-- Builds a reference-review repair plan so supplied creator/reference videos must be reviewed as full films before the Skill learns from them: full timeline strips, opening/title, chapter rhythm, transition language, ending, BGM/audio/caption behavior, and non-copying takeaways must be closed before final QA.
+- Builds a reference-review repair plan so supplied creator/reference videos must be reviewed as full films before the Skill learns from them: >=95% full decode coverage, ordered timeline sheets, before/after boundary sheets, whole-film waveform/spectrogram evidence, opening/title, chapter rhythm, transition language, ending, BGM/audio/caption behavior, and non-copying takeaways must be closed before final QA.
+- Includes a homeward-flight POV profile learned from a complete hotel-to-airport-to-aircraft edit review: practical task-chain storytelling, action/threshold anchors, transport compression, a state-change ending, and a restrained Jianying `横向分割` accent without inheriting the reference's repeated effect, missing BGM, absent title, or absent viewer captions.
 - Audits the v0.1.2 baseline before release so the original Parallel World full-review, cover/hero title, title typography, and private-artifact cleanup lessons cannot regress while newer V14 gates are added.
 - Runs a portable Skill release audit before publishing so frontmatter, required release-gate files, Python compilation, v0.1.2 baseline preservation, and trip-generalization are checked in one command.
 - Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
@@ -92,6 +93,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Audits the unattended first-draft chain before Resolve apply, connecting raw intake, first-assembly source order, story, BGM, BGM musicality, final rendered BGM mix, captions, titles, rhythm, rhythm-recut application, final-source usage, creator-cut application, reference-profile application, reference-transition-profile, chapter-story-spine, shot-flow-continuity, scene-flow-arc, final-cut-smoothness, pacing-watchability, narrative-adjacency, transition-viewer-orientation, transition-scene-settlement, transition-motion-accent, transition-effect-recipe, timeline-variety, effect-motion application, transition reference candidates, transition reference selection, transition action-anchor proof, transition sensory-continuity proof, transition-polish application, Resolve transition materialization/apply paths, bridge-sequence application, final-blueprint lineage, transition cadence, transition microstructure, transition scene-arc/effect-palette/visual-match/preview-quality/audition-quality/storyboard/breathing-room, execution readiness, scene grammar, repair closure, unattended repair queue, and blueprint preflight into one gate.
 - Generates DaVinci Resolve timeline blueprints and safety contracts before writing to Resolve.
 - Builds Jianying-native drafts through pinned `pyJianYingDraft==0.3.0`, including native transitions/effects/filters, viewer SRT, BGM, explicit opt-in Jianying TTS, free-entitlement checks, app-roundtrip proof, and ffprobe export readback.
+- Enforces an optional Jianying `editorialPolicy` before draft creation. The homeward example blocks BGM-only source voice, enabled TTS, missing viewer subtitles, duplicate/missing clean titles, motion-transition overuse, insufficient spacing, missing two-sided motion/BGM/title-safety evidence, excessive effect duration, and short landing holds.
 - Audits final delivery quality: clean titles, no portrait regressions, BGM-only no-voiceover mode, BGM musicality, final-MP4 BGM mix, dense title-safe subtitles, full-source first-assembly order, final-source usage, creator-cut application, rhythm-recut application, reference-review closure, reference-profile application, reference-transition-profile, chapter-story-spine, shot-flow-continuity, scene-flow-arc, final-cut-smoothness, pacing-watchability, narrative-adjacency, transition-viewer-orientation, transition-scene-settlement, transition-motion-accent, transition-effect-recipe, timeline-variety, effect-motion application, transition reference candidates, transition reference selection, transition-polish application, Resolve transition materialization/apply paths, bridge-sequence application, transition bridge visual evidence, final-blueprint lineage, transition cadence, transition microstructure, transition cutpoint timing, transition action anchors, transition sensory continuity, transition effect palette, transition motif coherence, transition visual match, transition choreography, transition preview quality, transition audition quality, transition watch reel and review contract, transition storyboard, transition breathing-room, transition reference-readiness, transition-sequence-satisfaction, transition pair-continuity/execution readiness, reference scene grammar, route texture, final viewer friction aggregation, first-draft satisfaction aggregation, one-shot autonomy aggregation, export quality, and V14 baseline maturity.
 
 The generic unattended finishing path is DaVinci Resolve through the Resolve Python API. When a user explicitly requests Jianying and the current installation passes the native draft, entitlement, TTS/playback, and export gates, the Skill uses Jianying for its native transitions, effects, and voices while limiting GUI automation to the app-only TTS/export boundary.
@@ -144,9 +146,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.197.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.197/travel-video-studio-skill-v0.1.197.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.197.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.198.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.198/travel-video-studio-skill-v0.1.198.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.198.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -211,14 +213,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.197 \
+  --expected-version v0.1.198 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.197 \
+  --expected-version v0.1.198 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -340,7 +342,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.197 \
+  --expected-version v0.1.198 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -395,8 +397,11 @@ For an optional local reference film:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/analyze_reference_video.py \
   --reference /path/to/reference-travel-film.mp4 \
-  --output-dir /path/to/delivery-package/reference
+  --output-dir /path/to/delivery-package/reference \
+  --timeline-strip-seconds 2
 ```
+
+The analyzer now decodes scene evidence across the whole film, groups sustained motion into spaced review candidates, writes ordered timeline sheets and boundary before/after sheets, and creates whole-film waveform/spectrogram evidence. These remain navigation aids: a person or visual agent must review every sheet in order, classify candidates, and play the opening, phase changes, audio decisions, and ending continuously before the Skill can claim it learned the reference.
 
 ## Typical Output
 
@@ -499,11 +504,19 @@ A delivery package usually contains:
 
 ## Jianying Native Finish
 
-Jianying is no longer only a loose media handoff. The verified local path uses [pyJianYingDraft](https://github.com/GuanYixuan/pyJianYingDraft) `0.3.0` to create a real desktop draft with copied media, native transitions/effects/filters, BGM, and viewer-facing SRT. Start from `examples/jianying-native-edit-spec.example.json`. The desktop app remains the required boundary for its own TTS and final local export on macOS.
+Jianying is no longer only a loose media handoff. The verified local path uses [pyJianYingDraft](https://github.com/GuanYixuan/pyJianYingDraft) `0.3.0` to create a real desktop draft with copied media, native transitions/effects/filters, BGM, and viewer-facing SRT. Start from `examples/jianying-native-edit-spec.example.json`. For a hotel/car/airport/gate/aircraft chapter, use `examples/jianying-homeward-pov-edit-spec.example.json` with `references/homeward-flight-pov-style.md`; its one `横向分割` motion accent across seven boundaries was verified as a free native transition on the tested catalog. The desktop app remains the required boundary for its own TTS and final local export on macOS.
 
 ```bash
 python3 scripts/prepare_capcut_jianying_tooling_bootstrap.py \
   --output-dir /tmp/travel-video-studio-jianying-tooling \
+  --overwrite \
+  --json
+python3 scripts/run_no_material_jianying_homeward_story_smoke.py \
+  --output-dir /tmp/travel-video-studio-jianying-homeward-story \
+  --overwrite \
+  --json
+python3 scripts/run_no_material_reference_full_timeline_smoke.py \
+  --output-dir /tmp/travel-video-studio-reference-full-timeline \
   --overwrite \
   --json
 python3 -m venv /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv
@@ -644,12 +657,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.197 \
+  --expected-version v0.1.198 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.197 \
+  --expected-version v0.1.198 \
   --overwrite \
   --apply-resolve-all \
   --json
