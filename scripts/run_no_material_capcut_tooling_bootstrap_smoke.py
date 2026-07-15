@@ -131,6 +131,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         and good_summary.get("safeThrowawayExperimentReady") is True
         and good_summary.get("temporaryInstallPlanPrepared") is True
         and good_summary.get("postInstallProofCommandsPrepared") is True
+        and good_summary.get("nativeDraftRoundtripCommandsPrepared") is True
         and good_summary.get("localToolingInstalledNow") is True
         and good_summary.get("localDraftAutomationReadyNow") is True
     )
@@ -158,6 +159,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "downloadOrInstallRan": False,
         "networkCallRan": False,
         "realDraftModificationAllowed": False,
+        "nativeDraftRoundtripCommandsPrepared": True,
         "requiresDaVinciDefaultFinish": True,
         "requiresGuiForFinalCapCutExport": True,
         "cloudRenderVerified": False,
@@ -182,6 +184,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "missingToolTrapBlocked": missing_tool_trap_blocked,
             "temporaryInstallPlanPrepared": good_summary.get("temporaryInstallPlanPrepared"),
             "postInstallProofCommandsPrepared": good_summary.get("postInstallProofCommandsPrepared"),
+            "nativeDraftRoundtripCommandsPrepared": good_summary.get("nativeDraftRoundtripCommandsPrepared"),
             "allInstallCommandsSandboxScoped": all_install_commands_sandbox_scoped,
             "downloadOrInstallRan": False,
             "networkCallRan": False,

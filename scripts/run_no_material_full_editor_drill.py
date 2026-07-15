@@ -531,6 +531,18 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "capcutToolingClaimsFinalCapcutDraftAutomation": matrix_summary.get(
                 "capcutToolingClaimsFinalCapcutDraftAutomation"
             ),
+            "jianyingNativeRoundtripSmokeStatus": matrix_summary.get("jianyingNativeRoundtripSmokeStatus"),
+            "freeNativeAssetAccepted": matrix_summary.get("freeNativeAssetAccepted"),
+            "vipNativeAssetTrapBlocked": matrix_summary.get("vipNativeAssetTrapBlocked"),
+            "freeTtsVoiceDetectedFromLocalCache": matrix_summary.get("freeTtsVoiceDetectedFromLocalCache"),
+            "subtitleDoesNotAutoEnableTts": matrix_summary.get("subtitleDoesNotAutoEnableTts"),
+            "ttsFilesAloneDoNotClaimPlayback": matrix_summary.get("ttsFilesAloneDoNotClaimPlayback"),
+            "ttsGeneratedAndPlaybackVerified": matrix_summary.get("ttsGeneratedAndPlaybackVerified"),
+            "jianyingExportReadBackVerified": matrix_summary.get("jianyingExportReadBackVerified"),
+            "jianyingVideoOnlyExportTrapBlocked": matrix_summary.get("jianyingVideoOnlyExportTrapBlocked"),
+            "claimsFinalTravelFilmFromJianyingNativeSmoke": matrix_summary.get(
+                "claimsFinalTravelFilmFromJianyingNativeSmoke"
+            ),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveReachable": matrix_summary.get("resolveReachable"),
             "resolveWriteabilityStatus": matrix_summary.get("resolveWriteabilityStatus"),

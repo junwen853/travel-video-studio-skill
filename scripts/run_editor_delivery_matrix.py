@@ -14,6 +14,7 @@ from typing import Any
 import audit_resolve_writeability_state
 import run_no_material_capcut_draft_automation_smoke
 import run_no_material_capcut_tooling_bootstrap_smoke
+import run_no_material_jianying_native_roundtrip_smoke
 import run_no_material_bgm_musicality_smoke
 import run_no_material_editor_smoke
 import run_no_material_cover_title_composition_smoke
@@ -137,6 +138,7 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
             f"- Rendered watchdown smoke: `{report['outputs']['renderedWatchdownSmokeDir']}`",
             f"- CapCut/Jianying draft automation smoke: `{report['outputs']['capcutDraftAutomationSmokeDir']}`",
             f"- CapCut/Jianying tooling bootstrap smoke: `{report['outputs']['capcutToolingBootstrapSmokeDir']}`",
+            f"- Jianying native roundtrip smoke: `{report['outputs']['jianyingNativeRoundtripSmokeDir']}`",
             f"- Resolve writeability: `{report['outputs']['resolveWriteabilityDir']}`",
             f"- Resolve live-write smoke: `{report['outputs']['resolveLiveWriteDir']}`",
             f"- Resolve delivery-structure smoke: `{report['outputs']['resolveDeliveryStructureDir']}`",
@@ -264,6 +266,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     )
     capcut_tooling_report = run_no_material_capcut_tooling_bootstrap_smoke.build_report(capcut_tooling_args)
 
+    jianying_native_args = SimpleNamespace(
+        output_dir=str(output_dir / "jianying_native_roundtrip_smoke"),
+        overwrite=True,
+        json=True,
+    )
+    jianying_native_report = run_no_material_jianying_native_roundtrip_smoke.build_report(jianying_native_args)
+
     resolve_writeability_report = audit_resolve_writeability_state.build_report()
     resolve_writeability_dir = output_dir / "resolve_writeability"
     audit_resolve_writeability_state.write_json(
@@ -381,6 +390,11 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         blockers.extend(f"capcut_tooling_bootstrap_smoke: {item}" for item in capcut_tooling_report.get("blockers", []))
     elif status_has_warning(capcut_tooling_report.get("status"), capcut_tooling_report.get("warnings", [])):
         warnings.extend(f"capcut_tooling_bootstrap_smoke: {item}" for item in capcut_tooling_report.get("warnings", []))
+
+    if status_is_blocked(jianying_native_report.get("status")):
+        blockers.extend(f"jianying_native_roundtrip_smoke: {item}" for item in jianying_native_report.get("blockers", []))
+    elif status_has_warning(jianying_native_report.get("status"), jianying_native_report.get("warnings", [])):
+        warnings.extend(f"jianying_native_roundtrip_smoke: {item}" for item in jianying_native_report.get("warnings", []))
 
     if status_is_blocked(resolve_writeability_report.get("status")):
         prefix = "resolve_writeability"
@@ -708,6 +722,30 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "capcutToolingClaimsFinalCapcutDraftAutomation": (
                 capcut_tooling_report.get("summary") or {}
             ).get("claimsFinalCapcutDraftAutomation"),
+            "jianyingNativeRoundtripSmokeStatus": jianying_native_report.get("status"),
+            "freeNativeAssetAccepted": (jianying_native_report.get("summary") or {}).get("freeNativeAssetAccepted"),
+            "vipNativeAssetTrapBlocked": (jianying_native_report.get("summary") or {}).get("vipNativeAssetTrapBlocked"),
+            "freeTtsVoiceDetectedFromLocalCache": (jianying_native_report.get("summary") or {}).get(
+                "freeTtsVoiceDetectedFromLocalCache"
+            ),
+            "subtitleDoesNotAutoEnableTts": (jianying_native_report.get("summary") or {}).get(
+                "subtitleDoesNotAutoEnableTts"
+            ),
+            "ttsFilesAloneDoNotClaimPlayback": (jianying_native_report.get("summary") or {}).get(
+                "ttsFilesAloneDoNotClaimPlayback"
+            ),
+            "ttsGeneratedAndPlaybackVerified": (jianying_native_report.get("summary") or {}).get(
+                "ttsGeneratedAndPlaybackVerified"
+            ),
+            "jianyingExportReadBackVerified": (jianying_native_report.get("summary") or {}).get(
+                "exportReadBackVerified"
+            ),
+            "jianyingVideoOnlyExportTrapBlocked": (jianying_native_report.get("summary") or {}).get(
+                "videoOnlyExportTrapBlocked"
+            ),
+            "claimsFinalTravelFilmFromJianyingNativeSmoke": (jianying_native_report.get("summary") or {}).get(
+                "claimsFinalTravelFilm"
+            ),
             "resolveAllApplyRequested": apply_resolve_all,
             "resolveWriteabilityStatus": resolve_writeability_report.get("status"),
             "resolveLiveWriteStatus": resolve_live_write_report.get("status"),
@@ -856,6 +894,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "renderedWatchdownSmoke": compact_smoke(rendered_watchdown_report),
         "capcutDraftAutomationSmoke": compact_smoke(capcut_draft_report),
         "capcutToolingBootstrapSmoke": compact_smoke(capcut_tooling_report),
+        "jianyingNativeRoundtripSmoke": compact_smoke(jianying_native_report),
         "resolveWriteability": compact_writeability(resolve_writeability_report),
         "resolveLiveWriteSmoke": compact_live_write(resolve_live_write_report),
         "resolveDeliveryStructureSmoke": compact_structure_smoke(resolve_structure_report),
@@ -873,6 +912,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "renderedWatchdownSmokeDir": str(output_dir / "rendered_watchdown_smoke"),
             "capcutDraftAutomationSmokeDir": str(output_dir / "capcut_draft_automation_smoke"),
             "capcutToolingBootstrapSmokeDir": str(output_dir / "capcut_tooling_bootstrap_smoke"),
+            "jianyingNativeRoundtripSmokeDir": str(output_dir / "jianying_native_roundtrip_smoke"),
             "resolveWriteabilityDir": str(resolve_writeability_dir),
             "resolveLiveWriteDir": str(output_dir / "resolve_live_write_smoke"),
             "resolveDeliveryStructureDir": str(output_dir / "resolve_delivery_structure_smoke"),

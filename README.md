@@ -47,7 +47,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Runs a no-material whole-film satisfaction smoke, requiring the good synthetic package to pass opening/chapter/rhythm/audio/transition/reference/director/watchdown closure and the bad package to block on missing reports, open watchdown rows, and metric failures while keeping `claimsWholeFilmSatisfactionFromNoMaterial=false`.
 - Runs a no-material one-shot autonomy smoke, requiring raw intake, source selection, opening/chapter/rhythm, clean title, dense captions, BGM, transition watch/review, whole-film satisfaction, unattended repair, and Resolve preflight evidence before any "first draft reaches V14/DaVinci level" claim; the bad package must block while keeping `claimsOneShotV14FromNoMaterial=false`.
 - Runs a no-material forward-test smoke that validates a temporary installed-shape Skill against good and bad synthetic cross-trip evidence, requiring `goodForwardTestContractPassed=true`, `badForwardTestTrapBlocked=true`, known-good package proof, matched blocked project refusal, unknown mounted-root handling, blocked-project recovery planning, `claimsCrossTripGeneralizationFromNoMaterial=false`, and `claimsFutureTripPerfectionFromNoMaterial=false`.
-- Runs a no-material editor delivery matrix that combines the editor smoke, transition/music/title/viewer/rendered-watchdown/CapCut-draft/tooling-bootstrap smokes, Resolve writeability audit, Resolve live-write dry-run, and optional approved `--apply-resolve-all` proof for live write, V1/V3/A3 structure, and render settings without queueing a render.
+- Runs a no-material editor delivery matrix that combines the editor smoke, transition/music/title/viewer/rendered-watchdown/CapCut-draft/tooling-bootstrap smokes, Jianying native-roundtrip proof traps, Resolve writeability audit, Resolve live-write dry-run, and optional approved `--apply-resolve-all` proof for live write, V1/V3/A3 structure, and render settings without queueing a render.
 - Runs a full no-material editor drill that ties release audit, editor matrix, final-render bundle smoke, whole-film satisfaction smoke, one-shot autonomy smoke, forward-test smoke, focused Jianying/CapCut smoke, and optional DaVinci 4K render-export proof into one report while keeping `toolchainOnlyNoRealFootage=true`.
 - Runs an optional no-material DaVinci live-write smoke test that creates only a new synthetic Resolve project/timeline, then reads it back without rendering or touching real footage.
 - Audits no-material DaVinci render readiness so 4K, high-frame-rate, numeric high-bitrate export defaults can be guarded dry-run and optionally applied/read back in a throwaway Resolve project without queueing or starting a render; the apply path now requires the nested V1/V3/A3 structure prerequisite to have accepted identity and `sourcePathsMatch` proof before render settings are trusted.
@@ -91,9 +91,10 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Audits timeline variety so the final film has movement, lived-in texture, destination payoff, and ending aftertaste instead of hiding weak shot choice behind transitions.
 - Audits the unattended first-draft chain before Resolve apply, connecting raw intake, first-assembly source order, story, BGM, BGM musicality, final rendered BGM mix, captions, titles, rhythm, rhythm-recut application, final-source usage, creator-cut application, reference-profile application, reference-transition-profile, chapter-story-spine, shot-flow-continuity, scene-flow-arc, final-cut-smoothness, pacing-watchability, narrative-adjacency, transition-viewer-orientation, transition-scene-settlement, transition-motion-accent, transition-effect-recipe, timeline-variety, effect-motion application, transition reference candidates, transition reference selection, transition action-anchor proof, transition sensory-continuity proof, transition-polish application, Resolve transition materialization/apply paths, bridge-sequence application, final-blueprint lineage, transition cadence, transition microstructure, transition scene-arc/effect-palette/visual-match/preview-quality/audition-quality/storyboard/breathing-room, execution readiness, scene grammar, repair closure, unattended repair queue, and blueprint preflight into one gate.
 - Generates DaVinci Resolve timeline blueprints and safety contracts before writing to Resolve.
+- Builds Jianying-native drafts through pinned `pyJianYingDraft==0.3.0`, including native transitions/effects/filters, viewer SRT, BGM, explicit opt-in Jianying TTS, free-entitlement checks, app-roundtrip proof, and ffprobe export readback.
 - Audits final delivery quality: clean titles, no portrait regressions, BGM-only no-voiceover mode, BGM musicality, final-MP4 BGM mix, dense title-safe subtitles, full-source first-assembly order, final-source usage, creator-cut application, rhythm-recut application, reference-review closure, reference-profile application, reference-transition-profile, chapter-story-spine, shot-flow-continuity, scene-flow-arc, final-cut-smoothness, pacing-watchability, narrative-adjacency, transition-viewer-orientation, transition-scene-settlement, transition-motion-accent, transition-effect-recipe, timeline-variety, effect-motion application, transition reference candidates, transition reference selection, transition-polish application, Resolve transition materialization/apply paths, bridge-sequence application, transition bridge visual evidence, final-blueprint lineage, transition cadence, transition microstructure, transition cutpoint timing, transition action anchors, transition sensory continuity, transition effect palette, transition motif coherence, transition visual match, transition choreography, transition preview quality, transition audition quality, transition watch reel and review contract, transition storyboard, transition breathing-room, transition reference-readiness, transition-sequence-satisfaction, transition pair-continuity/execution readiness, reference scene grammar, route texture, final viewer friction aggregation, first-draft satisfaction aggregation, one-shot autonomy aggregation, export quality, and V14 baseline maturity.
 
-The default finishing path is DaVinci Resolve through the Resolve Python API. GUI automation is treated as a fallback, not the normal route.
+The generic unattended finishing path is DaVinci Resolve through the Resolve Python API. When a user explicitly requests Jianying and the current installation passes the native draft, entitlement, TTS/playback, and export gates, the Skill uses Jianying for its native transitions, effects, and voices while limiting GUI automation to the app-only TTS/export boundary.
 
 ## Why This Exists
 
@@ -143,9 +144,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.196.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.196/travel-video-studio-skill-v0.1.196.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.196.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.197.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.197/travel-video-studio-skill-v0.1.197.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.197.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -210,14 +211,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.196 \
+  --expected-version v0.1.197 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.196 \
+  --expected-version v0.1.197 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -339,7 +340,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.196 \
+  --expected-version v0.1.197 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -496,6 +497,54 @@ A delivery package usually contains:
 - `render_plan.json`
 - final QA reports, including `final_qa_suite_report.json`, `bgm_musicality_contract_audit.json`, `final_bgm_mix_contract_audit.json`, `title_visual_proof_contract_audit.json`, `title_bridge_contract_audit.json`, `title_typography_repair_plan/title_typography_repair_plan.json`, `reference_review_repair_plan/reference_review_repair_plan.json`, `transition_pair_continuity_contract_audit.json`, `transition_execution_readiness_contract_audit.json`, `transition_reference_candidates/transition_reference_candidates.json`, `transition_reference_selection/transition_reference_selection.json`, `transition_source_coverage_contract_audit.json`, `transition_polish_application_contract_audit.json`, `effect_motion_application_contract_audit.json`, `bridge_sequence_application_contract_audit.json`, `transition_bridge_visual_evidence_contract_audit.json`, `source_selection_coverage_contract_audit.json`, `first_assembly_source_order_contract_audit.json`, `large_source_unattended_readiness_contract_audit.json`, `unattended_repair_queue/unattended_repair_queue.json`, `final_blueprint_lineage_contract_audit.json`, `transition_cadence_contract_audit.json`, `transition_microstructure_contract_audit.json`, `transition_scene_arc_contract_audit.json`, `transition_effect_palette_contract_audit.json`, `transition_motif_coherence_contract_audit.json`, `transition_visual_match_contract_audit.json`, `transition_motion_direction_contract_audit.json`, `transition_motion_accent_contract_audit.json`, `transition_motion_accent_repair_plan/transition_motion_accent_repair_plan.json`, `transition_flow_repair_plan/transition_flow_repair_plan.json`, `transition_reference_readiness_contract_audit.json`, `transition_sequence_satisfaction_contract_audit.json`, `whole_film_satisfaction_contract_audit.json`, `one_shot_autonomy_contract_audit.json`, `transition_effect_recipe_contract_audit.json`, `rendered_transition_proof_contract_audit.json`, `transition_cutpoint_contract_audit.json`, `transition_action_anchor_contract_audit.json`, `transition_sensory_continuity_contract_audit.json`, `transition_preview_packet/transition_preview_packet.json`, `transition_preview_quality_contract_audit.json`, `transition_audition_packet/transition_audition_packet.json`, `transition_audition_quality_contract_audit.json`, `transition_watch_reel/transition_watch_reel.json`, `transition_watch_reel_review_contract_audit.json`, `transition_audition_visual_proof_contract_audit.json`, `transition_audition_role_integrity_contract_audit.json`, `transition_storyboard_contract_audit.json`, `transition_breathing_room_contract_audit.json`, `scene_flow_arc_contract_audit.json`, `final_cut_smoothness_contract_audit.json`, `transition_continuity_rehearsal_contract_audit.json`, `pacing_watchability_contract_audit.json`, `narrative_adjacency_contract_audit.json`, `transition_viewer_orientation_contract_audit.json`, `transition_scene_settlement_contract_audit.json`, `reference_transition_profile_contract_audit.json`, `chapter_story_spine_contract_audit.json`, `shot_flow_continuity_contract_audit.json`, `final_source_usage_contract_audit.json`, `creator_cut_application_contract_audit.json`, `rhythm_recut_application_contract_audit.json`, `reference_scene_grammar_contract_audit.json`, `reference_profile_application_contract_audit.json`, `first_draft_satisfaction_contract_audit.json`, and `v14_baseline_contract_audit.json`
 
+## Jianying Native Finish
+
+Jianying is no longer only a loose media handoff. The verified local path uses [pyJianYingDraft](https://github.com/GuanYixuan/pyJianYingDraft) `0.3.0` to create a real desktop draft with copied media, native transitions/effects/filters, BGM, and viewer-facing SRT. Start from `examples/jianying-native-edit-spec.example.json`. The desktop app remains the required boundary for its own TTS and final local export on macOS.
+
+```bash
+python3 scripts/prepare_capcut_jianying_tooling_bootstrap.py \
+  --output-dir /tmp/travel-video-studio-jianying-tooling \
+  --overwrite \
+  --json
+python3 -m venv /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv
+/tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python -m pip install \
+  pyCapCut==0.0.3 pyJianYingDraft==0.3.0
+
+/tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python scripts/audit_jianying_resource_entitlements.py \
+  --spec /path/to/edit-spec.json \
+  --require-free-delivery \
+  --json
+/tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python scripts/build_jianying_native_draft.py \
+  --spec /path/to/edit-spec.json \
+  --draft-root "/path/to/com.lveditor.draft" \
+  --draft-name "Trip Film" \
+  --media-mode copy \
+  --json
+```
+
+After the generated draft is opened, saved, played, and exported in Jianying, record and enforce the proof:
+
+```bash
+python3 scripts/record_jianying_gui_proof.py \
+  --project-dir "/path/to/com.lveditor.draft/Trip Film" \
+  --record-tts \
+  --tts-voice "<audited-free-voice>" \
+  --playback-position "<observed-timecode>" \
+  --json
+python3 scripts/record_jianying_gui_proof.py \
+  --project-dir "/path/to/com.lveditor.draft/Trip Film" \
+  --record-export \
+  --export-path /path/to/jianying-export.mp4 \
+  --json
+python3 scripts/audit_jianying_native_draft.py \
+  --project-dir "/path/to/com.lveditor.draft/Trip Film" \
+  --require-app-roundtrip \
+  --require-export \
+  --json
+```
+
+Add `--require-tts-generated` to the final audit only when the specification sets `tts.enabled=true`. Free-delivery mode rejects VIP native assets and VIP voices before export. Subtitle presence never enables narration by itself: BGM-only projects keep TTS disabled. Run `run_no_material_jianying_native_roundtrip_smoke.py` after any change to this path. Full behavior, machine-portability rules, and current macOS limitations are in `references/capcut-jianying-draft-automation.md`.
+
 ## DaVinci Resolve Path
 
 The skill prefers DaVinci Resolve API control:
@@ -595,12 +644,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.196 \
+  --expected-version v0.1.197 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.196 \
+  --expected-version v0.1.197 \
   --overwrite \
   --apply-resolve-all \
   --json

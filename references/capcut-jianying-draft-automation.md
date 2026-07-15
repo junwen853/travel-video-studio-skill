@@ -21,6 +21,7 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
   - Python package for Jianying draft generation and template editing.
   - The README warns Jianying 6+ `draft_content.json` is usually no longer plaintext JSON; default template loading supports plaintext, with an optional fallback loader for users who legally have one.
   - The README says macOS/Linux support draft generation and template mode, but automatic export is Windows-only and limited by Jianying version.
+  - `0.3.0` is the pinned primary engine for this Skill's native Jianying draft builder.
 - `JianyingDraft.PY`: https://github.com/notinmood/JianyingDraft.PY
   - Python implementation for generating Jianying drafts from media/resource files.
   - Treat as an additional local draft-generation candidate; it is not proof of no-GUI final export on macOS.
@@ -67,13 +68,31 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
   - Draft media inspection/extraction style utility.
   - Useful for handoff/debugging, not a final-render backend.
 
+## Verified macOS Native Roundtrip
+
+The current verified path separates backend work from the unavoidable desktop-app boundary:
+
+1. `audit_jianying_resource_entitlements.py` resolves requested native resources through `pyJianYingDraft==0.3.0` metadata and reads Jianying's local `Cache/ressdk_db/*/rp.db` databases in SQLite read-only mode to classify cached TTS voices.
+2. `build_jianying_native_draft.py` creates a new project with copied media, native transitions/effects/filters, BGM, and viewer SRT. It adds the macOS compatibility files expected by the current desktop app and never mutates source media or an opaque existing project.
+3. The Jianying desktop app opens and saves that project; the app may then replace plaintext timeline data with opaque/encrypted data and generate cover, backup, timeline, and attachment files. Those current, post-build files are required app-roundtrip signals.
+4. If `tts.enabled=true`, the app generates its own speech from the subtitle segments. `record_jianying_gui_proof.py` records proof only after all expected audio files exist and timeline playback has reached an observed timecode.
+5. The app exports locally. Proof is accepted only when ffprobe reads both video and audio streams from the exported file.
+6. `audit_jianying_native_draft.py --require-app-roundtrip --require-export` ties the build, current project, and export readback together. Add `--require-tts-generated` only when the specification explicitly enables TTS.
+
+This was live-verified on macOS with `/Applications/VideoFusion-macOS.app` version `11.0.12922` and `pyJianYingDraft==0.3.0`. It proves a practical backend-generated Jianying draft plus app TTS/export workflow on that installation. It does not prove a stable no-GUI macOS export API, portability of old proof to another machine, human approval of the selected voice/music, or final travel-film taste.
+
+Use `--media-mode copy` for the reliable desktop roundtrip. Keep free-delivery mode on unless the current account's entitlement is known: the builder blocks VIP native assets by default, and the entitlement audit blocks a VIP preferred voice. The `--allow-vip-assets` and `tts.allowVipVoice=true` overrides are explicit paid-account decisions, never automatic fallbacks.
+
+Subtitle presence alone must not create narration. BGM-only work leaves `tts.enabled` false and exports viewer TXT/SRT only. Spoken narration is opt-in and still requires a human listen gate after playback.
+
 ## Skill Policy
 
-- Prefer DaVinci Resolve for fully automated finishing and final export.
-- Treat CapCut/Jianying local draft automation as an experimental non-GUI preparation path, not a proven final-render path.
+- Prefer DaVinci Resolve for generic fully unattended finishing and on machines that have not passed current Jianying roundtrip proof.
+- When the user explicitly requests Jianying and the current app, entitlement, native-draft, TTS/playback, and export gates pass, use Jianying as the native-effects/TTS finishing path while keeping only the app-only boundary in GUI control.
+- Treat local draft generation as verified preparation, but do not call it no-GUI final export on macOS.
 - Treat MCP/HTTP projects as automation surfaces that may create or modify drafts; do not treat them as local macOS export proof until a current exported MP4 is audited.
 - Run `scripts/audit_jianying_capcut_draft_automation.py` before trying local draft automation.
-- On a new machine, run `scripts/prepare_capcut_jianying_tooling_bootstrap.py` before installing community tools. It prepares an isolated npm prefix, Python venv path, throwaway draft root, pinned install commands, and post-install proof commands without running downloads or installs. The v0.1.195 baseline pins the currently verified package entries `capcut-cli@0.13.2`, `pyCapCut==0.0.3`, and `pyJianYingDraft==0.3.0`; refresh these pins from the primary package registries in a later release instead of silently using an unknown version.
+- On a new machine, run `scripts/prepare_capcut_jianying_tooling_bootstrap.py` before installing community tools. It prepares an isolated npm prefix, Python venv path, throwaway draft root, pinned install commands, and post-install proof commands without running downloads or installs. The v0.1.197 release pins the verified package entries `capcut-cli@0.13.2`, `pyCapCut==0.0.3`, and `pyJianYingDraft==0.3.0`; refresh these pins from the primary package registries in a later release instead of silently using an unknown version.
 - Keep `--include-common-draft-roots` opt-in. The default bootstrap must not scan or modify real user drafts, and `realDraftModificationAllowed` must stay false.
 - Only consider local draft automation ready when a compatible tool is available and either a draft root exists for new draft creation or at least one plaintext draft timeline is readable.
 - Require `toolCandidateCount`, `cloudRenderCandidateCount`, `cloudRenderVerified=false`, `cutcliCloudRenderVerified=false`, `claimsCutcliCloudRender=false`, `macosNoGuiFinalExportStillUnverified=true`, `requiresSeparateCloudRenderExperiment=true`, and `claimsFinalCapcutBackendAutomation=false` when judging whether GitHub/community tools changed the CapCut/Jianying path.
@@ -81,5 +100,6 @@ Use this reference when the user asks whether Jianying/CapCut can be automated w
 - Use `--require-plaintext-template` before modifying or learning from an existing draft/template; opaque Jianying 6+ draft files are not acceptable template evidence.
 - Run `scripts/run_no_material_capcut_draft_automation_smoke.py` after changing draft automation logic; it must prove `goodPlaintextDraftExperimentReady=true`, `opaqueDraftTrapBlocked=true`, `encryptedDraftDetectedNotModified=true`, `directDraftExportStillUnverified=true`, and `claimsFinalCapcutDraftAutomation=false`.
 - Run `scripts/run_no_material_capcut_tooling_bootstrap_smoke.py` after changing install/probe/bootstrap behavior; it must prove `toolingBootstrapReady=true`, `safeThrowawayExperimentReady=true`, `missingToolTrapBlocked=true`, `temporaryInstallPlanPrepared=true`, `postInstallProofCommandsPrepared=true`, `downloadOrInstallRan=false`, `realDraftModificationAllowed=false`, and `requiresDaVinciDefaultFinish=true`.
+- Run `scripts/run_no_material_jianying_native_roundtrip_smoke.py` after changing native draft, entitlement, TTS, or export proof behavior; it must prove free assets pass, VIP assets block, cached free voices are distinguishable, subtitles do not auto-enable TTS, TTS files alone do not prove playback, generated TTS plus playback can be recorded, video-only export is rejected, and synthetic evidence does not claim a final travel film.
 - Never blindly modify encrypted/opaque Jianying drafts. Detect and report them.
 - Never claim Jianying/CapCut in-app TTS or final export from draft JSON evidence alone. A final claim still needs real app/export proof and normal video QA.

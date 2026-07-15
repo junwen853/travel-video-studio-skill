@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.196.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.196/travel-video-studio-skill-v0.1.196.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.196.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.197.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.197/travel-video-studio-skill-v0.1.197.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.197.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -91,24 +91,44 @@ export TRAVEL_VIDEO_REFERENCE="/path/to/reference-travel-film.mp4"
 
 `VIDEO_CLAW_STUDIO_DIR` lets helper scripts find your default VideoClaw Studio app or project root. `TRAVEL_VIDEO_REFERENCE` is only used when you explicitly run reference analysis.
 
+## Optional Jianying Native Runtime
+
+The core Skill installs without third-party Python packages. When a task explicitly needs Jianying-native transitions, effects, filters, or Jianying TTS/export, prepare the pinned runtime in an isolated directory:
+
+```bash
+python3 ~/.codex/skills/travel-video-studio/scripts/prepare_capcut_jianying_tooling_bootstrap.py \
+  --output-dir /tmp/travel-video-studio-jianying-tooling \
+  --overwrite \
+  --json
+python3 -m venv /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv
+/tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python -m pip install \
+  pyCapCut==0.0.3 pyJianYingDraft==0.3.0
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_jianying_native_roundtrip_smoke.py \
+  --output-dir /tmp/travel-video-studio-jianying-native-roundtrip \
+  --overwrite \
+  --json
+```
+
+The native builder is portable, but app paths, draft roots, cached free voices, and paid entitlements are machine-specific. Each machine must rerun `audit_jianying_capcut_state.py` and `audit_jianying_resource_entitlements.py`; never copy a prior machine's TTS/export proof. Use `build_jianying_native_draft.py` to create the project, `record_jianying_gui_proof.py` after real app TTS/export actions, and `audit_jianying_native_draft.py` for strict readback. Subtitle files remain viewer-facing and do not enable narration unless the edit specification explicitly sets `tts.enabled=true`.
+
 ## Verify
 
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.196 \
+  --expected-version v0.1.197 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.196 \
+  --expected-version v0.1.197 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.196 \
+  --expected-version v0.1.197 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -185,6 +205,10 @@ python3 ~/.codex/skills/travel-video-studio/scripts/prepare_capcut_jianying_tool
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_capcut_tooling_bootstrap_smoke.py \
   --output-dir /tmp/travel-video-studio-capcut-tooling-smoke \
+  --overwrite \
+  --json
+python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_jianying_native_roundtrip_smoke.py \
+  --output-dir /tmp/travel-video-studio-jianying-native-roundtrip \
   --overwrite \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_jianying_gui_tts_export_smoke.py \

@@ -1,0 +1,106 @@
+{
+  "draftName": "Trip Film",
+  "canvas": {
+    "width": 3840,
+    "height": 2160,
+    "fps": 59.94
+  },
+  "clips": [
+    {
+      "path": "/absolute/path/to/establishing-shot.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 4.5,
+      "volume": 0.0,
+      "transitionAfter": {
+        "name": "叠化",
+        "durationSeconds": 0.45
+      },
+      "effects": [
+        {
+          "name": "晴天光线"
+        }
+      ],
+      "filters": [
+        {
+          "name": "清透自然",
+          "intensity": 48
+        }
+      ]
+    },
+    {
+      "path": "/absolute/path/to/movement-shot.mp4",
+      "sourceStartSeconds": 1.2,
+      "durationSeconds": 3.8,
+      "volume": 0.0,
+      "transitionAfter": {
+        "name": "顺时针旋转 II",
+        "durationSeconds": 0.32
+      },
+      "effects": [
+        {
+          "name": "动感模糊"
+        }
+      ],
+      "filters": [
+        {
+          "name": "夏日风吟",
+          "intensity": 36
+        }
+      ]
+    },
+    {
+      "path": "/absolute/path/to/landing-shot.mp4",
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 5.0,
+      "volume": 0.0
+    }
+  ],
+  "audio": [
+    {
+      "path": "/absolute/path/to/music.mp3",
+      "timelineStartSeconds": 0.0,
+      "sourceStartSeconds": 0.0,
+      "durationSeconds": 13.3,
+      "volume": 0.28,
+      "fadeInSeconds": 0.8,
+      "fadeOutSeconds": 1.2,
+      "role": "bgm"
+    }
+  ],
+  "timelineEffects": [
+    {
+      "name": "曝光",
+      "timelineStartSeconds": 8.15,
+      "durationSeconds": 0.24
+    }
+  ],
+  "subtitles": {
+    "path": "/absolute/path/to/viewer-subtitles.srt",
+    "style": {
+      "size": 7.5,
+      "bold": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "autoWrapping": true,
+      "maxLineWidth": 0.76,
+      "transformX": 0.0,
+      "transformY": -0.74
+    }
+  },
+  "tts": {
+    "enabled": false,
+    "preferredVoice": null,
+    "freeVoiceFallbacks": [
+      "沉稳男声",
+      "女生",
+      "解说小帅",
+      "男生",
+      "台湾小哥",
+      "广告男声"
+    ],
+    "allowVipVoice": false
+  }
+}

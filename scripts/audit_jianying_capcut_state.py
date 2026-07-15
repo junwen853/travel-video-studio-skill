@@ -26,6 +26,7 @@ KNOWN_APP_NAMES = (
     "Cap Cut.app",
     "Jianying.app",
     "JianyingPro.app",
+    "VideoFusion-macOS.app",
     "剪映.app",
     "剪映专业版.app",
 )
@@ -62,9 +63,14 @@ def search_roots() -> list[Path]:
 def add_candidate(path: Path, candidates: list[Path], seen: set[str]) -> None:
     if not path.exists() or not path.is_dir():
         return
-    real = str(path.resolve())
-    if real not in seen:
-        seen.add(real)
+    resolved = path.resolve()
+    try:
+        stat = resolved.stat()
+        identity = f"{stat.st_dev}:{stat.st_ino}"
+    except OSError:
+        identity = str(resolved)
+    if identity not in seen:
+        seen.add(identity)
         candidates.append(path.resolve())
 
 
@@ -83,7 +89,7 @@ def candidate_app_paths() -> list[Path]:
         result = subprocess.run(
             [
                 "mdfind",
-                "kMDItemKind == 'Application' && (kMDItemFSName == '*剪映*' || kMDItemFSName == '*CapCut*' || kMDItemFSName == '*Jianying*')",
+                "kMDItemKind == 'Application' && (kMDItemFSName == '*剪映*' || kMDItemFSName == '*CapCut*' || kMDItemFSName == '*Jianying*' || kMDItemFSName == 'VideoFusion-macOS.app' || kMDItemCFBundleIdentifier == 'com.lemon.lvpro')",
             ],
             check=False,
             capture_output=True,

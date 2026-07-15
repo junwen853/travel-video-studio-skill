@@ -182,6 +182,92 @@ def build_command_plans(output_dir: Path, sandbox_root: Path, draft_root: Path) 
                 "--json",
             ]
         ),
+        command_text(
+            [
+                "python3",
+                str(script_dir / "run_no_material_jianying_native_roundtrip_smoke.py"),
+                "--output-dir",
+                str(output_dir / "post_install_native_roundtrip_smoke"),
+                "--overwrite",
+                "--json",
+            ]
+        ),
+    ]
+    native_roundtrip_commands = [
+        command_text(
+            [
+                str(python_bin),
+                str(script_dir / "audit_jianying_resource_entitlements.py"),
+                "--spec",
+                "<edit-spec.json>",
+                "--require-free-delivery",
+                "--json",
+            ]
+        ),
+        command_text(
+            [
+                str(python_bin),
+                str(script_dir / "build_jianying_native_draft.py"),
+                "--spec",
+                "<edit-spec.json>",
+                "--draft-root",
+                str(draft_root),
+                "--draft-name",
+                "<throwaway-draft-name>",
+                "--media-mode",
+                "copy",
+                "--json",
+            ]
+        ),
+        command_text(
+            [
+                "python3",
+                str(script_dir / "record_jianying_gui_proof.py"),
+                "--project-dir",
+                str(draft_root / "<throwaway-draft-name>"),
+                "--record-tts",
+                "--tts-voice",
+                "<free-voice-name>",
+                "--playback-position",
+                "<observed-timecode>",
+                "--json",
+            ]
+        ),
+        command_text(
+            [
+                "python3",
+                str(script_dir / "record_jianying_gui_proof.py"),
+                "--project-dir",
+                str(draft_root / "<throwaway-draft-name>"),
+                "--record-export",
+                "--export-path",
+                "<jianying-export.mp4>",
+                "--json",
+            ]
+        ),
+        command_text(
+            [
+                "python3",
+                str(script_dir / "audit_jianying_native_draft.py"),
+                "--project-dir",
+                str(draft_root / "<throwaway-draft-name>"),
+                "--require-app-roundtrip",
+                "--require-export",
+                "--json",
+            ]
+        ),
+        command_text(
+            [
+                "python3",
+                str(script_dir / "audit_jianying_native_draft.py"),
+                "--project-dir",
+                str(draft_root / "<throwaway-draft-name>"),
+                "--require-app-roundtrip",
+                "--require-tts-generated",
+                "--require-export",
+                "--json",
+            ]
+        ),
     ]
     cloud_proof_commands = [
         "cutcli auth status",
@@ -209,6 +295,7 @@ def build_command_plans(output_dir: Path, sandbox_root: Path, draft_root: Path) 
         "temporaryInstallCommands": install_commands,
         "optionalCutcliInstallReviewCommands": optional_cutcli_commands,
         "postInstallProofCommands": proof_commands,
+        "nativeDraftRoundtripCommands": native_roundtrip_commands,
         "cloudRenderProofCommands": cloud_proof_commands,
         "temporaryEnvironment": {
             "npmPrefix": str(npm_prefix),
@@ -246,6 +333,16 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
         lines.extend([f"- {row['purpose']}", "", "```bash", row["command"], "```"])
     lines.extend(["", "## Post-Install Proof", ""])
     for command in plans["postInstallProofCommands"]:
+        lines.extend(["```bash", command, "```"])
+    lines.extend(
+        [
+            "",
+            "## Native Draft Roundtrip",
+            "",
+            "Run the TTS record command and the audit containing --require-tts-generated only when tts.enabled=true.",
+        ]
+    )
+    for command in plans["nativeDraftRoundtripCommands"]:
         lines.extend(["```bash", command, "```"])
     lines.extend(["", "## Safety", "", "```json", json.dumps(report["safety"], ensure_ascii=False, indent=2), "```"])
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -324,7 +421,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
 
     temporary_install_plan_prepared = len(plans["temporaryInstallCommands"]) >= 4
     proof_commands_prepared = len(plans["postInstallProofCommands"]) >= 3
-    tooling_bootstrap_ready = bool(runtime_ready and temporary_install_plan_prepared and proof_commands_prepared)
+    native_roundtrip_commands_prepared = len(plans["nativeDraftRoundtripCommands"]) >= 6
+    tooling_bootstrap_ready = bool(
+        runtime_ready
+        and temporary_install_plan_prepared
+        and proof_commands_prepared
+        and native_roundtrip_commands_prepared
+    )
     local_draft_ready = bool(draft_summary.get("directDraftAutomationReady"))
     safe_throwaway_ready = bool(tooling_bootstrap_ready and local_tooling_installed and local_draft_ready)
 
@@ -363,10 +466,13 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     )
     add_check(
         "Install and post-install proof commands are complete",
-        "passed" if temporary_install_plan_prepared and proof_commands_prepared else "blocked",
+        "passed"
+        if temporary_install_plan_prepared and proof_commands_prepared and native_roundtrip_commands_prepared
+        else "blocked",
         {
             "temporaryInstallCommandCount": len(plans["temporaryInstallCommands"]),
             "postInstallProofCommandCount": len(plans["postInstallProofCommands"]),
+            "nativeDraftRoundtripCommandCount": len(plans["nativeDraftRoundtripCommands"]),
         },
     )
     add_check(
@@ -402,6 +508,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "safeThrowawayExperimentReady": safe_throwaway_ready,
             "temporaryInstallPlanPrepared": temporary_install_plan_prepared,
             "postInstallProofCommandsPrepared": proof_commands_prepared,
+            "nativeDraftRoundtripCommandsPrepared": native_roundtrip_commands_prepared,
             "downloadOrInstallRan": False,
             "networkCallRan": False,
             "realDraftModificationAllowed": False,
