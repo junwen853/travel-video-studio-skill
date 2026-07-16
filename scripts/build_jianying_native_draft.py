@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.metadata
 import json
+import math
+import os
 import plistlib
 import re
 import shutil
@@ -23,6 +26,13 @@ DEFAULT_NEW_VERSION = "139.0.0"
 SRT_TIMING_RE = re.compile(
     r"(?P<start>\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(?P<end>\d{2}:\d{2}:\d{2}[,.]\d{3})"
 )
+DEFAULT_MUTED_SOURCE_AUDIO_CLASSIFICATIONS = {
+    "action4_pure_scenic",
+    "drone_pure_scenic",
+    "generated_graphic_or_title",
+    "in_car_outward_dashboard_view",
+    "in_car_outward_horgos_arrival",
+}
 
 
 def write_json(path: Path, payload: Any) -> None:
@@ -32,6 +42,14 @@ def write_json(path: Path, payload: Any) -> None:
 
 def load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def as_float(value: Any, default: float | None = None) -> float | None:
@@ -47,13 +65,32 @@ def seconds_text(value: float) -> str:
     return f"{float(value):.6f}s"
 
 
+def resolve_timeline_start(
+    row: dict[str, Any],
+    *,
+    index: int,
+    requested_start: float,
+    sequential_cursor: float,
+    snap_tolerance: float,
+) -> tuple[float, bool, bool]:
+    preserve_timeline_gap = bool(row.get("preserveTimelineGap"))
+    timeline_start_snapped = (
+        index > 1
+        and not preserve_timeline_gap
+        and snap_tolerance > 0
+        and abs(requested_start - sequential_cursor) <= snap_tolerance
+    )
+    target_start = sequential_cursor if timeline_start_snapped else requested_start
+    return target_start, timeline_start_snapped, preserve_timeline_gap
+
+
 def run_ffprobe(path: Path) -> dict[str, Any]:
     command = [
         "ffprobe",
         "-v",
         "error",
         "-show_entries",
-        "format=duration:stream=index,codec_type,codec_name,width,height,avg_frame_rate",
+        "format=duration:stream=index,codec_type,codec_name,width,height,avg_frame_rate,duration",
         "-of",
         "json",
         str(path),
@@ -66,13 +103,38 @@ def run_ffprobe(path: Path) -> dict[str, Any]:
         payload = json.loads(result.stdout) if result.stdout.strip() else {}
     except json.JSONDecodeError:
         payload = {}
-    duration = as_float((payload.get("format") or {}).get("duration"), 0.0) or 0.0
+    format_duration = as_float((payload.get("format") or {}).get("duration"), 0.0) or 0.0
+    streams = payload.get("streams") or []
+    video_streams = [row for row in streams if row.get("codec_type") == "video"]
+    timed_video_streams = [
+        row
+        for row in video_streams
+        if str(row.get("avg_frame_rate") or "0/0") != "0/0" and (as_float(row.get("duration"), 0.0) or 0.0) > 0
+    ]
+    primary_video = max(
+        timed_video_streams or video_streams,
+        key=lambda row: int(row.get("width") or 0) * int(row.get("height") or 0),
+        default=None,
+    )
+    video_duration = as_float((primary_video or {}).get("duration"), 0.0) or 0.0
+    audio_durations = [
+        as_float(row.get("duration"), 0.0) or 0.0
+        for row in streams
+        if row.get("codec_type") == "audio"
+    ]
+    audio_duration = max(audio_durations, default=0.0)
+    duration = video_duration or audio_duration or format_duration
     return {
         "passed": result.returncode == 0 and duration > 0,
         "command": command,
         "returncode": result.returncode,
         "durationSeconds": duration,
-        "streams": payload.get("streams") or [],
+        "formatDurationSeconds": format_duration,
+        "videoDurationSeconds": video_duration,
+        "audioDurationSeconds": audio_duration,
+        "primaryVideoStreamIndex": (primary_video or {}).get("index"),
+        "durationSource": "primary_video_stream" if video_duration else "audio_stream" if audio_duration else "format",
+        "streams": streams,
         "stderr": result.stderr.strip()[:2000],
     }
 
@@ -185,6 +247,20 @@ def parse_srt(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def srt_timestamp_seconds(value: str | None) -> float | None:
+    if not value:
+        return None
+    try:
+        hours, minutes, seconds = value.replace(",", ".").split(":")
+        return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    except (TypeError, ValueError):
+        return None
+
+
+def interval_overlap_seconds(left_start: float, left_end: float, right_start: float, right_end: float) -> float:
+    return max(0.0, min(left_end, right_end) - max(left_start, right_start))
+
+
 def collect_track_names(spec: dict[str, Any]) -> dict[str, list[str]]:
     names: dict[str, list[str]] = {"audio": [], "video": [], "effect": [], "filter": [], "text": []}
 
@@ -201,6 +277,9 @@ def collect_track_names(spec: dict[str, Any]) -> dict[str, list[str]]:
     for row in spec.get("timelineEffects") or []:
         if isinstance(row, dict):
             add("effect", str(row.get("track") or "timeline_effects"))
+    for row in spec.get("textOverlays") or []:
+        if isinstance(row, dict) and str(row.get("text") or "").strip():
+            add("text", str(row.get("track") or "chapter_titles"))
     subtitle = spec.get("subtitles") if isinstance(spec.get("subtitles"), dict) else {}
     if subtitle.get("path"):
         add("text", str(subtitle.get("track") or "viewer_subtitles"))
@@ -239,20 +318,253 @@ def jianying_story_contract(spec: dict[str, Any], clips: list[dict[str, Any]]) -
         if transition.get("motionAccent") is True:
             motion_rows.append(row)
 
-    delivery_mode = str(policy.get("deliveryMode") or "").strip().lower()
-    if delivery_mode == "bgm_only":
-        audible_source_rows = [
-            index
-            for index, clip in enumerate(clips, start=1)
-            if float(as_float(clip.get("volume"), 1.0) or 0.0) > 0.0001
-        ]
-        if audible_source_rows:
-            blockers.append(f"BGM-only policy has audible source clips: {audible_source_rows}")
-        bgm_rows = [
+    audible_clip_rows = [
+        row
+        for row in clip_timeline_rows
+        if float(as_float(row["clip"].get("volume"), 1.0) or 0.0) > 0.0001
+    ]
+    muted_clip_rows = [row for row in clip_timeline_rows if row not in audible_clip_rows]
+    source_audio_violations: list[dict[str, Any]] = []
+    allowed_muted_classifications = {
+        str(value).strip().lower()
+        for value in (
+            policy.get("allowedMutedSourceAudioClassifications")
+            or DEFAULT_MUTED_SOURCE_AUDIO_CLASSIFICATIONS
+        )
+        if str(value).strip()
+    }
+    preserve_source_audio = policy.get("preserveOriginalSourceAudioByDefault") is True
+    require_speech_audio = policy.get("faceToCameraOriginalAudioRequired") is True
+    if preserve_source_audio or require_speech_audio:
+        for row in clip_timeline_rows:
+            clip = row["clip"]
+            classification = str(clip.get("sourceAudioClassification") or "").strip().lower()
+            audible = row in audible_clip_rows
+            speech_evidence = bool(clip.get("sourceSpeechEvidence")) or classification == "authentic_source_speech"
+            if speech_evidence and not audible:
+                source_audio_violations.append(
+                    {
+                        "clipIndex": int(row["index"]) + 1,
+                        "classification": classification,
+                        "reason": "speech_or_face_to_camera_source_audio_was_muted",
+                    }
+                )
+            if preserve_source_audio and not audible and classification not in allowed_muted_classifications:
+                source_audio_violations.append(
+                    {
+                        "clipIndex": int(row["index"]) + 1,
+                        "classification": classification or "missing",
+                        "reason": "muted_without_an_allowed_pure_scenic_or_outward_view_classification",
+                    }
+                )
+        if source_audio_violations:
+            preview = ", ".join(
+                f"{row['clipIndex']}:{row['reason']}" for row in source_audio_violations[:12]
+            )
+            blockers.append(f"Original-source-audio policy violations: {preview}")
+
+    required_muted_prefixes: list[str] = []
+    if policy.get("droneOriginalAudioMuted") is True:
+        required_muted_prefixes.append("drone")
+    if policy.get("pureScenicAction4OriginalAudioMuted") is True:
+        required_muted_prefixes.append("action4_pure_scenic")
+    if policy.get("inCarOutwardOriginalAudioMuted") is True:
+        required_muted_prefixes.append("in_car_outward")
+    incorrectly_audible_muted_classes: list[dict[str, Any]] = []
+    for row in audible_clip_rows:
+        classification = str(row["clip"].get("sourceAudioClassification") or "").strip().lower()
+        if any(classification.startswith(prefix) for prefix in required_muted_prefixes):
+            incorrectly_audible_muted_classes.append(
+                {
+                    "clipIndex": int(row["index"]) + 1,
+                    "classification": classification,
+                }
+            )
+    if incorrectly_audible_muted_classes:
+        preview = ", ".join(
+            f"{row['clipIndex']}:{row['classification']}" for row in incorrectly_audible_muted_classes[:12]
+        )
+        blockers.append(f"Pure-scenic/outward-view source audio must be muted: {preview}")
+
+    bgm_rows = [
+        row
+        for row in (spec.get("audio") or [])
+        if isinstance(row, dict) and str(row.get("role") or "bgm").strip().lower() == "bgm"
+    ]
+    high_volume_source_overlaps: list[dict[str, Any]] = []
+    forbidden_bgm_overlaps: list[dict[str, Any]] = []
+    low_bed_maximum = float(as_float(policy.get("peopleAndWalkingLowBedMaximumVolume"), 0.06) or 0.06)
+    for audio_index, audio in enumerate(bgm_rows, start=1):
+        start = float(as_float(audio.get("timelineStartSeconds"), 0.0) or 0.0)
+        end = start + float(as_float(audio.get("durationSeconds"), 0.0) or 0.0)
+        volume = float(as_float(audio.get("volume"), 0.35) or 0.0)
+        if end <= start:
+            blockers.append(f"BGM row {audio_index} has an invalid timeline range")
+            continue
+        if not str(audio.get("sceneType") or "").strip():
+            warnings.append(f"BGM row {audio_index} has no sceneType evidence")
+        for clip_row in clip_timeline_rows:
+            overlap = interval_overlap_seconds(start, end, clip_row["start"], clip_row["end"])
+            if overlap <= 0.05:
+                continue
+            if clip_row["clip"].get("bgmForbidden") is True:
+                forbidden_bgm_overlaps.append(
+                    {
+                        "audioIndex": audio_index,
+                        "clipIndex": int(clip_row["index"]) + 1,
+                        "overlapSeconds": round(overlap, 3),
+                    }
+                )
+            if (
+                policy.get("highVolumeBgmOverAudibleSourceForbidden") is True
+                and clip_row in audible_clip_rows
+                and volume > low_bed_maximum + 0.0001
+            ):
+                high_volume_source_overlaps.append(
+                    {
+                        "audioIndex": audio_index,
+                        "clipIndex": int(clip_row["index"]) + 1,
+                        "volume": volume,
+                        "overlapSeconds": round(overlap, 3),
+                    }
+                )
+    if forbidden_bgm_overlaps:
+        blockers.append(
+            "BGM overlaps explicitly music-forbidden picture windows: "
+            + ", ".join(
+                f"A{row['audioIndex']}/V{row['clipIndex']}" for row in forbidden_bgm_overlaps[:12]
+            )
+        )
+    if high_volume_source_overlaps:
+        blockers.append(
+            "High-volume BGM overlaps audible original source audio: "
+            + ", ".join(
+                f"A{row['audioIndex']}/V{row['clipIndex']}" for row in high_volume_source_overlaps[:12]
+            )
+        )
+
+    tts = spec.get("tts") if isinstance(spec.get("tts"), dict) else {}
+    tts_source_audio_overlaps: list[dict[str, Any]] = []
+    prepared_tts_manifest_valid = False
+    prepared_tts_audio_row_count = 0
+    prepared_tts_expected_segment_count = 0
+    prepared_tts_mode = bool(
+        tts.get("enabled") is True
+        and (
+            str(tts.get("generationMode") or "").strip().lower() == "prepared_audio"
+            or str(tts.get("generatedAudioManifest") or "").strip()
+        )
+    )
+    subtitle_captions: list[dict[str, Any]] = []
+    subtitle_path: Path | None = None
+    if tts.get("enabled") is True and tts.get("narrationScheduledOnlyOnMutedPictureWindows") is True:
+        subtitles = spec.get("subtitles") if isinstance(spec.get("subtitles"), dict) else {}
+        subtitle_path_text = str(subtitles.get("path") or "").strip()
+        subtitle_path = Path(subtitle_path_text).expanduser().resolve() if subtitle_path_text else None
+        if not subtitle_path or not subtitle_path.is_file():
+            blockers.append("TTS muted-picture scheduling requires a readable subtitles.path")
+        else:
+            subtitle_captions = parse_srt(subtitle_path)
+            for caption in subtitle_captions:
+                caption_start = srt_timestamp_seconds(caption.get("start"))
+                caption_end = srt_timestamp_seconds(caption.get("end"))
+                if caption_start is None or caption_end is None or caption_end <= caption_start:
+                    blockers.append(f"TTS caption {caption.get('index')} has invalid timing")
+                    continue
+                for clip_row in audible_clip_rows:
+                    overlap = interval_overlap_seconds(
+                        caption_start,
+                        caption_end,
+                        clip_row["start"],
+                        clip_row["end"],
+                    )
+                    if overlap > 0.05:
+                        tts_source_audio_overlaps.append(
+                            {
+                                "captionIndex": caption.get("index"),
+                                "clipIndex": int(clip_row["index"]) + 1,
+                                "overlapSeconds": round(overlap, 3),
+                            }
+                        )
+    if tts_source_audio_overlaps:
+        blockers.append(
+            "Jianying TTS captions overlap audible original source audio: "
+            + ", ".join(
+                f"S{row['captionIndex']}/V{row['clipIndex']}" for row in tts_source_audio_overlaps[:12]
+            )
+        )
+
+    if prepared_tts_mode:
+        manifest_text = str(tts.get("generatedAudioManifest") or "").strip()
+        manifest_path = Path(manifest_text).expanduser().resolve() if manifest_text else None
+        prepared_tts_audio_rows = [
             row
             for row in (spec.get("audio") or [])
-            if isinstance(row, dict) and str(row.get("role") or "bgm").strip().lower() == "bgm"
+            if isinstance(row, dict) and str(row.get("role") or "").strip().lower() == "tts"
         ]
+        prepared_tts_audio_row_count = len(prepared_tts_audio_rows)
+        prepared_tts_expected_segment_count = len(subtitle_captions)
+        if not manifest_path or not manifest_path.is_file():
+            blockers.append("Prepared Jianying TTS requires a readable generatedAudioManifest")
+        else:
+            try:
+                manifest = load_json(manifest_path)
+            except Exception as exc:  # noqa: BLE001
+                manifest = None
+                blockers.append(f"Prepared Jianying TTS manifest is invalid JSON: {exc}")
+            if isinstance(manifest, dict):
+                manifest_rows = [
+                    row
+                    for row in (manifest.get("audioRows") or [])
+                    if isinstance(row, dict)
+                ]
+                expected_voice_id = str(tts.get("speakerId") or "").strip()
+                expected_voice_name = str(tts.get("preferredVoice") or "").strip()
+                if manifest.get("status") != "passed":
+                    blockers.append("Prepared Jianying TTS manifest status is not passed")
+                if expected_voice_id and str(manifest.get("speakerId") or "") != expected_voice_id:
+                    blockers.append("Prepared Jianying TTS manifest does not use the required speakerId")
+                if expected_voice_name and str(manifest.get("speakerName") or "") != expected_voice_name:
+                    blockers.append("Prepared Jianying TTS manifest does not use the required preferredVoice")
+                if subtitle_path and manifest.get("sourceSrtSha256") != sha256_file(subtitle_path):
+                    blockers.append("Prepared Jianying TTS manifest was generated from a stale SRT")
+                if len(manifest_rows) != prepared_tts_expected_segment_count:
+                    blockers.append(
+                        "Prepared Jianying TTS manifest/audio row count does not match the subtitle count"
+                    )
+                if prepared_tts_audio_row_count != prepared_tts_expected_segment_count:
+                    blockers.append(
+                        "Prepared Jianying TTS rows embedded in spec.audio do not match the subtitle count"
+                    )
+                manifest_paths = {
+                    str(Path(str(row.get("path") or "")).expanduser().resolve())
+                    for row in manifest_rows
+                    if str(row.get("path") or "").strip()
+                }
+                spec_paths = {
+                    str(Path(str(row.get("path") or "")).expanduser().resolve())
+                    for row in prepared_tts_audio_rows
+                    if str(row.get("path") or "").strip()
+                }
+                missing_audio = [path for path in manifest_paths if not Path(path).is_file()]
+                if missing_audio:
+                    blockers.append(
+                        f"Prepared Jianying TTS has {len(missing_audio)} missing audio files"
+                    )
+                if manifest_paths != spec_paths:
+                    blockers.append(
+                        "Prepared Jianying TTS manifest paths do not match the TTS rows in spec.audio"
+                    )
+                prepared_tts_manifest_valid = not any(
+                    text.startswith("Prepared Jianying TTS")
+                    for text in blockers
+                )
+
+    delivery_mode = str(policy.get("deliveryMode") or "").strip().lower()
+    if delivery_mode == "bgm_only":
+        audible_source_rows = [int(row["index"]) + 1 for row in audible_clip_rows]
+        if audible_source_rows:
+            blockers.append(f"BGM-only policy has audible source clips: {audible_source_rows}")
         if not bgm_rows:
             blockers.append("BGM-only policy requires at least one BGM audio row")
         else:
@@ -382,6 +694,18 @@ def jianying_story_contract(spec: dict[str, Any], clips: list[dict[str, Any]]) -
             "homewardTaskChainRequired": profile == "homeward_flight_pov",
             "humanBgmListenRequired": policy.get("humanBgmListenRequired") is True,
             "fullExportWatchdownRequired": policy.get("fullExportWatchdownRequired") is True,
+            "audibleOriginalSourceClipCount": len(audible_clip_rows),
+            "mutedOriginalSourceClipCount": len(muted_clip_rows),
+            "sourceAudioPolicyViolationCount": len(source_audio_violations),
+            "incorrectlyAudibleMutedClassCount": len(incorrectly_audible_muted_classes),
+            "highVolumeBgmSourceOverlapCount": len(high_volume_source_overlaps),
+            "forbiddenBgmOverlapCount": len(forbidden_bgm_overlaps),
+            "ttsSourceAudioOverlapCount": len(tts_source_audio_overlaps),
+            "preparedTtsMode": prepared_tts_mode,
+            "preparedTtsManifestValid": prepared_tts_manifest_valid,
+            "preparedTtsExpectedSegmentCount": prepared_tts_expected_segment_count,
+            "preparedTtsAudioRowCount": prepared_tts_audio_row_count,
+            "lowBedMaximumVolume": low_bed_maximum,
         },
         "blockers": blockers,
         "warnings": warnings,
@@ -409,6 +733,26 @@ def resolve_media(
     return target
 
 
+def external_reference_authorization_roots(paths: list[Path]) -> list[str]:
+    """Return the narrowest common user-selectable root for each external volume."""
+    by_volume: dict[str, list[str]] = {}
+    for path in paths:
+        resolved = path.expanduser().resolve()
+        parts = resolved.parts
+        if len(parts) < 4 or parts[1] != "Volumes":
+            continue
+        volume_root = str(Path("/Volumes") / parts[2])
+        by_volume.setdefault(volume_root, []).append(str(resolved))
+
+    roots: list[str] = []
+    for source_paths in by_volume.values():
+        common = Path(os.path.commonpath(source_paths))
+        if common.is_file():
+            common = common.parent
+        roots.append(str(common))
+    return sorted(set(roots))
+
+
 def add_video_clip(
     draft: Any,
     script: Any,
@@ -417,19 +761,25 @@ def add_video_clip(
     target_start: float,
     resolved_path: Path,
     *,
+    probe: dict[str, Any] | None = None,
     allow_vip_assets: bool,
     native_asset_audit: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    probe = run_ffprobe(resolved_path)
+    probe = probe or run_ffprobe(resolved_path)
     if not probe.get("passed"):
         raise ValueError(f"ffprobe rejected video {resolved_path}: {probe.get('stderr') or probe.get('error')}")
     source_start = as_float(row.get("sourceStartSeconds"), 0.0) or 0.0
-    available = max(0.0, float(probe["durationSeconds"]) - source_start)
-    duration = as_float(row.get("durationSeconds"), available) or 0.0
+    source_duration = float(probe.get("videoDurationSeconds") or probe["durationSeconds"])
+    available = max(0.0, source_duration - source_start)
+    requested_duration = as_float(row.get("durationSeconds"), available) or 0.0
+    duration = requested_duration
     if duration <= 0 or duration > available + 0.05:
         raise ValueError(
             f"clip {index} duration {duration:.3f}s is outside available source range {available:.3f}s"
         )
+    duration_clamped = duration > available
+    if duration_clamped:
+        duration = max(0.0, available - 0.001)
     volume = as_float(row.get("volume"), 1.0)
     segment = draft.VideoSegment(
         str(resolved_path),
@@ -511,6 +861,23 @@ def add_video_clip(
         )
         filters.append({"name": name, "intensity": intensity})
 
+    adjustments: dict[str, float] = {}
+    adjustment_spec = row.get("adjustments") if isinstance(row.get("adjustments"), dict) else {}
+    adjustment_properties = {
+        "saturation": draft.KeyframeProperty.saturation,
+        "contrast": draft.KeyframeProperty.contrast,
+        "brightness": draft.KeyframeProperty.brightness,
+    }
+    for adjustment_name, keyframe_property in adjustment_properties.items():
+        value = as_float(adjustment_spec.get(adjustment_name))
+        if value is None:
+            continue
+        value = max(-1.0, min(1.0, float(value)))
+        segment.add_keyframe(keyframe_property, "0s", value)
+        if duration > 0.01:
+            segment.add_keyframe(keyframe_property, seconds_text(max(0.001, duration - 0.001)), value)
+        adjustments[adjustment_name] = value
+
     animations: list[dict[str, Any]] = []
     animation_types = {
         "intro": draft.IntroType,
@@ -546,12 +913,15 @@ def add_video_clip(
         "track": str(row.get("track") or "main_video"),
         "timelineStartSeconds": target_start,
         "sourceStartSeconds": source_start,
+        "requestedDurationSeconds": requested_duration,
         "durationSeconds": duration,
+        "durationClampedToPrimaryVideo": duration_clamped,
         "timelineEndSeconds": target_start + duration,
         "probe": probe,
         "transitions": transitions,
         "effects": effects,
         "filters": filters,
+        "adjustments": adjustments,
         "animations": animations,
         "editorialIntent": {
             "phase": row.get("phase"),
@@ -651,14 +1021,199 @@ def material_reference_audit(content: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_tts_job(spec: dict[str, Any], project_dir: Path, subtitle_path: Path | None) -> dict[str, Any]:
+def add_text_overlay(
+    draft: Any,
+    script: Any,
+    row: dict[str, Any],
+    index: int,
+    *,
+    allow_vip_assets: bool,
+    native_asset_audit: list[dict[str, Any]],
+) -> dict[str, Any]:
+    text = str(row.get("text") or "").strip()
+    if not text:
+        raise ValueError(f"text overlay {index} has no text")
+    start = float(as_float(row.get("timelineStartSeconds"), 0.0) or 0.0)
+    duration = float(as_float(row.get("durationSeconds"), 0.0) or 0.0)
+    if start < 0 or duration <= 0:
+        raise ValueError(f"text overlay {index} has an invalid timeline range")
+
+    style = row.get("style") if isinstance(row.get("style"), dict) else {}
+    text_style = draft.TextStyle(
+        size=float(as_float(style.get("size"), 8.0) or 8.0),
+        bold=bool(style.get("bold", False)),
+        italic=bool(style.get("italic", False)),
+        underline=bool(style.get("underline", False)),
+        color=tuple(style.get("color") or [1.0, 1.0, 1.0]),
+        alpha=float(as_float(style.get("alpha"), 1.0) or 1.0),
+        align=int(as_float(style.get("align"), 1) if as_float(style.get("align"), 1) is not None else 1),
+        vertical=bool(style.get("vertical", False)),
+        letter_spacing=int(as_float(style.get("letterSpacing"), 0) or 0),
+        line_spacing=int(as_float(style.get("lineSpacing"), 0) or 0),
+        auto_wrapping=bool(style.get("autoWrapping", True)),
+        max_line_width=float(as_float(style.get("maxLineWidth"), 0.82) or 0.82),
+    )
+    clip_settings = draft.ClipSettings(
+        alpha=float(as_float(style.get("clipAlpha"), 1.0) or 1.0),
+        rotation=float(as_float(style.get("rotation"), 0.0) or 0.0),
+        scale_x=float(as_float(style.get("scaleX"), 1.0) or 1.0),
+        scale_y=float(as_float(style.get("scaleY"), 1.0) or 1.0),
+        transform_x=float(as_float(style.get("transformX"), 0.0) or 0.0),
+        transform_y=float(as_float(style.get("transformY"), 0.0) or 0.0),
+    )
+    font_name = str(style.get("font") or "").strip()
+    font = (
+        native_asset(
+            draft.FontType,
+            font_name,
+            "font",
+            allow_vip_assets=allow_vip_assets,
+            audit_rows=native_asset_audit,
+        )
+        if font_name
+        else None
+    )
+    border_spec = style.get("border") if isinstance(style.get("border"), dict) else None
+    border = (
+        draft.TextBorder(
+            alpha=float(as_float(border_spec.get("alpha"), 0.88) or 0.88),
+            color=tuple(border_spec.get("color") or [0.02, 0.025, 0.025]),
+            width=float(as_float(border_spec.get("width"), 22.0) or 22.0),
+        )
+        if border_spec
+        else None
+    )
+    shadow_spec = style.get("shadow") if isinstance(style.get("shadow"), dict) else None
+    shadow = (
+        draft.TextShadow(
+            alpha=float(as_float(shadow_spec.get("alpha"), 0.70) or 0.70),
+            color=tuple(shadow_spec.get("color") or [0.0, 0.0, 0.0]),
+            diffuse=float(as_float(shadow_spec.get("diffuse"), 13.0) or 13.0),
+            distance=float(as_float(shadow_spec.get("distance"), 4.0) or 4.0),
+            angle=float(as_float(shadow_spec.get("angle"), -45.0) or -45.0),
+        )
+        if shadow_spec
+        else None
+    )
+    background_spec = style.get("background") if isinstance(style.get("background"), dict) else None
+    background = (
+        draft.TextBackground(
+            color=str(background_spec.get("color") or "#000000"),
+            style=int(as_float(background_spec.get("style"), 1) or 1),
+            alpha=float(as_float(background_spec.get("alpha"), 0.0) or 0.0),
+            round_radius=float(as_float(background_spec.get("roundRadius"), 0.0) or 0.0),
+            height=float(as_float(background_spec.get("height"), 0.14) or 0.14),
+            width=float(as_float(background_spec.get("width"), 0.14) or 0.14),
+            horizontal_offset=float(as_float(background_spec.get("horizontalOffset"), 0.5) or 0.5),
+            vertical_offset=float(as_float(background_spec.get("verticalOffset"), 0.5) or 0.5),
+        )
+        if background_spec
+        else None
+    )
+    segment = draft.TextSegment(
+        text,
+        draft.trange(seconds_text(start), seconds_text(duration)),
+        font=font,
+        style=text_style,
+        clip_settings=clip_settings,
+        border=border,
+        shadow=shadow,
+        background=background,
+    )
+
+    animations: list[dict[str, Any]] = []
+    requested_animations = [
+        *[item for item in (row.get("animations") or []) if isinstance(item, dict)],
+    ]
+    intro = row.get("introAnimation") if isinstance(row.get("introAnimation"), dict) else None
+    outro = row.get("outroAnimation") if isinstance(row.get("outroAnimation"), dict) else None
+    if intro:
+        requested_animations.append({"kind": "intro", **intro})
+    if outro:
+        requested_animations.append({"kind": "outro", **outro})
+    animation_types = {"intro": draft.TextIntro, "outro": draft.TextOutro}
+    for animation in requested_animations:
+        kind = str(animation.get("kind") or "").strip().lower()
+        enum_type = animation_types.get(kind)
+        if enum_type is None:
+            raise ValueError(f"Unknown text animation kind: {kind}")
+        name = str(animation.get("name") or "").strip()
+        animation_duration = as_float(animation.get("durationSeconds"))
+        segment.add_animation(
+            native_asset(
+                enum_type,
+                name,
+                f"text {kind} animation",
+                allow_vip_assets=allow_vip_assets,
+                audit_rows=native_asset_audit,
+            ),
+            duration=seconds_text(animation_duration) if animation_duration else None,
+        )
+        animations.append({"kind": kind, "name": name, "durationSeconds": animation_duration})
+
+    track = str(row.get("track") or "chapter_titles")
+    script.add_segment(segment, track)
+    return {
+        "index": index,
+        "text": text,
+        "track": track,
+        "timelineStartSeconds": start,
+        "durationSeconds": duration,
+        "timelineEndSeconds": start + duration,
+        "font": font_name or None,
+        "animations": animations,
+        "role": str(row.get("role") or "viewer_title"),
+    }
+
+
+def build_tts_job(
+    spec: dict[str, Any],
+    project_dir: Path,
+    subtitle_path: Path | None,
+    audio_reports: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     tts_spec = spec.get("tts") if isinstance(spec.get("tts"), dict) else {}
     enabled = bool(tts_spec.get("enabled", False))
     captions = parse_srt(subtitle_path) if enabled and subtitle_path else []
+    manifest_text = str(tts_spec.get("generatedAudioManifest") or "").strip()
+    manifest_path = Path(manifest_text).expanduser().resolve() if manifest_text else None
+    manifest = load_json(manifest_path) if manifest_path and manifest_path.is_file() else None
+    prepared_audio_reports = [
+        row
+        for row in (audio_reports or [])
+        if str(row.get("role") or "").strip().lower() == "tts"
+    ]
+    manifest_audio_rows = (
+        [row for row in (manifest.get("audioRows") or []) if isinstance(row, dict)]
+        if isinstance(manifest, dict)
+        else []
+    )
+    prepared_ready = bool(
+        enabled
+        and manifest_path
+        and isinstance(manifest, dict)
+        and manifest.get("status") == "passed"
+        and len(captions) > 0
+        and len(manifest_audio_rows) == len(captions)
+        and len(prepared_audio_reports) == len(captions)
+        and all((row.get("probe") or {}).get("passed") for row in prepared_audio_reports)
+    )
+    if prepared_ready:
+        status = "prepared_jianying_sami_tts_audio"
+        provider = "jianying_sami"
+    elif enabled and manifest_text:
+        status = "blocked_invalid_prepared_tts_audio"
+        provider = "jianying_sami"
+    elif enabled:
+        status = "pending_jianying_in_app_tts"
+        provider = "jianying_in_app"
+    else:
+        status = "disabled"
+        provider = "jianying_in_app"
     job = {
         "schemaVersion": 1,
-        "status": "pending_jianying_in_app_tts" if enabled else "disabled",
-        "provider": "jianying_in_app",
+        "status": status,
+        "provider": provider,
         "sourceType": "srt" if subtitle_path else None,
         "sourcePath": str(subtitle_path) if subtitle_path else None,
         "voicePolicy": str(tts_spec.get("voicePolicy") or "natural_warm_travel_narration"),
@@ -669,9 +1224,27 @@ def build_tts_job(spec: dict[str, Any], project_dir: Path, subtitle_path: Path |
         "entitlementPolicy": "allow_vip" if tts_spec.get("allowVipVoice") else "free_only",
         "segments": captions,
         "ttsGeneratedInApp": False,
+        "ttsGeneratedByJianyingService": prepared_ready,
+        "preparedAudioManifest": str(manifest_path) if manifest_path else None,
+        "preparedAudioFiles": [
+            str(row.get("source"))
+            for row in prepared_audio_reports
+            if str(row.get("source") or "").strip()
+        ],
+        "preparedAudioCount": len(prepared_audio_reports),
+        "exactVoicePrepared": bool(
+            prepared_ready
+            and isinstance(manifest, dict)
+            and str(manifest.get("speakerId") or "") == str(tts_spec.get("speakerId") or "")
+            and str(manifest.get("speakerName") or "") == str(tts_spec.get("preferredVoice") or "")
+        ),
         "ttsAudioAuditioned": False,
         "requiresGuiReadback": enabled,
-        "forbiddenClaimUntilProof": "Jianying TTS generated",
+        "forbiddenClaimUntilProof": (
+            "Prepared Jianying TTS timeline playback approved"
+            if prepared_ready
+            else "Jianying TTS generated"
+        ),
     }
     write_json(project_dir / "codex_jianying_tts_job.json", job)
     return job
@@ -712,7 +1285,7 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
     canvas = spec.get("canvas") if isinstance(spec.get("canvas"), dict) else {}
     width = int(as_float(canvas.get("width"), 3840) or 3840)
     height = int(as_float(canvas.get("height"), 2160) or 2160)
-    fps = int(as_float(canvas.get("fps"), 60) or 60)
+    fps = max(1, int(round(float(as_float(canvas.get("fps"), 60) or 60))))
     clips = [row for row in (spec.get("clips") or []) if isinstance(row, dict)]
     if not clips:
         raise ValueError("At least one video clip is required")
@@ -742,7 +1315,9 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
 
     clip_reports: list[dict[str, Any]] = []
     native_asset_audit: list[dict[str, Any]] = []
+    probe_cache: dict[str, dict[str, Any]] = {}
     sequential_cursor = 0.0
+    snap_tolerance = float(as_float((spec.get("editorialPolicy") or {}).get("sequentialSnapToleranceSeconds"), 0.25) or 0.0)
     for index, row in enumerate(clips, start=1):
         original = source_path(row)
         resolved = resolve_media(
@@ -752,7 +1327,17 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
             prefix=f"video_{index:04d}",
             copied=copied,
         )
-        target_start = as_float(row.get("timelineStartSeconds"), sequential_cursor) or 0.0
+        requested_target_start = as_float(row.get("timelineStartSeconds"), sequential_cursor) or 0.0
+        target_start, timeline_start_snapped, preserve_timeline_gap = resolve_timeline_start(
+            row,
+            index=index,
+            requested_start=requested_target_start,
+            sequential_cursor=sequential_cursor,
+            snap_tolerance=snap_tolerance,
+        )
+        probe_key = str(resolved)
+        if probe_key not in probe_cache:
+            probe_cache[probe_key] = run_ffprobe(resolved)
         report = add_video_clip(
             draft,
             script,
@@ -760,9 +1345,13 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
             index,
             target_start,
             resolved,
+            probe=probe_cache[probe_key],
             allow_vip_assets=args.allow_vip_assets,
             native_asset_audit=native_asset_audit,
         )
+        report["requestedTimelineStartSeconds"] = requested_target_start
+        report["timelineStartSnappedToPreviousEnd"] = timeline_start_snapped
+        report["timelineGapPreservedByRequest"] = preserve_timeline_gap
         clip_reports.append(report)
         sequential_cursor = max(sequential_cursor, float(report["timelineEndSeconds"]))
 
@@ -778,20 +1367,42 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
             prefix=f"audio_{index:04d}",
             copied=copied,
         )
-        probe = run_ffprobe(resolved)
+        probe_key = str(resolved)
+        if probe_key not in probe_cache:
+            probe_cache[probe_key] = run_ffprobe(resolved)
+        probe = probe_cache[probe_key]
         if not probe.get("passed"):
             raise ValueError(f"ffprobe rejected audio {resolved}")
         start = as_float(row.get("timelineStartSeconds"), 0.0) or 0.0
         source_start = as_float(row.get("sourceStartSeconds"), 0.0) or 0.0
-        available = max(0.0, float(probe["durationSeconds"]) - source_start)
-        duration = as_float(row.get("durationSeconds"), min(available, sequential_cursor - start)) or available
-        if duration <= 0 or duration > available + 0.05:
+        source_duration = float(probe.get("audioDurationSeconds") or probe["durationSeconds"])
+        safe_source_duration = max(0.0, math.floor(source_duration * 1000.0) / 1000.0 - 0.001)
+        available = max(0.0, safe_source_duration - source_start)
+        speed = float(as_float(row.get("playbackSpeed"), as_float(row.get("speed"), 1.0)) or 1.0)
+        if speed <= 0:
+            raise ValueError(f"audio {index} playback speed must be positive")
+        available_target_duration = available / speed
+        requested_duration = (
+            as_float(
+                row.get("durationSeconds"),
+                min(available_target_duration, max(0.0, sequential_cursor - start)),
+            )
+            or available_target_duration
+        )
+        duration = requested_duration
+        if duration <= 0 or duration > available_target_duration + 0.05:
             raise ValueError(f"audio {index} duration is outside its source range")
+        duration_clamped = duration > available_target_duration
+        if duration_clamped:
+            duration = max(0.0, available_target_duration - 0.001)
+        used_source_duration = duration * speed
         segment = draft.AudioSegment(
             str(resolved),
             draft.trange(seconds_text(start), seconds_text(duration)),
-            source_timerange=draft.trange(seconds_text(source_start), seconds_text(duration)),
+            source_timerange=draft.trange(seconds_text(source_start), seconds_text(used_source_duration)),
+            speed=speed,
             volume=float(as_float(row.get("volume"), 0.35) or 0.35),
+            change_pitch=bool(row.get("changePitch", False)),
         )
         fade_in = as_float(row.get("fadeInSeconds"), 0.0) or 0.0
         fade_out = as_float(row.get("fadeOutSeconds"), 0.0) or 0.0
@@ -805,8 +1416,25 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
                 "source": str(original),
                 "resolvedPath": str(resolved),
                 "track": track,
+                "title": row.get("title"),
+                "provider": row.get("provider"),
+                "sceneType": row.get("sceneType"),
+                "use": row.get("use"),
+                "requestedReference": row.get("requestedReference"),
+                "matchType": row.get("matchType"),
                 "timelineStartSeconds": start,
+                "requestedDurationSeconds": requested_duration,
                 "durationSeconds": duration,
+                "sourceDurationSeconds": used_source_duration,
+                "probedSourceDurationSeconds": source_duration,
+                "safeSourceDurationSeconds": safe_source_duration,
+                "sourceDurationSafetyTrimSeconds": max(0.0, source_duration - safe_source_duration),
+                "durationClampedToPrimaryAudio": duration_clamped,
+                "playbackSpeed": speed,
+                "changePitch": bool(row.get("changePitch", False)),
+                "volume": float(as_float(row.get("volume"), 0.35) or 0.35),
+                "fadeInSeconds": fade_in,
+                "fadeOutSeconds": fade_out,
                 "role": str(row.get("role") or "bgm"),
                 "probe": probe,
             }
@@ -837,6 +1465,21 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
             {"index": index, "name": name, "track": track, "timelineStartSeconds": start, "durationSeconds": duration, "params": params}
         )
 
+    text_overlay_reports: list[dict[str, Any]] = []
+    for index, row in enumerate((spec.get("textOverlays") or []), start=1):
+        if not isinstance(row, dict):
+            continue
+        text_overlay_reports.append(
+            add_text_overlay(
+                draft,
+                script,
+                row,
+                index,
+                allow_vip_assets=args.allow_vip_assets,
+                native_asset_audit=native_asset_audit,
+            )
+        )
+
     subtitle_path: Path | None = None
     subtitle_report: dict[str, Any] | None = None
     subtitle = spec.get("subtitles") if isinstance(spec.get("subtitles"), dict) else {}
@@ -851,27 +1494,101 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
         )
         style = subtitle.get("style") if isinstance(subtitle.get("style"), dict) else {}
         track = str(subtitle.get("track") or "viewer_subtitles")
+        text_style = draft.TextStyle(
+            size=float(as_float(style.get("size"), 7.5) or 7.5),
+            bold=bool(style.get("bold", True)),
+            italic=bool(style.get("italic", False)),
+            underline=bool(style.get("underline", False)),
+            color=tuple(style.get("color") or [1.0, 1.0, 1.0]),
+            alpha=float(as_float(style.get("alpha"), 1.0) or 1.0),
+            align=int(as_float(style.get("align"), 1) or 1),
+            letter_spacing=int(as_float(style.get("letterSpacing"), 0) or 0),
+            line_spacing=int(as_float(style.get("lineSpacing"), 0) or 0),
+            auto_wrapping=bool(style.get("autoWrapping", True)),
+            max_line_width=float(as_float(style.get("maxLineWidth"), 0.76) or 0.76),
+        )
+        subtitle_clip_settings = draft.ClipSettings(
+            transform_x=float(as_float(style.get("transformX"), 0.0) or 0.0),
+            transform_y=float(as_float(style.get("transformY"), -0.74) or -0.74),
+        )
+        font_name = str(style.get("font") or "").strip()
+        border_spec = style.get("border") if isinstance(style.get("border"), dict) else None
+        shadow_spec = style.get("shadow") if isinstance(style.get("shadow"), dict) else None
+        background_spec = style.get("background") if isinstance(style.get("background"), dict) else None
+        style_reference = None
+        if font_name or border_spec or shadow_spec or background_spec:
+            font = (
+                native_asset(
+                    draft.FontType,
+                    font_name,
+                    "font",
+                    allow_vip_assets=args.allow_vip_assets,
+                    audit_rows=native_asset_audit,
+                )
+                if font_name
+                else None
+            )
+            border = (
+                draft.TextBorder(
+                    alpha=float(as_float(border_spec.get("alpha"), 0.86) or 0.86),
+                    color=tuple(border_spec.get("color") or [0.03, 0.04, 0.04]),
+                    width=float(as_float(border_spec.get("width"), 24.0) or 24.0),
+                )
+                if border_spec
+                else None
+            )
+            shadow = (
+                draft.TextShadow(
+                    alpha=float(as_float(shadow_spec.get("alpha"), 0.72) or 0.72),
+                    color=tuple(shadow_spec.get("color") or [0.0, 0.0, 0.0]),
+                    diffuse=float(as_float(shadow_spec.get("diffuse"), 12.0) or 12.0),
+                    distance=float(as_float(shadow_spec.get("distance"), 4.0) or 4.0),
+                    angle=float(as_float(shadow_spec.get("angle"), -45.0) or -45.0),
+                )
+                if shadow_spec
+                else None
+            )
+            background = (
+                draft.TextBackground(
+                    color=str(background_spec.get("color") or "#000000"),
+                    style=int(as_float(background_spec.get("style"), 1) or 1),
+                    alpha=float(as_float(background_spec.get("alpha"), 0.0) or 0.0),
+                    round_radius=float(as_float(background_spec.get("roundRadius"), 0.0) or 0.0),
+                    height=float(as_float(background_spec.get("height"), 0.14) or 0.14),
+                    width=float(as_float(background_spec.get("width"), 0.14) or 0.14),
+                    horizontal_offset=float(as_float(background_spec.get("horizontalOffset"), 0.5) or 0.5),
+                    vertical_offset=float(as_float(background_spec.get("verticalOffset"), 0.5) or 0.5),
+                )
+                if background_spec
+                else None
+            )
+            style_reference = draft.TextSegment(
+                "字幕样式",
+                draft.trange("0s", "1s"),
+                font=font,
+                style=text_style,
+                clip_settings=subtitle_clip_settings,
+                border=border,
+                shadow=shadow,
+                background=background,
+            )
         script.import_srt(
             str(subtitle_path),
             track,
             time_offset=seconds_text(as_float(subtitle.get("timeOffsetSeconds"), 0.0) or 0.0),
-            text_style=draft.TextStyle(
-                size=float(as_float(style.get("size"), 7.5) or 7.5),
-                bold=bool(style.get("bold", True)),
-                color=tuple(style.get("color") or [1.0, 1.0, 1.0]),
-                auto_wrapping=bool(style.get("autoWrapping", True)),
-                max_line_width=float(as_float(style.get("maxLineWidth"), 0.76) or 0.76),
-            ),
-            clip_settings=draft.ClipSettings(
-                transform_x=float(as_float(style.get("transformX"), 0.0) or 0.0),
-                transform_y=float(as_float(style.get("transformY"), -0.74) or -0.74),
-            ),
+            style_reference=style_reference,
+            text_style=text_style,
+            clip_settings=subtitle_clip_settings,
         )
         subtitle_report = {
             "source": str(original_subtitle),
             "resolvedPath": str(subtitle_path),
             "track": track,
             "captionCount": len(parse_srt(subtitle_path)),
+            "font": font_name or None,
+            "hasBorder": border_spec is not None,
+            "hasShadow": shadow_spec is not None,
+            "hasBackground": background_spec is not None,
         }
 
     script.save()
@@ -883,7 +1600,16 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
         new_version=args.new_version,
         material_size=material_size,
     )
-    tts_job = build_tts_job(spec, project_dir, subtitle_path)
+    tts_job = build_tts_job(spec, project_dir, subtitle_path, audio_reports)
+
+    reference_paths = [Path(str(row["resolvedPath"])) for row in [*clip_reports, *audio_reports]]
+    if subtitle_report and subtitle_report.get("resolvedPath"):
+        reference_paths.append(Path(str(subtitle_report["resolvedPath"])))
+    reference_authorization_roots = (
+        external_reference_authorization_roots(reference_paths)
+        if args.media_mode == "reference"
+        else []
+    )
 
     content = load_json(project_dir / "draft_info.json")
     ref_audit = material_reference_audit(content)
@@ -905,9 +1631,16 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
         blockers.append(f"Filter count {filter_count} does not match requested {expected_filter_count}")
     warnings: list[str] = []
     if args.media_mode == "reference":
-        warnings.append("Referenced media may require Jianying file-access approval or relinking on macOS")
+        warnings.append(
+            "Referenced media requires one-time Jianying folder authorization on this Mac; "
+            "authorize the reported root folders instead of relinking files one by one"
+        )
     if tts_job["status"] == "pending_jianying_in_app_tts":
         warnings.append("Jianying in-app TTS is prepared but not yet generated or auditioned")
+    elif tts_job["status"] == "prepared_jianying_sami_tts_audio":
+        warnings.append(
+            "Exact Jianying SAMI TTS audio is embedded, but timeline playback and human audition are still required"
+        )
     vip_assets = [row for row in native_asset_audit if row["isVip"]]
     if vip_assets:
         warnings.append(
@@ -927,6 +1660,15 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
         "summary": {
             "videoClipCount": len(clip_reports),
             "audioClipCount": len(audio_reports),
+            "uniqueMediaProbeCount": len(probe_cache),
+            "timelineStartSnapCount": sum(
+                1 for row in clip_reports if row.get("timelineStartSnappedToPreviousEnd") is True
+            ),
+            "intentionalTimelineGapCount": sum(
+                1 for row in clip_reports if row.get("timelineGapPreservedByRequest") is True
+            ),
+            "sequentialSnapToleranceSeconds": snap_tolerance,
+            "nativeTextOverlayCount": len(text_overlay_reports),
             "subtitleCount": int((subtitle_report or {}).get("captionCount") or 0),
             "nativeTransitionCount": transition_count,
             "nativeVideoEffectCount": effect_count,
@@ -935,6 +1677,8 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
             "trackCount": len(content.get("tracks") or []),
             "durationUs": int(content.get("duration") or 0),
             "mediaMode": args.media_mode,
+            "referenceMediaAuthorizationRequiredOnThisMac": bool(reference_authorization_roots),
+            "referenceMediaAuthorizationRootCount": len(reference_authorization_roots),
             "copiedAssetCount": len(copied),
             "copiedAssetBytes": material_size,
             "allMaterialReferencesResolve": ref_audit["allRequiredMaterialReferencesResolve"],
@@ -943,7 +1687,9 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
             "nativeVipAssetCount": len(vip_assets),
             "freeDeliveryPolicyEnforced": not args.allow_vip_assets,
             "ttsStatus": tts_job["status"],
-            "claimsTtsGenerated": False,
+            "claimsTtsGenerated": tts_job["status"] == "prepared_jianying_sami_tts_audio",
+            "claimsTtsGeneratedInApp": False,
+            "claimsExactTtsVoicePrepared": tts_job.get("exactVoicePrepared") is True,
             "claimsFinalExport": False,
             "storyContractStatus": story_contract["status"],
             "motionAccentCount": story_contract["summary"]["motionAccentCount"],
@@ -957,7 +1703,20 @@ def build_draft(args: argparse.Namespace) -> dict[str, Any]:
         "ttsJob": tts_job,
         "editorialPolicy": spec.get("editorialPolicy") if isinstance(spec.get("editorialPolicy"), dict) else {},
         "storyContract": story_contract,
+        "textOverlays": text_overlay_reports,
         "copiedAssets": copied,
+        "referenceMediaAuthorization": {
+            "requiredOnThisMac": bool(reference_authorization_roots),
+            "roots": reference_authorization_roots,
+            "portableAcrossMachines": False,
+            "requiresGuiProof": bool(reference_authorization_roots),
+            "workflow": [
+                "Open the generated draft once and cancel any per-file relink loop.",
+                "Use Jianying Import to select each reported root folder once.",
+                "Close and reopen the draft; the relink dialog must stay absent.",
+                "Sample readable pictures near the opening, middle, and ending before export.",
+            ],
+        },
         "compatibility": compatibility,
         "materialReferenceAudit": ref_audit,
         "blockers": blockers,

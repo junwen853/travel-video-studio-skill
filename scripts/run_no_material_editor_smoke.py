@@ -573,8 +573,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         )
     audience_caption_bad_probe_blocked = str(audience_caption_bad_probe_report.get("status", "")).startswith("blocked")
     audience_caption_bad_probe_has_violation = int(audience_caption_bad_probe_report.get("violationCount") or 0) > 0
+    audience_caption_bad_probe_rules = {
+        str(row.get("rule"))
+        for row in audience_caption_bad_probe_report.get("violations", [])
+        if row.get("rule")
+    }
+    audience_caption_technical_meta_trap_blocked = "editorial_meta_narration" in audience_caption_bad_probe_rules
     if not (audience_caption_bad_probe_blocked and audience_caption_bad_probe_has_violation):
         blockers.append("audience_caption_bad_probe: editor-facing bad-caption fixture was not blocked")
+    if not audience_caption_technical_meta_trap_blocked:
+        blockers.append("audience_caption_bad_probe: technical editing narration was not blocked")
     bgm_hum_trap_blocked = str(bgm_hum_trap_report.get("status", "")).startswith("blocked")
     bgm_hum_trap_summary = bgm_hum_trap_report.get("summary") or {}
     bgm_hum_trap_bad_terms = set(bgm_hum_trap_summary.get("badIdentityTerms") or [])
@@ -690,13 +698,8 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "audienceCaptionBadProbeStatus": audience_caption_bad_probe_report.get("status"),
             "audienceCaptionBadProbeBlocked": audience_caption_bad_probe_blocked,
             "audienceCaptionBadProbeViolationCount": audience_caption_bad_probe_report.get("violationCount"),
-            "audienceCaptionBadProbeRules": sorted(
-                {
-                    str(row.get("rule"))
-                    for row in audience_caption_bad_probe_report.get("violations", [])
-                    if row.get("rule")
-                }
-            ),
+            "audienceCaptionBadProbeRules": sorted(audience_caption_bad_probe_rules),
+            "audienceCaptionTechnicalMetaTrapBlocked": audience_caption_technical_meta_trap_blocked,
             "bgmHumTrapStatus": bgm_hum_trap_report.get("status"),
             "bgmHumTrapBlocked": bgm_hum_trap_blocked,
             "bgmHumTrapRejectedAsHumTone": bgm_hum_trap_rejected_as_hum,

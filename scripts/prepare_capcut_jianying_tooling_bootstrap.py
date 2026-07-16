@@ -20,6 +20,7 @@ import audit_jianying_capcut_draft_automation
 CAPCUT_CLI_VERSION = "0.13.2"
 PYCAPCUT_VERSION = "0.0.3"
 PYJY_VERSION = "0.3.0"
+WEBSOCKETS_VERSION = "15.0.1"
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -128,6 +129,7 @@ def build_command_plans(output_dir: Path, sandbox_root: Path, draft_root: Path) 
                     "install",
                     f"pyCapCut=={PYCAPCUT_VERSION}",
                     f"pyJianYingDraft=={PYJY_VERSION}",
+                    f"websockets=={WEBSOCKETS_VERSION}",
                 ]
             ),
             "networkRequired": True,
@@ -291,6 +293,7 @@ def build_command_plans(output_dir: Path, sandbox_root: Path, draft_root: Path) 
             "capcutCli": CAPCUT_CLI_VERSION,
             "pyCapCut": PYCAPCUT_VERSION,
             "pyJianYingDraft": PYJY_VERSION,
+            "websockets": WEBSOCKETS_VERSION,
         },
         "temporaryInstallCommands": install_commands,
         "optionalCutcliInstallReviewCommands": optional_cutcli_commands,
@@ -375,6 +378,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     cutcli_state = command_state("cutcli")
     pycapcut_state = python_module_state("pycapcut")
     pyjianying_state = python_module_state("pyJianYingDraft")
+    websockets_state = python_module_state("websockets")
 
     python_major = major_version(python_state)
     node_major = major_version(node_state)
@@ -461,6 +465,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "cutcliAvailable": cutcli_state.get("available"),
             "pyCapCutAvailable": pycapcut_state.get("available"),
             "pyJianYingDraftAvailable": pyjianying_state.get("available"),
+            "websocketsAvailable": websockets_state.get("available"),
         },
         "The bootstrap plan is prepared even when optional draft tooling is not installed yet.",
     )
@@ -546,6 +551,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "cutcli": cutcli_state,
             "pyCapCut": pycapcut_state,
             "pyJianYingDraft": pyjianying_state,
+            "websockets": websockets_state,
         },
         "commandPlans": plans,
         "draftAutomationAudit": {

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import shutil
 import sqlite3
@@ -16,6 +17,7 @@ from typing import Any
 import audit_jianying_native_draft
 import audit_jianying_resource_entitlements
 import build_jianying_native_draft
+import generate_jianying_sami_tts
 import record_jianying_gui_proof
 
 
@@ -84,7 +86,7 @@ def make_project(project_dir: Path) -> None:
         {
             "summary": {
                 "nativeTransitionCount": 1,
-                "nativeVideoEffectCount": 1,
+                "nativeVideoEffectCount": 0,
                 "nativeFilterCount": 1,
                 "subtitleCount": 2,
                 "audioClipCount": 1,
@@ -194,6 +196,256 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         and len(explicit_tts_job["segments"]) == 1
     )
 
+    prepared_tts_dir = output_dir / "prepared_sami_tts"
+    prepared_tts_dir.mkdir(parents=True, exist_ok=True)
+    prepared_tts_srt = prepared_tts_dir / "viewer_narration.srt"
+    prepared_tts_srt.write_text(
+        "1\n00:00:00,100 --> 00:00:01,100\n第一句曼波旁白\n\n"
+        "2\n00:00:01,300 --> 00:00:02,300\n第二句曼波旁白\n",
+        encoding="utf-8",
+    )
+    prepared_audio_paths: list[Path] = []
+    for index in (1, 2):
+        path = prepared_tts_dir / f"tts_{index:04d}.ogg"
+        run(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                f"sine=frequency={480 + index * 70}:sample_rate=48000",
+                "-t",
+                "0.72",
+                "-c:a",
+                "libopus",
+                str(path),
+            ]
+        )
+        prepared_audio_paths.append(path)
+    prepared_audio_rows = [
+        {
+            "path": str(path),
+            "timelineStartSeconds": start,
+            "sourceStartSeconds": 0.0,
+            "durationSeconds": 0.70,
+            "playbackSpeed": 1.0,
+            "changePitch": False,
+            "volume": 1.0,
+            "track": "mambo_tts",
+            "role": "tts",
+            "title": f"曼波讲故事 {index:03d}",
+            "provider": "Jianying SAMI TTS",
+            "sceneType": "viewer_narration_on_muted_picture",
+            "voiceName": "曼波讲故事",
+            "voiceId": generate_jianying_sami_tts.DEFAULT_SPEAKER_ID,
+        }
+        for index, (path, start) in enumerate(
+            zip(prepared_audio_paths, (0.1, 1.3)),
+            start=1,
+        )
+    ]
+    prepared_manifest_path = prepared_tts_dir / "jianying_sami_tts_manifest.json"
+    prepared_manifest = {
+        "status": "passed",
+        "speakerId": generate_jianying_sami_tts.DEFAULT_SPEAKER_ID,
+        "speakerName": generate_jianying_sami_tts.DEFAULT_SPEAKER_NAME,
+        "sourceSrtSha256": generate_jianying_sami_tts.sha256_file(prepared_tts_srt),
+        "audioRows": prepared_audio_rows,
+        "segments": [
+            {"index": 1, "status": "prepared", "text": "第一句曼波旁白"},
+            {"index": 2, "status": "prepared", "text": "第二句曼波旁白"},
+        ],
+        "summary": {
+            "requestedSegmentCount": 2,
+            "preparedSegmentCount": 2,
+            "exactVoicePrepared": True,
+            "fallbackVoiceUsed": False,
+        },
+    }
+    write_json(prepared_manifest_path, prepared_manifest)
+    prepared_tts_spec = {
+        "clips": [
+            {
+                "timelineStartSeconds": 0.0,
+                "durationSeconds": 3.0,
+                "volume": 0.0,
+                "sourceAudioClassification": "drone_pure_scenic",
+                "sourceSpeechEvidence": False,
+            }
+        ],
+        "audio": prepared_audio_rows,
+        "subtitles": {"path": str(prepared_tts_srt)},
+        "tts": {
+            "enabled": True,
+            "generationMode": "prepared_audio",
+            "generatedAudioManifest": str(prepared_manifest_path),
+            "preferredVoice": generate_jianying_sami_tts.DEFAULT_SPEAKER_NAME,
+            "speakerId": generate_jianying_sami_tts.DEFAULT_SPEAKER_ID,
+            "narrationScheduledOnlyOnMutedPictureWindows": True,
+        },
+        "editorialPolicy": {
+            "preserveOriginalSourceAudioByDefault": True,
+            "droneOriginalAudioMuted": True,
+        },
+    }
+    prepared_tts_contract = build_jianying_native_draft.jianying_story_contract(
+        prepared_tts_spec,
+        prepared_tts_spec["clips"],
+    )
+    prepared_audio_reports = [
+        {
+            "role": "tts",
+            "source": str(path),
+            "probe": {"passed": True},
+        }
+        for path in prepared_audio_paths
+    ]
+    prepared_tts_job = build_jianying_native_draft.build_tts_job(
+        prepared_tts_spec,
+        prepared_tts_dir,
+        prepared_tts_srt,
+        prepared_audio_reports,
+    )
+
+    stale_manifest_path = prepared_tts_dir / "stale_manifest.json"
+    stale_manifest = copy.deepcopy(prepared_manifest)
+    stale_manifest["sourceSrtSha256"] = "0" * 64
+    write_json(stale_manifest_path, stale_manifest)
+    stale_spec = copy.deepcopy(prepared_tts_spec)
+    stale_spec["tts"]["generatedAudioManifest"] = str(stale_manifest_path)
+    stale_contract = build_jianying_native_draft.jianying_story_contract(
+        stale_spec,
+        stale_spec["clips"],
+    )
+
+    wrong_voice_manifest_path = prepared_tts_dir / "wrong_voice_manifest.json"
+    wrong_voice_manifest = copy.deepcopy(prepared_manifest)
+    wrong_voice_manifest["speakerId"] = "wrong_voice"
+    wrong_voice_manifest["speakerName"] = "错误音色"
+    write_json(wrong_voice_manifest_path, wrong_voice_manifest)
+    wrong_voice_spec = copy.deepcopy(prepared_tts_spec)
+    wrong_voice_spec["tts"]["generatedAudioManifest"] = str(wrong_voice_manifest_path)
+    wrong_voice_contract = build_jianying_native_draft.jianying_story_contract(
+        wrong_voice_spec,
+        wrong_voice_spec["clips"],
+    )
+
+    source_audio_policy_dir = output_dir / "source_audio_policy"
+    source_audio_policy_dir.mkdir(parents=True, exist_ok=True)
+    muted_picture_srt = source_audio_policy_dir / "muted_picture.srt"
+    muted_picture_srt.write_text(
+        "1\n00:00:01,000 --> 00:00:03,000\n清晨的湖面刚刚醒来\n",
+        encoding="utf-8",
+    )
+    audible_picture_srt = source_audio_policy_dir / "audible_picture.srt"
+    audible_picture_srt.write_text(
+        "1\n00:00:06,000 --> 00:00:08,000\n这句旁白不该压住真人原声\n",
+        encoding="utf-8",
+    )
+    good_source_audio_spec = {
+        "clips": [
+            {
+                "timelineStartSeconds": 0.0,
+                "durationSeconds": 5.0,
+                "volume": 0.0,
+                "sourceAudioClassification": "drone_pure_scenic",
+                "sourceSpeechEvidence": False,
+            },
+            {
+                "timelineStartSeconds": 5.0,
+                "durationSeconds": 5.0,
+                "volume": 1.0,
+                "sourceAudioClassification": "authentic_source_speech",
+                "sourceSpeechEvidence": True,
+            },
+        ],
+        "audio": [
+            {
+                "timelineStartSeconds": 0.0,
+                "durationSeconds": 4.5,
+                "volume": 0.16,
+                "role": "bgm",
+                "sceneType": "drone_scenic",
+            },
+            {
+                "timelineStartSeconds": 5.0,
+                "durationSeconds": 4.5,
+                "volume": 0.05,
+                "role": "bgm",
+                "sceneType": "people_walking_low_bed",
+            },
+        ],
+        "subtitles": {"path": str(muted_picture_srt)},
+        "tts": {
+            "enabled": True,
+            "narrationScheduledOnlyOnMutedPictureWindows": True,
+        },
+        "editorialPolicy": {
+            "preserveOriginalSourceAudioByDefault": True,
+            "faceToCameraOriginalAudioRequired": True,
+            "droneOriginalAudioMuted": True,
+            "pureScenicAction4OriginalAudioMuted": True,
+            "inCarOutwardOriginalAudioMuted": True,
+            "highVolumeBgmOverAudibleSourceForbidden": True,
+            "peopleAndWalkingLowBedMaximumVolume": 0.06,
+        },
+    }
+    good_source_audio_contract = build_jianying_native_draft.jianying_story_contract(
+        good_source_audio_spec,
+        good_source_audio_spec["clips"],
+    )
+    muted_speech_spec = copy.deepcopy(good_source_audio_spec)
+    muted_speech_spec["clips"][1]["volume"] = 0.0
+    muted_speech_contract = build_jianying_native_draft.jianying_story_contract(
+        muted_speech_spec,
+        muted_speech_spec["clips"],
+    )
+    audible_drone_spec = copy.deepcopy(good_source_audio_spec)
+    audible_drone_spec["clips"][0]["volume"] = 1.0
+    audible_drone_contract = build_jianying_native_draft.jianying_story_contract(
+        audible_drone_spec,
+        audible_drone_spec["clips"],
+    )
+    high_bgm_overlap_spec = copy.deepcopy(good_source_audio_spec)
+    high_bgm_overlap_spec["audio"][0]["timelineStartSeconds"] = 5.25
+    high_bgm_overlap_contract = build_jianying_native_draft.jianying_story_contract(
+        high_bgm_overlap_spec,
+        high_bgm_overlap_spec["clips"],
+    )
+    tts_overlap_spec = copy.deepcopy(good_source_audio_spec)
+    tts_overlap_spec["subtitles"]["path"] = str(audible_picture_srt)
+    tts_overlap_contract = build_jianying_native_draft.jianying_story_contract(
+        tts_overlap_spec,
+        tts_overlap_spec["clips"],
+    )
+
+    snapped_start, snapped, preserved = build_jianying_native_draft.resolve_timeline_start(
+        {},
+        index=2,
+        requested_start=10.117,
+        sequential_cursor=10.0,
+        snap_tolerance=0.25,
+    )
+    explicit_gap_start, explicit_gap_snapped, explicit_gap_preserved = (
+        build_jianying_native_draft.resolve_timeline_start(
+            {"preserveTimelineGap": True},
+            index=2,
+            requested_start=10.117,
+            sequential_cursor=10.0,
+            snap_tolerance=0.25,
+        )
+    )
+    outside_start, outside_snapped, _ = build_jianying_native_draft.resolve_timeline_start(
+        {},
+        index=2,
+        requested_start=10.30,
+        sequential_cursor=10.0,
+        snap_tolerance=0.25,
+    )
+
     project_dir = output_dir / "draft" / "NativeRoundtripSmoke"
     make_project(project_dir)
     before_proof = audit_jianying_native_draft.build_report(project_dir)
@@ -209,6 +461,62 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         )
     )
     after_tts = audit_jianying_native_draft.build_report(project_dir)
+
+    prepared_project_dir = output_dir / "draft" / "PreparedSamiTtsSmoke"
+    make_project(prepared_project_dir)
+    shutil.rmtree(prepared_project_dir / "textReading")
+    prepared_build_path = prepared_project_dir / "codex_native_draft_build.json"
+    prepared_build = json.loads(prepared_build_path.read_text(encoding="utf-8"))
+    prepared_build["summary"]["audioClipCount"] = 2
+    prepared_build["audio"] = [
+        {
+            "role": "tts",
+            "source": str(path),
+            "track": "mambo_tts",
+            "probe": {"passed": True},
+        }
+        for path in prepared_audio_paths
+    ]
+    write_json(prepared_build_path, prepared_build)
+    prepared_draft_info_path = prepared_project_dir / "draft_info.json"
+    prepared_draft_info = json.loads(prepared_draft_info_path.read_text(encoding="utf-8"))
+    prepared_draft_info["materials"]["audios"] = [
+        {"id": f"prepared-audio-{index}"}
+        for index in (1, 2)
+    ]
+    prepared_draft_info["tracks"].append(
+        {
+            "type": "audio",
+            "name": "mambo_tts",
+            "segments": [
+                {
+                    "id": f"prepared-audio-segment-{index}",
+                    "material_id": f"prepared-audio-{index}",
+                    "extra_material_refs": [],
+                }
+                for index in (1, 2)
+            ],
+        }
+    )
+    write_json(prepared_draft_info_path, prepared_draft_info)
+    write_json(
+        prepared_project_dir / "codex_jianying_tts_job.json",
+        prepared_tts_job,
+    )
+    before_prepared_tts_proof = audit_jianying_native_draft.build_report(prepared_project_dir)
+    record_jianying_gui_proof.record(
+        SimpleNamespace(
+            project_dir=str(prepared_project_dir),
+            app_version="fixture",
+            record_tts=True,
+            tts_voice=generate_jianying_sami_tts.DEFAULT_SPEAKER_NAME,
+            playback_position="00:00:00:15",
+            human_listen_approved=True,
+            record_export=False,
+            export_path=None,
+        )
+    )
+    after_prepared_tts_proof = audit_jianying_native_draft.build_report(prepared_project_dir)
 
     good_export = output_dir / "good_jianying_export.mp4"
     run(
@@ -282,11 +590,107 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     except ValueError:
         bad_export_trap_blocked = True
 
+    reference_project_dir = output_dir / "draft" / "ReferenceMediaProofSmoke"
+    make_project(reference_project_dir)
+    reference_root = output_dir / "external_reference_root"
+    reference_root.mkdir(parents=True, exist_ok=True)
+    reference_build_path = reference_project_dir / "codex_native_draft_build.json"
+    reference_build = json.loads(reference_build_path.read_text(encoding="utf-8"))
+    reference_build["summary"]["mediaMode"] = "reference"
+    reference_build["referenceMediaAuthorization"] = {
+        "requiredOnThisMac": True,
+        "roots": [str(reference_root)],
+        "portableAcrossMachines": False,
+        "requiresGuiProof": True,
+    }
+    write_json(reference_build_path, reference_build)
+    record_jianying_gui_proof.record(
+        SimpleNamespace(
+            project_dir=str(reference_project_dir),
+            app_version="fixture",
+            record_tts=False,
+            tts_voice=None,
+            playback_position=None,
+            record_export=False,
+            export_path=None,
+            record_reference_media=True,
+            reference_media_root=[str(reference_root)],
+            reference_media_sample=["00:00:01:00", "00:00:10:00", "00:00:20:00"],
+            no_relink_dialog_observed=True,
+        )
+    )
+    reference_report = audit_jianying_native_draft.build_report(reference_project_dir)
+    incomplete_reference_proof_trap_blocked = False
+    try:
+        record_jianying_gui_proof.record(
+            SimpleNamespace(
+                project_dir=str(reference_project_dir),
+                app_version="fixture",
+                record_tts=False,
+                tts_voice=None,
+                playback_position=None,
+                record_export=False,
+                export_path=None,
+                record_reference_media=True,
+                reference_media_root=[str(reference_root)],
+                reference_media_sample=["00:00:01:00"],
+                no_relink_dialog_observed=True,
+            )
+        )
+    except ValueError:
+        incomplete_reference_proof_trap_blocked = True
+
     summary = {
         "freeNativeAssetAccepted": bool(free_rows and not free_rows[0]["isVip"]),
         "vipNativeAssetTrapBlocked": vip_trap_blocked,
         "freeTtsVoiceDetectedFromLocalCache": free_voice_detected,
         "subtitleDoesNotAutoEnableTts": subtitle_does_not_auto_enable_tts,
+        "preparedJianyingSamiTtsAccepted": (
+            prepared_tts_contract["status"] == "passed"
+            and prepared_tts_contract["summary"]["preparedTtsManifestValid"] is True
+            and prepared_tts_contract["summary"]["preparedTtsAudioRowCount"] == 2
+            and prepared_tts_job["status"] == "prepared_jianying_sami_tts_audio"
+            and prepared_tts_job["exactVoicePrepared"] is True
+        ),
+        "preparedTtsStaleSrtTrapBlocked": bool(stale_contract["blockers"]),
+        "preparedTtsWrongVoiceTrapBlocked": bool(wrong_voice_contract["blockers"]),
+        "preparedTtsFallbackVoiceForbidden": (
+            prepared_manifest["summary"]["fallbackVoiceUsed"] is False
+        ),
+        "preparedTtsDoesNotClaimPlaybackBeforeProof": (
+            before_prepared_tts_proof["summary"]["ttsPreparedByJianyingService"] is True
+            and before_prepared_tts_proof["summary"]["claimsJianyingTts"] is False
+        ),
+        "preparedTtsPlaybackAndListenVerified": (
+            after_prepared_tts_proof["summary"]["claimsJianyingTts"] is True
+            and after_prepared_tts_proof["summary"]["claimsTtsVoiceQualityApproved"] is True
+        ),
+        "preservedSourceAudioPolicyAccepted": (
+            good_source_audio_contract["status"] == "passed"
+            and good_source_audio_contract["summary"]["audibleOriginalSourceClipCount"] == 1
+            and good_source_audio_contract["summary"]["mutedOriginalSourceClipCount"] == 1
+            and good_source_audio_contract["summary"]["highVolumeBgmSourceOverlapCount"] == 0
+            and good_source_audio_contract["summary"]["ttsSourceAudioOverlapCount"] == 0
+        ),
+        "mutedSpeechTrapBlocked": bool(muted_speech_contract["blockers"]),
+        "audiblePureScenicDroneTrapBlocked": bool(audible_drone_contract["blockers"]),
+        "highVolumeBgmOverSourceAudioTrapBlocked": bool(high_bgm_overlap_contract["blockers"]),
+        "ttsOverSourceAudioTrapBlocked": bool(tts_overlap_contract["blockers"]),
+        "subframeContainerDriftSnapped": snapped and not preserved and abs(snapped_start - 10.0) < 1e-9,
+        "explicitTimelineGapPreserved": (
+            explicit_gap_preserved
+            and not explicit_gap_snapped
+            and abs(explicit_gap_start - 10.117) < 1e-9
+        ),
+        "outOfToleranceGapNotSnapped": not outside_snapped and abs(outside_start - 10.30) < 1e-9,
+        "zeroNativeVideoEffectsAccepted": (
+            before_proof["summary"]["nativeVideoEffectCount"] == 0
+            and not before_proof["blockers"]
+        ),
+        "referenceMediaAuthorizationProofAccepted": reference_report["summary"][
+            "referenceMediaAuthorizationVerified"
+        ],
+        "incompleteReferenceMediaProofTrapBlocked": incomplete_reference_proof_trap_blocked,
         "ttsFilesAloneDoNotClaimPlayback": not before_proof["summary"]["claimsJianyingTts"],
         "ttsGeneratedAndPlaybackVerified": after_tts["summary"]["claimsJianyingTts"],
         "exportReadBackVerified": after_export["summary"]["claimsJianyingExport"],
@@ -300,6 +704,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "summary": summary,
         "outputs": {
             "projectDir": str(project_dir),
+            "preparedTtsProjectDir": str(prepared_project_dir),
             "goodExport": str(good_export),
             "badVideoOnlyExport": str(video_only_export),
         },

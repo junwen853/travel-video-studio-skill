@@ -770,6 +770,39 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "subtitleDoesNotAutoEnableTts": (jianying_native_report.get("summary") or {}).get(
                 "subtitleDoesNotAutoEnableTts"
             ),
+            "preparedJianyingSamiTtsAccepted": (jianying_native_report.get("summary") or {}).get(
+                "preparedJianyingSamiTtsAccepted"
+            ),
+            "preparedTtsStaleSrtTrapBlocked": (jianying_native_report.get("summary") or {}).get(
+                "preparedTtsStaleSrtTrapBlocked"
+            ),
+            "preparedTtsWrongVoiceTrapBlocked": (jianying_native_report.get("summary") or {}).get(
+                "preparedTtsWrongVoiceTrapBlocked"
+            ),
+            "preparedTtsFallbackVoiceForbidden": (jianying_native_report.get("summary") or {}).get(
+                "preparedTtsFallbackVoiceForbidden"
+            ),
+            "preparedTtsDoesNotClaimPlaybackBeforeProof": (
+                jianying_native_report.get("summary") or {}
+            ).get("preparedTtsDoesNotClaimPlaybackBeforeProof"),
+            "preparedTtsPlaybackAndListenVerified": (jianying_native_report.get("summary") or {}).get(
+                "preparedTtsPlaybackAndListenVerified"
+            ),
+            "preservedSourceAudioPolicyAccepted": (jianying_native_report.get("summary") or {}).get(
+                "preservedSourceAudioPolicyAccepted"
+            ),
+            "mutedSpeechTrapBlocked": (jianying_native_report.get("summary") or {}).get(
+                "mutedSpeechTrapBlocked"
+            ),
+            "audiblePureScenicDroneTrapBlocked": (jianying_native_report.get("summary") or {}).get(
+                "audiblePureScenicDroneTrapBlocked"
+            ),
+            "highVolumeBgmOverSourceAudioTrapBlocked": (
+                jianying_native_report.get("summary") or {}
+            ).get("highVolumeBgmOverSourceAudioTrapBlocked"),
+            "ttsOverSourceAudioTrapBlocked": (jianying_native_report.get("summary") or {}).get(
+                "ttsOverSourceAudioTrapBlocked"
+            ),
             "ttsFilesAloneDoNotClaimPlayback": (jianying_native_report.get("summary") or {}).get(
                 "ttsFilesAloneDoNotClaimPlayback"
             ),
@@ -792,8 +825,8 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "badHomewardStoryTrapBlocked": (jianying_homeward_report.get("summary") or {}).get(
                 "badHomewardStoryTrapBlocked"
             ),
-            "horizontalSplitMotionAccentRare": (jianying_homeward_report.get("summary") or {}).get(
-                "horizontalSplitMotionAccentRare"
+            "upwardMotionAccentRare": (jianying_homeward_report.get("summary") or {}).get(
+                "upwardMotionAccentRare"
             ),
             "minimumFiveStableBoundariesPolicy": (jianying_homeward_report.get("summary") or {}).get(
                 "minimumFiveStableBoundariesPolicy"
@@ -880,6 +913,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "audienceCaptionBadProbeStatus": no_material_summary.get("audienceCaptionBadProbeStatus"),
             "audienceCaptionBadProbeBlocked": no_material_summary.get("audienceCaptionBadProbeBlocked"),
             "audienceCaptionBadProbeViolationCount": no_material_summary.get("audienceCaptionBadProbeViolationCount"),
+            "audienceCaptionTechnicalMetaTrapBlocked": no_material_summary.get(
+                "audienceCaptionTechnicalMetaTrapBlocked"
+            ),
             "bgmHumTrapStatus": no_material_summary.get("bgmHumTrapStatus"),
             "bgmHumTrapBlocked": no_material_summary.get("bgmHumTrapBlocked"),
             "bgmHumTrapRejectedAsHumTone": no_material_summary.get("bgmHumTrapRejectedAsHumTone"),

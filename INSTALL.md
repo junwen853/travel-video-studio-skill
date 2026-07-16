@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.198.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.198/travel-video-studio-skill-v0.1.198.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.198.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.199.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.199/travel-video-studio-skill-v0.1.199.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.199.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -102,7 +102,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/prepare_capcut_jianying_tool
   --json
 python3 -m venv /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv
 /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python -m pip install \
-  pyCapCut==0.0.3 pyJianYingDraft==0.3.0
+  pyCapCut==0.0.3 pyJianYingDraft==0.3.0 websockets==15.0.1
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_jianying_native_roundtrip_smoke.py \
   --output-dir /tmp/travel-video-studio-jianying-native-roundtrip \
   --overwrite \
@@ -113,26 +113,28 @@ python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_jianying_hom
   --json
 ```
 
-The native builder is portable, but app paths, draft roots, cached free voices, and paid entitlements are machine-specific. Each machine must rerun `audit_jianying_capcut_state.py` and `audit_jianying_resource_entitlements.py`; never copy a prior machine's TTS/export proof. Use `build_jianying_native_draft.py` to create the project, `record_jianying_gui_proof.py` after real app TTS/export actions, and `audit_jianying_native_draft.py` for strict readback. Subtitle files remain viewer-facing and do not enable narration unless the edit specification explicitly sets `tts.enabled=true`. For a hotel/car/airport/gate/aircraft chapter, read `references/homeward-flight-pov-style.md` and replace paths in `examples/jianying-homeward-pov-edit-spec.example.json`; its `editorialPolicy` blocks weak BGM-only/title/caption/motion-accent specifications before draft creation.
+The native builder is portable, but app paths, draft roots, local SAMI device identifiers, cached voices, and paid entitlements are machine-specific. Each machine must rerun `audit_jianying_capcut_state.py` and `audit_jianying_resource_entitlements.py`; never copy a prior machine's TTS/export proof. When exact Jianying narration is requested, `generate_jianying_sami_tts.py` can prepare a no-fallback audio manifest from viewer-facing SRT, but the draft must still be opened, played, and heard in Jianying. If the local SAMI path is unavailable, use in-app TTS through the smallest GUI boundary and remain blocked until the same playback proof exists. Subtitle files remain viewer-facing and do not enable narration unless the edit specification explicitly sets `tts.enabled=true`.
+
+The native roundtrip is deliberately split into three auditable steps: build with `build_jianying_native_draft.py`, inspect with `audit_jianying_native_draft.py`, and record real open/save/playback evidence with `record_jianying_gui_proof.py`. Run the no-material editor smoke after installation and require `audienceCaptionTechnicalMetaTrapBlocked=true`; captions that describe muting, music placement, transitions, exports, or editing work are internal notes and must never become viewer subtitles or TTS.
 
 ## Verify
 
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.198 \
+  --expected-version v0.1.199 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.198 \
+  --expected-version v0.1.199 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.198 \
+  --expected-version v0.1.199 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \

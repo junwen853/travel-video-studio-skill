@@ -536,6 +536,33 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "vipNativeAssetTrapBlocked": matrix_summary.get("vipNativeAssetTrapBlocked"),
             "freeTtsVoiceDetectedFromLocalCache": matrix_summary.get("freeTtsVoiceDetectedFromLocalCache"),
             "subtitleDoesNotAutoEnableTts": matrix_summary.get("subtitleDoesNotAutoEnableTts"),
+            "preparedJianyingSamiTtsAccepted": matrix_summary.get(
+                "preparedJianyingSamiTtsAccepted"
+            ),
+            "preparedTtsStaleSrtTrapBlocked": matrix_summary.get(
+                "preparedTtsStaleSrtTrapBlocked"
+            ),
+            "preparedTtsWrongVoiceTrapBlocked": matrix_summary.get(
+                "preparedTtsWrongVoiceTrapBlocked"
+            ),
+            "preparedTtsFallbackVoiceForbidden": matrix_summary.get(
+                "preparedTtsFallbackVoiceForbidden"
+            ),
+            "preparedTtsDoesNotClaimPlaybackBeforeProof": matrix_summary.get(
+                "preparedTtsDoesNotClaimPlaybackBeforeProof"
+            ),
+            "preparedTtsPlaybackAndListenVerified": matrix_summary.get(
+                "preparedTtsPlaybackAndListenVerified"
+            ),
+            "preservedSourceAudioPolicyAccepted": matrix_summary.get("preservedSourceAudioPolicyAccepted"),
+            "mutedSpeechTrapBlocked": matrix_summary.get("mutedSpeechTrapBlocked"),
+            "audiblePureScenicDroneTrapBlocked": matrix_summary.get(
+                "audiblePureScenicDroneTrapBlocked"
+            ),
+            "highVolumeBgmOverSourceAudioTrapBlocked": matrix_summary.get(
+                "highVolumeBgmOverSourceAudioTrapBlocked"
+            ),
+            "ttsOverSourceAudioTrapBlocked": matrix_summary.get("ttsOverSourceAudioTrapBlocked"),
             "ttsFilesAloneDoNotClaimPlayback": matrix_summary.get("ttsFilesAloneDoNotClaimPlayback"),
             "ttsGeneratedAndPlaybackVerified": matrix_summary.get("ttsGeneratedAndPlaybackVerified"),
             "jianyingExportReadBackVerified": matrix_summary.get("jianyingExportReadBackVerified"),
@@ -713,6 +740,9 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "jianyingClaimsTtsOrExport": jianying_summary.get("claimsJianyingTtsOrExport"),
             "jianyingExportCountsAsGuiProof": jianying_summary.get("exportCountsAsGuiProof"),
             "audienceCaptionBadProbeBlocked": matrix_summary.get("audienceCaptionBadProbeBlocked"),
+            "audienceCaptionTechnicalMetaTrapBlocked": matrix_summary.get(
+                "audienceCaptionTechnicalMetaTrapBlocked"
+            ),
             "bgmHumTrapBlocked": matrix_summary.get("bgmHumTrapBlocked"),
             "toolchainOnlyNoRealFootage": True,
             "blockers": len(blockers),

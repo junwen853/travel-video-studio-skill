@@ -10,6 +10,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Classifies Mini-series drone, DJI Action, phone, and synchronized dual-capture footage from embedded device metadata instead of trusting ambiguous `DJI_*` filenames.
 - Detects persistent dashboard/vehicle obstruction in the lower 15-35% of driving clips, carries a 16:9 zoom/tilt repair into Resolve, and verifies the final rendered pixels instead of trusting property writes alone.
 - Keeps approved authentic Action-camera speech on A1, rejects low-confidence transcript text from audience captions, disables generated voiceover, and ducks real A3 music during speech.
+- Preserves original source audio by default in mixed-audio Jianying edits, mutes only explicitly classified drone/pure-scenic/generated/in-car-outward windows, and blocks deleted face-to-camera or transcript-backed speech before draft creation.
 - Analyzes user-supplied local music, assigns energetic opening/driving cues and calmer ending cues, builds the actual A3 bed, and rejects hum, tone, beep, or procedural placeholders.
 - Uses drone footage as destination proof, opening/ending scale, and short chapter/route bridges while phone and Action footage carry lived-in detail and first-person continuity.
 - Extracts and reviews representative frames so Codex can identify likely filming locations from visual evidence.
@@ -23,7 +24,7 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Builds recognition reports, route reviews, route decision sheets, and delivery packages.
 - Learns from multiple local reference videos as an aggregate, non-copying batch profile.
 - Builds a reference-review repair plan so supplied creator/reference videos must be reviewed as full films before the Skill learns from them: >=95% full decode coverage, ordered timeline sheets, before/after boundary sheets, whole-film waveform/spectrogram evidence, opening/title, chapter rhythm, transition language, ending, BGM/audio/caption behavior, and non-copying takeaways must be closed before final QA.
-- Includes a homeward-flight POV profile learned from a complete hotel-to-airport-to-aircraft edit review: practical task-chain storytelling, action/threshold anchors, transport compression, a state-change ending, and a restrained Jianying `横向分割` accent without inheriting the reference's repeated effect, missing BGM, absent title, or absent viewer captions.
+- Includes a homeward-flight POV profile learned from a complete hotel-to-airport-to-aircraft edit review: practical task-chain storytelling, action/threshold anchors, transport compression, a state-change ending, and the user-confirmed restrained Jianying `向上` accent without inheriting the reference's repeated effect, missing BGM, absent title, or absent viewer captions.
 - Audits the v0.1.2 baseline before release so the original Parallel World full-review, cover/hero title, title typography, and private-artifact cleanup lessons cannot regress while newer V14 gates are added.
 - Runs a portable Skill release audit before publishing so frontmatter, required release-gate files, Python compilation, v0.1.2 baseline preservation, and trip-generalization are checked in one command.
 - Creates a synthetic benchmark fixture when no user footage is available, covering landscape, portrait, square, source-audio, BGM-only bridge, scenic-title, black-slate, SRT, TXT, and bad-caption probes.
@@ -38,7 +39,8 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Prepares a Jianying/CapCut GUI verification pack with handoff inputs, GUI operator steps, proof fields, and `POST_EXPORT_AUDIT_COMMANDS.sh` so a real GUI export can be audited without guessing the command.
 - Provides `fill_jianying_gui_proof_fields.py` so a real GUI export can machine-fill `gui_smoke_checklist.json` only when app/state/export/handoff identity is valid, the export is not source/handoff input media, and `completed_gui_proof` is safe to write.
 - Adds Resolve readback identity proof for live-write and V1/V3/A3 structure smokes, so a report must prove the readback project/timeline, item counts, and source paths match the current throwaway apply instead of an older Resolve state.
-- Runs one no-material editor smoke test that combines fixture generation, audience-caption clean/bad probes with `audienceCaptionBadProbeBlocked`, a procedural sine-hum BGM musicality trap with `bgmHumTrapBlocked`, DaVinci integration audit, Jianying/CapCut handoff evidence, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, and a current-audit bootstrap trap in one JSON/MD report.
+- Runs one no-material editor smoke test that combines fixture generation, audience-caption clean/bad probes with `audienceCaptionBadProbeBlocked` and `audienceCaptionTechnicalMetaTrapBlocked`, a procedural sine-hum BGM musicality trap with `bgmHumTrapBlocked`, DaVinci integration audit, Jianying/CapCut handoff evidence, a false GUI export-origin trap, a no-file GUI export-origin trap, a stale manifest copied-handoff trap, a fake completed GUI proof trap, and a current-audit bootstrap trap in one JSON/MD report.
+- Blocks audience captions that explain editing choices such as muting source audio, bringing music in or out, transition construction, or shot-cutting technique; those instructions belong in reports, never in the film's SRT/TXT or TTS.
 - Runs a no-material transition smoothness smoke with synthetic good/bad rows, requiring `badTransitionTrapBlocked`, `smoothImportantTransitionsHaveBridgeOrMatch`, BGM-hit/title-safe/landing-hold motion accents, no back-to-back flashy effects, and `claimsFinalTransitionSmoothness=false`.
 - Runs a no-material music pacing smoke with synthetic good/bad rows, requiring `badMusicPacingTrapBlocked`, real BGM/search evidence, beat grid evidence, `importantCutsLandOnBgmHitOrPhrase`, scenic music breath, no source-voice leakage, no hum/placeholder BGM, and `claimsFinalMusicPacing=false`.
 - Runs a no-material cover/title composition smoke with synthetic good/bad rows, requiring `badCoverTitleTrapBlocked`, one clean title layer, `noDuplicateOrGhostedTitle`, no route/date/internal labels, title/subtitle safe-zone separation, scenic establishing proof, landscape-safe opening frames, and `claimsFinalCoverTitle=false`.
@@ -92,8 +94,9 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Audits timeline variety so the final film has movement, lived-in texture, destination payoff, and ending aftertaste instead of hiding weak shot choice behind transitions.
 - Audits the unattended first-draft chain before Resolve apply, connecting raw intake, first-assembly source order, story, BGM, BGM musicality, final rendered BGM mix, captions, titles, rhythm, rhythm-recut application, final-source usage, creator-cut application, reference-profile application, reference-transition-profile, chapter-story-spine, shot-flow-continuity, scene-flow-arc, final-cut-smoothness, pacing-watchability, narrative-adjacency, transition-viewer-orientation, transition-scene-settlement, transition-motion-accent, transition-effect-recipe, timeline-variety, effect-motion application, transition reference candidates, transition reference selection, transition action-anchor proof, transition sensory-continuity proof, transition-polish application, Resolve transition materialization/apply paths, bridge-sequence application, final-blueprint lineage, transition cadence, transition microstructure, transition scene-arc/effect-palette/visual-match/preview-quality/audition-quality/storyboard/breathing-room, execution readiness, scene grammar, repair closure, unattended repair queue, and blueprint preflight into one gate.
 - Generates DaVinci Resolve timeline blueprints and safety contracts before writing to Resolve.
-- Builds Jianying-native drafts through pinned `pyJianYingDraft==0.3.0`, including native transitions/effects/filters, viewer SRT, BGM, explicit opt-in Jianying TTS, free-entitlement checks, app-roundtrip proof, and ffprobe export readback.
-- Enforces an optional Jianying `editorialPolicy` before draft creation. The homeward example blocks BGM-only source voice, enabled TTS, missing viewer subtitles, duplicate/missing clean titles, motion-transition overuse, insufficient spacing, missing two-sided motion/BGM/title-safety evidence, excessive effect duration, and short landing holds.
+- Builds Jianying-native drafts through pinned `pyJianYingDraft==0.3.0`, including native transitions/effects/filters, stylized viewer SRT, native text overlays, scene-labelled/speed-adjusted BGM, explicit opt-in Jianying TTS, free-entitlement checks, app-roundtrip proof, and ffprobe export readback.
+- Can prepare an exact no-fallback Jianying SAMI voice track from SRT with `generate_jianying_sami_tts.py`. The manifest is rejected if the SRT changes, the speaker ID changes, any audio file is unreadable, any line cannot fit its muted picture window, or the draft does not contain the matching TTS track. GUI playback and human audition remain mandatory.
+- Enforces an optional Jianying `editorialPolicy` before draft creation. It can require `preserveOriginalSourceAudioByDefault`, `faceToCameraOriginalAudioRequired`, `highVolumeBgmOverAudibleSourceForbidden`, and TTS `narrationScheduledOnlyOnMutedPictureWindows`; the native smoke must block muted speech, audible drone/pure-scenic audio, loud BGM over original sound, and TTS over original sound.
 - Audits final delivery quality: clean titles, no portrait regressions, BGM-only no-voiceover mode, BGM musicality, final-MP4 BGM mix, dense title-safe subtitles, full-source first-assembly order, final-source usage, creator-cut application, rhythm-recut application, reference-review closure, reference-profile application, reference-transition-profile, chapter-story-spine, shot-flow-continuity, scene-flow-arc, final-cut-smoothness, pacing-watchability, narrative-adjacency, transition-viewer-orientation, transition-scene-settlement, transition-motion-accent, transition-effect-recipe, timeline-variety, effect-motion application, transition reference candidates, transition reference selection, transition-polish application, Resolve transition materialization/apply paths, bridge-sequence application, transition bridge visual evidence, final-blueprint lineage, transition cadence, transition microstructure, transition cutpoint timing, transition action anchors, transition sensory continuity, transition effect palette, transition motif coherence, transition visual match, transition choreography, transition preview quality, transition audition quality, transition watch reel and review contract, transition storyboard, transition breathing-room, transition reference-readiness, transition-sequence-satisfaction, transition pair-continuity/execution readiness, reference scene grammar, route texture, final viewer friction aggregation, first-draft satisfaction aggregation, one-shot autonomy aggregation, export quality, and V14 baseline maturity.
 
 The generic unattended finishing path is DaVinci Resolve through the Resolve Python API. When a user explicitly requests Jianying and the current installation passes the native draft, entitlement, TTS/playback, and export gates, the Skill uses Jianying for its native transitions, effects, and voices while limiting GUI automation to the app-only TTS/export boundary.
@@ -104,6 +107,7 @@ The V14 baseline encoded here came from repeated failure fixes:
 
 - No ghosted or duplicated opening titles.
 - No accidental portrait clips in a 16:9 master.
+- No deleted face-to-camera, transcript-backed, or otherwise approved original speech in a mixed-audio edit.
 - No voice or camera audio leaking under scenic/title sections when BGM-only is required.
 - No empty BGM plan.
 - No sparse subtitles.
@@ -146,9 +150,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.198.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.198/travel-video-studio-skill-v0.1.198.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.198.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.199.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.199/travel-video-studio-skill-v0.1.199.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.199.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -213,14 +217,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.198 \
+  --expected-version v0.1.199 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.198 \
+  --expected-version v0.1.199 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -342,7 +346,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.198 \
+  --expected-version v0.1.199 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -504,7 +508,7 @@ A delivery package usually contains:
 
 ## Jianying Native Finish
 
-Jianying is no longer only a loose media handoff. The verified local path uses [pyJianYingDraft](https://github.com/GuanYixuan/pyJianYingDraft) `0.3.0` to create a real desktop draft with copied media, native transitions/effects/filters, BGM, and viewer-facing SRT. Start from `examples/jianying-native-edit-spec.example.json`. For a hotel/car/airport/gate/aircraft chapter, use `examples/jianying-homeward-pov-edit-spec.example.json` with `references/homeward-flight-pov-style.md`; its one `横向分割` motion accent across seven boundaries was verified as a free native transition on the tested catalog. The desktop app remains the required boundary for its own TTS and final local export on macOS.
+Jianying is no longer only a loose media handoff. The verified local path uses [pyJianYingDraft](https://github.com/GuanYixuan/pyJianYingDraft) `0.3.0` to create a real desktop draft with copied or reference media, native transitions/effects/filters, BGM, and viewer-facing SRT. Start from `examples/jianying-native-edit-spec.example.json`. The desktop app remains the required boundary for reference-folder authorization, open/save readback, playback audition, and final local export on macOS.
 
 ```bash
 python3 scripts/prepare_capcut_jianying_tooling_bootstrap.py \
@@ -521,7 +525,13 @@ python3 scripts/run_no_material_reference_full_timeline_smoke.py \
   --json
 python3 -m venv /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv
 /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python -m pip install \
-  pyCapCut==0.0.3 pyJianYingDraft==0.3.0
+  pyCapCut==0.0.3 pyJianYingDraft==0.3.0 websockets==15.0.1
+
+/tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python scripts/generate_jianying_sami_tts.py \
+  --srt /path/to/viewer-facing-narration.srt \
+  --output-dir /path/to/prepared-jianying-tts \
+  --speaker-id ICL_zh_female_manbo_jianying \
+  --speaker-name "曼波讲故事"
 
 /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python scripts/audit_jianying_resource_entitlements.py \
   --spec /path/to/edit-spec.json \
@@ -535,9 +545,22 @@ python3 -m venv /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv
   --json
 ```
 
+Large projects may use `--media-mode reference` without copying hundreds of gigabytes. Because Jianying is sandboxed on macOS, select every root listed in `codex_native_draft_build.json.referenceMediaAuthorization.roots` once through Jianying's Import folder picker, reopen the project, confirm that no relink dialog returns, and sample readable frames near the opening, middle, and ending. This authorization does not transfer to another Mac; repeat it there or use copied/consolidated media.
+
+For prepared SAMI narration, append the manifest's `audioRows` to the edit specification and set `tts.enabled=true`, `tts.generationMode="prepared_audio"`, `tts.generatedAudioManifest=<manifest>`, `tts.preferredVoice`, and `tts.speakerId`. The builder requires one exact audio row per subtitle, validates the current SRT hash, blocks fallback voices, and places narration only where `narrationScheduledOnlyOnMutedPictureWindows=true` has already proved that original speech is absent. This backend is machine- and service-dependent; a different Mac must rediscover its own Jianying User Data and rerun generation, or use exact in-app TTS through GUI control.
+
 After the generated draft is opened, saved, played, and exported in Jianying, record and enforce the proof:
 
 ```bash
+python3 scripts/record_jianying_gui_proof.py \
+  --project-dir "/path/to/com.lveditor.draft/Trip Film" \
+  --record-reference-media \
+  --reference-media-root "/Volumes/Travel Drive/Trip" \
+  --reference-media-sample "00:00:05:00" \
+  --reference-media-sample "00:30:00:00" \
+  --reference-media-sample "01:00:00:00" \
+  --no-relink-dialog-observed \
+  --json
 python3 scripts/record_jianying_gui_proof.py \
   --project-dir "/path/to/com.lveditor.draft/Trip Film" \
   --record-tts \
@@ -556,7 +579,7 @@ python3 scripts/audit_jianying_native_draft.py \
   --json
 ```
 
-Add `--require-tts-generated` to the final audit only when the specification sets `tts.enabled=true`. Free-delivery mode rejects VIP native assets and VIP voices before export. Subtitle presence never enables narration by itself: BGM-only projects keep TTS disabled. Run `run_no_material_jianying_native_roundtrip_smoke.py` after any change to this path. Full behavior, machine-portability rules, and current macOS limitations are in `references/capcut-jianying-draft-automation.md`.
+Add `--require-tts-generated` to the final audit only when the specification sets `tts.enabled=true`. Free-delivery mode rejects VIP native assets and VIP voices before export. Subtitle presence never enables narration by itself: BGM-only projects keep TTS disabled. For mixed original-audio edits, require `preserveOriginalSourceAudioByDefault`, `faceToCameraOriginalAudioRequired`, `highVolumeBgmOverAudibleSourceForbidden`, and TTS `narrationScheduledOnlyOnMutedPictureWindows`. Run `run_no_material_jianying_native_roundtrip_smoke.py` after any change to this path and require `preservedSourceAudioPolicyAccepted`, `mutedSpeechTrapBlocked`, `audiblePureScenicDroneTrapBlocked`, `highVolumeBgmOverSourceAudioTrapBlocked`, `ttsOverSourceAudioTrapBlocked`, `preparedJianyingSamiTtsAccepted`, `preparedTtsStaleSrtTrapBlocked`, `preparedTtsWrongVoiceTrapBlocked`, and `preparedTtsDoesNotClaimPlaybackBeforeProof`.
 
 ## DaVinci Resolve Path
 
@@ -657,12 +680,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.198 \
+  --expected-version v0.1.199 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.198 \
+  --expected-version v0.1.199 \
   --overwrite \
   --apply-resolve-all \
   --json

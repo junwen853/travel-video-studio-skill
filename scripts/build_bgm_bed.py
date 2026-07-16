@@ -105,9 +105,9 @@ def build_ffmpeg_command(
             filters.append(f"[{last}][a{idx}]acrossfade=d={crossfade:.3f}:c1=tri:c2=tri[{next_label}]")
             last = next_label
     filters.append(
-        f"[{last}]atrim=0:{duration:.3f},"
+        f"[{last}]apad=whole_dur={duration:.3f},atrim=0:{duration:.3f},"
         f"loudnorm=I={integrated_loudness:.1f}:TP=-1.5:LRA=11,"
-        "aresample=48000[out]"
+        "aresample=48000,asetpts=PTS-STARTPTS[out]"
     )
     cmd.extend(
         [
@@ -115,6 +115,13 @@ def build_ffmpeg_command(
             ";".join(filters),
             "-map",
             "[out]",
+            "-map_metadata",
+            "-1",
+            "-map_chapters",
+            "-1",
+            "-vn",
+            "-sn",
+            "-dn",
             "-c:a",
             "aac",
             "-b:a",
@@ -215,7 +222,10 @@ def build_placement_ffmpeg_command(
         chain += f",adelay={delay_ms}:all=1[{label}]"
         filters.append(chain)
         labels.append(f"[{label}]")
-    filters.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:normalize=0[mix]")
+    filters.append(f"anullsrc=r=48000:cl=stereo:d={duration:.3f}[base]")
+    filters.append(
+        f"[base]{''.join(labels)}amix=inputs={len(labels) + 1}:duration=longest:normalize=0[mix]"
+    )
     current = "mix"
     duck_linear = math.pow(10.0, duck_db / 20.0)
     for index, window in enumerate(ducking_windows):
@@ -225,8 +235,9 @@ def build_placement_ffmpeg_command(
         filters.append(f"[{current}]volume={duck_linear:.6f}:enable='between(t,{start:.3f},{end:.3f})'[{next_label}]")
         current = next_label
     filters.append(
-        f"[{current}]atrim=0:{duration:.3f},"
-        f"loudnorm=I={integrated_loudness:.1f}:TP=-1.5:LRA=11,aresample=48000[out]"
+        f"[{current}]apad=whole_dur={duration:.3f},atrim=0:{duration:.3f},"
+        f"loudnorm=I={integrated_loudness:.1f}:TP=-1.5:LRA=11,"
+        "aresample=48000,asetpts=PTS-STARTPTS[out]"
     )
     command.extend(
         [
@@ -234,6 +245,13 @@ def build_placement_ffmpeg_command(
             ";".join(filters),
             "-map",
             "[out]",
+            "-map_metadata",
+            "-1",
+            "-map_chapters",
+            "-1",
+            "-vn",
+            "-sn",
+            "-dn",
             "-t",
             f"{duration:.3f}",
             "-c:a",
@@ -280,7 +298,7 @@ def main() -> int:
     parser.add_argument("--volume", type=float, default=0.82)
     parser.add_argument("--integrated-loudness", type=float, default=-18.0)
     parser.add_argument("--duck-db", type=float, default=-8.0, help="Relative A3 reduction during authentic A1 speech.")
-    parser.add_argument("--mode", default="bgm_only_no_camera_voice")
+    parser.add_argument("--mode")
     args = parser.parse_args()
 
     try:
@@ -300,7 +318,7 @@ def main() -> int:
                 ducking_windows,
                 args.duck_db,
             )
-            build_mode = "timeline_music_placements_with_authentic_speech_ducking"
+            build_mode = args.mode or "timeline_music_placements_with_authentic_speech_ducking"
         elif args.track_manifest:
             track_manifest = Path(args.track_manifest)
             tracks = load_track_manifest(track_manifest)
@@ -313,18 +331,45 @@ def main() -> int:
                 args.volume,
                 args.integrated_loudness,
             )
-            build_mode = args.mode
+            build_mode = args.mode or "bgm_only_no_camera_voice"
         else:
             raise ValueError("Provide --placement-plan or --track-manifest.")
         proc = run(cmd)
         if proc.returncode != 0:
             raise RuntimeError(proc.stderr.decode("utf-8", "replace").strip())
         probe = ffprobe_json(output)
+        actual_duration = float(probe.get("format", {}).get("duration", 0.0) or 0.0)
+        streams = [row for row in probe.get("streams") or [] if isinstance(row, dict)]
+        audio_streams = [row for row in streams if row.get("codec_type") == "audio"]
+        non_audio_streams = [row for row in streams if row.get("codec_type") != "audio"]
+        if len(audio_streams) != 1:
+            raise RuntimeError(f"built audio must contain exactly one audio stream; found {len(audio_streams)}")
+        audio_stream_start = float(audio_streams[0].get("start_time", 0.0) or 0.0)
+        audio_stream_duration = float(audio_streams[0].get("duration", 0.0) or 0.0)
+        if abs(actual_duration - args.duration) > 0.10:
+            raise RuntimeError(
+                f"built audio duration {actual_duration:.3f}s does not match target {args.duration:.3f}s"
+            )
+        if abs(audio_stream_start) > 0.05:
+            raise RuntimeError(f"built audio stream starts at {audio_stream_start:.3f}s instead of zero")
+        if abs(audio_stream_duration - args.duration) > 0.10:
+            raise RuntimeError(
+                f"built audio stream duration {audio_stream_duration:.3f}s does not match target {args.duration:.3f}s"
+            )
+        if non_audio_streams:
+            raise RuntimeError(f"built audio contains {len(non_audio_streams)} unexpected non-audio stream(s)")
         manifest = {
             "createdAt": datetime.now(timezone.utc).isoformat(),
             "mode": build_mode,
             "output": str(output),
             "durationTargetSeconds": args.duration,
+            "durationActualSeconds": actual_duration,
+            "durationMatchesTarget": True,
+            "audioStreamStartSeconds": audio_stream_start,
+            "audioStreamDurationSeconds": audio_stream_duration,
+            "audioStreamStartsAtZero": True,
+            "audioStreamMatchesTarget": True,
+            "nonAudioStreamCount": 0,
             "crossfadeSeconds": args.crossfade,
             "volume": args.volume,
             "integratedLoudnessTarget": args.integrated_loudness,

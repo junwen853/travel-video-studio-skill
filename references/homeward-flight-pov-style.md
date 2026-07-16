@@ -7,7 +7,7 @@ Use this profile when a trip chapter follows a practical departure chain such as
 - The source was reviewed from opening through ending, including one-second timeline strips, continuous playback, full audio evidence, and before/after frames around every broad boundary candidate.
 - Full-decode evidence covered 11,207 of 11,207 proxy frames.
 - Human review confirmed about 35 editorial boundaries and 36 shots: average 10.38 seconds, median 10.05 seconds, p10 3.07 seconds, and p90 17.87 seconds.
-- About 27 of 35 boundaries used a repeated horizontal slice/slide effect. That repetition is an observed weakness, not a target.
+- About 27 of 35 boundaries used the repeated Jianying `向上` transition, as confirmed by the user who made the edit. That repetition is an observed weakness, not a target.
 - The reference relied on source speech/ambience and had no convincing authored BGM bed, viewer-caption system, or clean destination title. Those omissions must not override this Skill's BGM-only, viewer-caption, and clean-title requirements.
 
 ## Story Grammar
@@ -40,8 +40,8 @@ The reference's slice effect explains why a phase jump can feel energetic, but i
 - Clean cut, action match, direction match, or hidden cut: 55-70 percent.
 - Physical bridge or short dissolve: 15-30 percent, especially for emotional or location changes.
 - Motion accent: no more than 18 percent of visual boundaries, never adjacent, and leave at least five stable boundaries before repeating the family.
-- For Jianying, `横向分割` is the preferred free native interpretation of a horizontal slice accent. Use about 0.34-0.42 seconds only when outgoing and landing shots share horizontal movement or when a major route phase changes on a BGM hit.
-- `斜向分割`, `分割`, `分割 II`, `分割 III`, and `分割 IV` are alternatives, not a rotation palette to cycle through.
+- For Jianying, use the user-confirmed free native `向上` transition for about 0.34-0.42 seconds only when the outgoing and landing shots support upward travel or when a major route phase changes on a BGM hit.
+- `向下`, `向左`, `向右`, spin, zoom, and split effects are not a palette to cycle through. Direction must follow the two shots.
 - Run the native entitlement audit on the current machine even when an asset was free in the verified `pyJianYingDraft==0.3.0` catalog.
 - If motion evidence, BGM-hit alignment, title safety, or a stable landing is weak, downgrade to a clean match cut or `叠化`.
 
@@ -57,7 +57,7 @@ Never use a spin, zoom, flash, or slice effect to hide two unrelated weak shots.
 
 ## Jianying Application
 
-Start from `examples/jianying-homeward-pov-edit-spec.example.json` after replacing every placeholder path with selected media, generated clean-title media, real BGM, and viewer SRT. The example intentionally uses one horizontal split across seven boundaries, two soft dissolves, muted source clips, a full BGM bed, and TTS disabled.
+Start from `examples/jianying-homeward-pov-edit-spec.example.json` after replacing every placeholder path with selected media, generated clean-title media, real BGM, and viewer SRT. The example intentionally uses one `向上` accent across seven boundaries, two soft dissolves, muted source clips, a full BGM bed, and TTS disabled.
 
 Before final export, require:
 

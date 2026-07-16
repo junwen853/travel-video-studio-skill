@@ -132,7 +132,7 @@ def transition_fixture_rows(kind: str) -> list[dict[str, Any]]:
             "outgoingAnchor": "left-to-right road motion",
             "bridgeAnchor": "direction-matched airport approach",
             "landingAnchor": "title-safe skyline hold",
-            "notes": "rare restrained Jianying horizontal split accent on BGM hit",
+            "notes": "rare restrained Jianying upward motion accent on BGM hit",
         },
         {
             "rowIndex": 3,

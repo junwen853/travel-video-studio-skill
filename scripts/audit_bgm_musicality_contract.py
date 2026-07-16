@@ -14,7 +14,11 @@ from pathlib import Path
 from typing import Any
 
 
-ACCEPTED_SELECTION_STATUSES = {"ready_with_materialized_bgm_selection_package"}
+ACCEPTED_SELECTION_STATUSES = {
+    "ready_with_materialized_bgm_selection_package",
+    "ready_music_placement_plan",
+    "ready_music_placement_plan_human_audition_pending",
+}
 ACCEPTED_PHRASE_STATUSES = {"ready_with_bgm_phrase_blueprint"}
 BAD_IDENTITY_TERMS = (
     "sine",
@@ -87,6 +91,24 @@ def resolve_path(value: Any, base: Path | None = None) -> Path | None:
 
 def infer_blueprint(package_dir: Path, explicit: str | None) -> Path:
     return resolve_path(explicit, package_dir) if explicit else (package_dir / "resolve_timeline_blueprint.json").resolve()
+
+
+def infer_jianying_spec(package_dir: Path, explicit: str | None) -> Path:
+    if explicit:
+        return resolve_path(explicit, package_dir) or (package_dir / "final-delivery" / "jianying_final_delivery_spec.json").resolve()
+    candidates = (
+        package_dir / "final-delivery" / "jianying_final_delivery_spec.json",
+        package_dir / "jianying_final_delivery_spec.json",
+    )
+    return next((path.resolve() for path in candidates if path.exists()), candidates[0].resolve())
+
+
+def infer_placement_plan(package_dir: Path, explicit: str | None) -> Path:
+    return resolve_path(explicit, package_dir) if explicit else (package_dir / "music_placement_plan_final.json").resolve()
+
+
+def infer_asset_manifest(package_dir: Path, explicit: str | None) -> Path:
+    return resolve_path(explicit, package_dir) if explicit else (package_dir / "jianying_music_asset_manifest.json").resolve()
 
 
 def infer_bgm_manifest(package_dir: Path, blueprint: dict[str, Any], explicit: str | None) -> Path | None:
@@ -288,14 +310,46 @@ def analyze_audio(path: Path, args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def identity_text(manifest: dict[str, Any], selection: dict[str, Any], path: Path | None) -> str:
+def license_evidence_is_traceable(evidence: Any) -> bool:
+    if not isinstance(evidence, dict):
+        return False
+    evidence_type = clean(evidence.get("type")).lower()
+    if evidence_type == "in_app_catalog_entitlement":
+        return evidence.get("loggedInAccountUsed") is True and evidence.get("downloadedThroughEditorUi") is True
+    return bool(
+        evidence_type
+        and (
+            evidence.get("verified") is True
+            or clean(evidence.get("licenseUrl")).startswith(("http://", "https://", "local-original-audio://"))
+        )
+    )
+
+
+def identity_text(
+    manifest: dict[str, Any],
+    selection: dict[str, Any],
+    path: Path | None,
+    asset_manifest: dict[str, Any] | None = None,
+) -> str:
     parts: list[str] = [str(path or "")]
+    for document in (manifest, selection, asset_manifest or {}):
+        parts.extend(
+            str(document.get(key) or "")
+            for key in ("provider", "license", "licenseUrl", "licenseEvidence")
+        )
     for track in manifest.get("tracks") or []:
         if isinstance(track, dict):
-            parts.extend(str(track.get(key) or "") for key in ("name", "artist", "genre", "mood", "path", "license"))
-    for row in selection.get("selectedMaterializedBeds") or []:
+            parts.extend(
+                str(track.get(key) or "")
+                for key in ("title", "name", "artist", "genre", "mood", "path", "provider", "license", "licenseEvidence")
+            )
+    selected_rows = selection.get("selectedMaterializedBeds") or selection.get("placements") or []
+    for row in selected_rows:
         if isinstance(row, dict):
-            parts.extend(str(row.get(key) or "") for key in ("name", "artist", "genre", "role", "localPath", "licenseUrl"))
+            parts.extend(
+                str(row.get(key) or "")
+                for key in ("title", "name", "artist", "genre", "role", "path", "localPath", "provider", "license", "licenseUrl")
+            )
     return " ".join(parts).lower()
 
 
@@ -309,18 +363,49 @@ def bad_identity_terms(identity: str) -> list[str]:
     return sorted(matches)
 
 
-def track_identity_summary(manifest: dict[str, Any], selection: dict[str, Any]) -> dict[str, Any]:
+def track_identity_summary(
+    manifest: dict[str, Any],
+    selection: dict[str, Any],
+    asset_manifest: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     tracks = [track for track in manifest.get("tracks") or [] if isinstance(track, dict)]
-    selected = [row for row in selection.get("selectedMaterializedBeds") or [] if isinstance(row, dict)]
-    named_tracks = sum(1 for track in tracks if clean(track.get("name") or Path(str(track.get("path") or "")).stem))
+    selected = [
+        row
+        for row in (selection.get("selectedMaterializedBeds") or selection.get("placements") or [])
+        if isinstance(row, dict)
+    ]
+    named_tracks = sum(
+        1
+        for track in tracks
+        if clean(track.get("title") or track.get("name") or Path(str(track.get("path") or "")).stem)
+    )
     descriptive_tracks = sum(1 for track in tracks if clean(track.get("artist") or track.get("genre") or track.get("mood")))
-    license_tracks = sum(1 for track in tracks if str(track.get("license") or "").startswith(("http://", "https://", "local-original-audio://")))
+    license_tracks = sum(
+        1
+        for track in tracks
+        if str(track.get("license") or track.get("licenseUrl") or "").startswith(
+            ("http://", "https://", "local-original-audio://", "jianying-in-app-catalog-entitlement")
+        )
+        or license_evidence_is_traceable(track.get("licenseEvidence"))
+    )
+    manifest_license_source = None
+    for label, document in (
+        ("bgm_manifest", manifest),
+        ("selection_or_placement_plan", selection),
+        ("asset_manifest", asset_manifest or {}),
+    ):
+        if license_evidence_is_traceable(document.get("licenseEvidence")):
+            manifest_license_source = label
+            license_tracks = max(license_tracks, len(tracks))
+            break
     return {
         "manifestTrackCount": len(tracks),
         "selectedMaterializedBedCount": len(selected),
         "namedTrackCount": named_tracks,
         "descriptiveTrackCount": descriptive_tracks,
         "licenseTrackCount": license_tracks,
+        "manifestLicenseEvidenceAccepted": manifest_license_source is not None,
+        "manifestLicenseEvidenceSource": manifest_license_source,
     }
 
 

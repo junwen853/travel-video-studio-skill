@@ -157,7 +157,8 @@ def write_text_files(root: Path) -> None:
         encoding="utf-8",
     )
     (root / "bad_user_report_subtitles.srt").write_text(
-        "1\n00:00:00,000 --> 00:00:02,000\n本次剪辑已经修复竖屏和BGM-only问题。\n",
+        "1\n00:00:00,000 --> 00:00:02,000\n本次剪辑已经修复竖屏和BGM-only问题。\n\n"
+        "2\n00:00:02,200 --> 00:00:04,200\n车内向外的风景镜头关闭原声，让低音节奏接管公路。\n",
         encoding="utf-8",
     )
     (root / "text_only_narration_export.txt").write_text(

@@ -29,9 +29,25 @@ def write_json(path: Path, payload: dict[str, Any]) -> None:
 def candidate_text_files(package_dir: Path, extra_files: list[str]) -> list[Path]:
     blueprint = load_json(package_dir / "resolve_timeline_blueprint.json") or {}
     assets = blueprint.get("assets") if isinstance(blueprint.get("assets"), dict) else {}
+    jianying_spec = load_json(package_dir / "jianying_final_delivery_spec.json") or {}
+    jianying_subtitles = (
+        jianying_spec.get("subtitles")
+        if isinstance(jianying_spec.get("subtitles"), dict)
+        else {}
+    )
+    viewer_text = (
+        jianying_spec.get("viewerTextArtifacts")
+        if isinstance(jianying_spec.get("viewerTextArtifacts"), dict)
+        else {}
+    )
     candidates: list[Path] = []
     if assets.get("subtitles"):
         candidates.append(Path(str(assets["subtitles"])).expanduser())
+    if jianying_subtitles.get("path"):
+        candidates.append(Path(str(jianying_subtitles["path"])).expanduser())
+    for key in ("subtitlePath", "textPath"):
+        if viewer_text.get(key):
+            candidates.append(Path(str(viewer_text[key])).expanduser())
     candidates.extend(sorted(package_dir.glob("subtitles*.srt")))
     candidates.extend(sorted(package_dir.glob("subtitles*_dense.srt")))
     candidates.extend(

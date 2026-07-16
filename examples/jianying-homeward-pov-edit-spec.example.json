@@ -70,12 +70,12 @@
       "continuityAnchor": "consistent left-to-right road movement",
       "viewerPurpose": "compress the drive while preserving direction",
       "transitionAfter": {
-        "name": "横向分割",
+        "name": "向上",
         "durationSeconds": 0.38,
-        "family": "horizontal_split_accent",
+        "family": "upward_motion_accent",
         "intent": "mark the drive-to-airport phase change on one musical hit",
         "motionAccent": true,
-        "motionEvidence": "outgoing road and landing airport approach both move left to right",
+        "motionEvidence": "outgoing road rises through frame and the airport landing continues the upward travel direction",
         "bgmHitAligned": true,
         "titleSafe": true,
         "minimumLandingHoldSeconds": 1.0

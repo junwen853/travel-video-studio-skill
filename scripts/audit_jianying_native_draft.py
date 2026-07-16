@@ -95,7 +95,15 @@ def material_reference_audit(content: dict[str, Any]) -> dict[str, Any]:
 
 def app_roundtrip_signals(project_dir: Path, build_report: dict[str, Any]) -> dict[str, Any]:
     build_path = project_dir / "codex_native_draft_build.json"
-    build_mtime = build_path.stat().st_mtime if build_path.exists() else 0.0
+    build_timestamp = build_path.stat().st_mtime if build_path.exists() else 0.0
+    build_timestamp_source = "build_report_mtime"
+    created_at = str(build_report.get("createdAt") or "").strip()
+    if created_at:
+        try:
+            build_timestamp = datetime.fromisoformat(created_at).timestamp()
+            build_timestamp_source = "build_report_createdAt"
+        except ValueError:
+            pass
     candidates = [
         project_dir / "draft_cover.jpg",
         project_dir / "Timelines" / "project.json",
@@ -110,13 +118,15 @@ def app_roundtrip_signals(project_dir: Path, build_report: dict[str, Any]) -> di
                 "path": str(path),
                 "exists": path.exists(),
                 "sizeBytes": path.stat().st_size if path.exists() else 0,
-                "writtenAfterBuildReport": bool(path.exists() and path.stat().st_mtime >= build_mtime),
+                "writtenAfterBuildReport": bool(path.exists() and path.stat().st_mtime >= build_timestamp),
             }
         )
     generated = [row for row in rows if row["exists"] and row["writtenAfterBuildReport"]]
     summary = build_report.get("summary") if isinstance(build_report.get("summary"), dict) else {}
     return {
         "signals": rows,
+        "buildEvidenceTimestamp": build_timestamp,
+        "buildEvidenceTimestampSource": build_timestamp_source,
         "appGeneratedSignalCount": len(generated),
         "appGeneratedFilesPresent": len(generated) >= 3,
         "nativePlanCounts": {
@@ -210,6 +220,7 @@ def tts_output_audit(
     project_dir: Path,
     tts_job: dict[str, Any] | None,
     gui_proof: dict[str, Any] | None,
+    build_report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     expected = len(tts_job.get("segments") or []) if isinstance(tts_job, dict) else 0
     paths = sorted(path for path in (project_dir / "textReading").glob("*") if path.is_file())
@@ -219,18 +230,70 @@ def tts_output_audit(
         for row in probes
         if row["validMedia"] and any(stream.get("codec_type") == "audio" for stream in row["streams"])
     ]
+    prepared_path_values = (
+        tts_job.get("preparedAudioFiles") or [] if isinstance(tts_job, dict) else []
+    )
+    prepared_paths = [
+        Path(str(path)).expanduser().resolve()
+        for path in prepared_path_values
+        if str(path).strip()
+    ]
+    prepared_probes = [media_probe(path) for path in prepared_paths]
+    valid_prepared_audio = [
+        row
+        for row in prepared_probes
+        if row["validMedia"] and any(stream.get("codec_type") == "audio" for stream in row["streams"])
+    ]
+    embedded_tts_rows = [
+        row
+        for row in ((build_report or {}).get("audio") or [])
+        if isinstance(row, dict) and str(row.get("role") or "").strip().lower() == "tts"
+    ]
+    embedded_tts_track_names = {
+        str(row.get("track") or "mambo_tts")
+        for row in embedded_tts_rows
+    }
+    draft_info = load_json(project_dir / "draft_info.json")
+    embedded_tts_track_segment_count = (
+        sum(
+            len([segment for segment in (track.get("segments") or []) if isinstance(segment, dict)])
+            for track in (draft_info.get("tracks") or [])
+            if isinstance(track, dict)
+            and str(track.get("type") or "") == "audio"
+            and str(track.get("name") or "") in embedded_tts_track_names
+        )
+        if isinstance(draft_info, dict)
+        else 0
+    )
     proof_tts = gui_proof.get("tts") if isinstance(gui_proof, dict) and isinstance(gui_proof.get("tts"), dict) else {}
     generated = expected > 0 and len(valid_audio) >= expected
+    prepared_by_service = bool(
+        expected > 0
+        and isinstance(tts_job, dict)
+        and tts_job.get("status") == "prepared_jianying_sami_tts_audio"
+        and tts_job.get("ttsGeneratedByJianyingService") is True
+        and tts_job.get("exactVoicePrepared") is True
+        and len(valid_prepared_audio) >= expected
+        and len(embedded_tts_rows) >= expected
+        and embedded_tts_track_segment_count >= expected
+    )
+    audio_ready = generated or prepared_by_service
     return {
         "expectedSegmentCount": expected,
         "generatedAudioCount": len(valid_audio),
         "generatedInApp": generated,
-        "timelinePlaybackVerified": bool(proof_tts.get("timelinePlaybackVerified")) and generated,
+        "preparedAudioCount": len(valid_prepared_audio),
+        "preparedByJianyingService": prepared_by_service,
+        "embeddedTtsAudioRowCount": len(embedded_tts_rows),
+        "embeddedTtsTrackSegmentCount": embedded_tts_track_segment_count,
+        "audioReady": audio_ready,
+        "timelinePlaybackVerified": bool(proof_tts.get("timelinePlaybackVerified")) and audio_ready,
         "playbackPosition": proof_tts.get("playbackPosition"),
-        "humanListenApproved": bool(proof_tts.get("humanListenApproved")) and generated,
+        "humanListenApproved": bool(proof_tts.get("humanListenApproved")) and audio_ready,
         "recordedVoice": proof_tts.get("voice"),
         "selectedVoices": selected_voice_audit(project_dir),
         "audioFiles": probes,
+        "preparedAudioFiles": prepared_probes,
     }
 
 
@@ -268,46 +331,90 @@ def build_report(project_dir: Path) -> dict[str, Any]:
     app_roundtrip_present = bool(opaque_after_roundtrip and roundtrip["appGeneratedFilesPresent"])
 
     build_summary = build.get("summary") if isinstance(build.get("summary"), dict) else {}
+    reference_authorization = (
+        build.get("referenceMediaAuthorization")
+        if isinstance(build.get("referenceMediaAuthorization"), dict)
+        else {}
+    )
+    required_count_keys = (
+        "nativeTransitionCount",
+        "nativeVideoEffectCount",
+        "subtitleCount",
+        "audioClipCount",
+    )
     required_counts = {
-        "nativeTransitionCount": int(build_summary.get("nativeTransitionCount") or 0),
-        "nativeVideoEffectCount": int(build_summary.get("nativeVideoEffectCount") or 0),
-        "subtitleCount": int(build_summary.get("subtitleCount") or 0),
-        "audioClipCount": int(build_summary.get("audioClipCount") or 0),
+        key: int(build_summary.get(key) or 0)
+        for key in required_count_keys
     }
-    if any(value <= 0 for value in required_counts.values()):
-        blockers.append(f"Native build report is missing required transition/effect/subtitle/audio counts: {required_counts}")
+    missing_count_keys = [key for key in required_count_keys if key not in build_summary]
+    negative_count_keys = [key for key, value in required_counts.items() if value < 0]
+    if missing_count_keys or negative_count_keys:
+        blockers.append(
+            "Native build report has missing or invalid transition/effect/subtitle/audio counts: "
+            f"missing={missing_count_keys}, negative={negative_count_keys}, counts={required_counts}"
+        )
     if plaintext_ready and structural and not structural["allRequiredMaterialReferencesResolve"]:
         blockers.append("Plaintext draft has unresolved material references")
     if not plaintext_ready and not app_roundtrip_present:
         blockers.append("Draft is opaque but current app-roundtrip signals are insufficient")
     if build_summary.get("mediaMode") == "copy" and not asset_audit["allAssetsExist"]:
         blockers.append("One or more copied draft media assets are missing")
-    if build_summary.get("mediaMode") == "reference":
-        warnings.append("Referenced media may still need a Jianying file-access grant or relink")
-
     tts_job = load_json(project_dir / "codex_jianying_tts_job.json")
     gui_proof = load_json(project_dir / "codex_jianying_gui_proof.json")
+    reference_gui_proof = (
+        gui_proof.get("referenceMedia")
+        if isinstance(gui_proof, dict) and isinstance(gui_proof.get("referenceMedia"), dict)
+        else {}
+    )
+    expected_reference_roots = {
+        str(Path(str(item)).expanduser().resolve())
+        for item in reference_authorization.get("roots") or []
+    }
+    proved_reference_roots = {
+        str(Path(str(item)).expanduser().resolve())
+        for item in reference_gui_proof.get("roots") or []
+    }
+    reference_media_required = bool(reference_authorization.get("requiredOnThisMac"))
+    reference_media_verified = bool(
+        reference_media_required
+        and expected_reference_roots.issubset(proved_reference_roots)
+        and reference_gui_proof.get("relinkDialogAbsentAfterReopen") is True
+        and reference_gui_proof.get("openingMiddleEndingSampled") is True
+        and len(reference_gui_proof.get("readablePlaybackSamples") or []) >= 3
+    )
+    if reference_media_required and not reference_media_verified:
+        warnings.append(
+            "Reference-mode media still needs folder-authorization proof plus readable opening/middle/ending samples"
+        )
+    elif reference_media_verified:
+        warnings.append("Reference-media authorization is verified on this Mac only and must be repeated after migration")
     tts_output = tts_output_audit(
         project_dir,
         tts_job if isinstance(tts_job, dict) else None,
         gui_proof if isinstance(gui_proof, dict) else None,
+        build,
     )
     tts_requested = bool(
         isinstance(tts_job, dict)
         and (
             tts_job.get("status") == "pending_jianying_in_app_tts"
+            or tts_job.get("status") == "prepared_jianying_sami_tts_audio"
             or len(tts_job.get("segments") or []) > 0
         )
     )
     export_output = export_output_audit(gui_proof if isinstance(gui_proof, dict) else None)
-    tts_generated = bool(tts_output["generatedInApp"])
+    tts_generated_in_app = bool(tts_output["generatedInApp"])
+    tts_prepared_by_service = bool(tts_output["preparedByJianyingService"])
+    tts_audio_ready = bool(tts_output["audioReady"])
     tts_playback = bool(tts_output["timelinePlaybackVerified"])
     tts_auditioned = bool(tts_output["humanListenApproved"])
-    if tts_requested and not tts_generated:
-        warnings.append("Jianying in-app TTS files have not been generated for every subtitle segment")
+    if tts_requested and not tts_audio_ready:
+        warnings.append(
+            "Jianying TTS audio has not been prepared for every subtitle segment"
+        )
     elif tts_requested and not tts_playback:
-        warnings.append("Jianying TTS files exist but timeline playback has not been recorded")
-    if tts_requested and tts_generated and not tts_auditioned:
+        warnings.append("Jianying TTS audio exists but timeline playback has not been recorded")
+    if tts_requested and tts_audio_ready and not tts_auditioned:
         warnings.append("A human listen-and-approve gate is still required for TTS voice quality")
 
     if blockers:
@@ -331,12 +438,18 @@ def build_report(project_dir: Path) -> dict[str, Any]:
             "nativeVideoEffectCount": required_counts["nativeVideoEffectCount"],
             "subtitleCount": required_counts["subtitleCount"],
             "audioClipCount": required_counts["audioClipCount"],
+            "referenceMediaAuthorizationRequiredOnThisMac": reference_media_required,
+            "referenceMediaAuthorizationVerified": reference_media_verified,
+            "referenceMediaAuthorizationRootCount": len(expected_reference_roots),
             "ttsRequested": tts_requested,
-            "ttsGeneratedInApp": tts_generated,
+            "ttsGeneratedInApp": tts_generated_in_app,
+            "ttsPreparedByJianyingService": tts_prepared_by_service,
+            "ttsAudioReady": tts_audio_ready,
             "ttsTimelinePlaybackVerified": tts_playback,
             "ttsAudioAuditioned": tts_auditioned,
-            "claimsJianyingTtsGenerated": tts_generated,
-            "claimsJianyingTts": tts_generated and tts_playback,
+            "claimsJianyingTtsGenerated": tts_generated_in_app,
+            "claimsJianyingServiceTtsPrepared": tts_prepared_by_service,
+            "claimsJianyingTts": tts_audio_ready and tts_playback,
             "claimsTtsVoiceQualityApproved": tts_auditioned,
             "claimsJianyingExport": export_output["readBackVerified"],
         },
@@ -344,6 +457,11 @@ def build_report(project_dir: Path) -> dict[str, Any]:
         "plaintextStructuralAudit": structural,
         "appRoundtrip": roundtrip,
         "sourceAssets": asset_audit,
+        "referenceMediaAuthorization": {
+            "plan": reference_authorization,
+            "proof": reference_gui_proof or None,
+            "verified": reference_media_verified,
+        },
         "ttsJob": tts_job,
         "ttsOutput": tts_output,
         "exportOutput": export_output,
@@ -393,6 +511,15 @@ def main() -> int:
     report = build_report(project_dir)
     if args.require_app_roundtrip and not report["summary"]["appRoundtripEvidencePresent"]:
         report["blockers"].append("A current Jianying app roundtrip is required")
+        report["status"] = "blocked_native_draft_roundtrip"
+    if (
+        args.require_app_roundtrip
+        and report["summary"]["referenceMediaAuthorizationRequiredOnThisMac"]
+        and not report["summary"]["referenceMediaAuthorizationVerified"]
+    ):
+        report["blockers"].append(
+            "Reference-mode media requires verified folder authorization and opening/middle/ending playback samples"
+        )
         report["status"] = "blocked_native_draft_roundtrip"
     if args.require_tts_generated and not report["summary"]["claimsJianyingTts"]:
         report["blockers"].append("Generated Jianying TTS with recorded timeline playback is required")

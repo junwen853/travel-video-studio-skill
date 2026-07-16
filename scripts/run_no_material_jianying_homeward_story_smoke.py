@@ -33,9 +33,9 @@ def build_bad_trap(good: dict[str, Any]) -> dict[str, Any]:
     bad["clips"][0]["volume"] = 1.0
     bad["clips"][1]["role"] = "clean_title_establishing"
     bad["clips"][2]["transitionAfter"] = {
-        "name": "横向分割",
+        "name": "向上",
         "durationSeconds": 0.9,
-        "family": "horizontal_split_accent",
+        "family": "upward_motion_accent",
         "motionAccent": True,
         "motionEvidence": "",
         "bgmHitAligned": False,
@@ -70,16 +70,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "viewerFacingCaptionsRequired": good_summary.get("viewerFacingCaptionsRequired") is True,
         "cleanTitleRequired": good_summary.get("cleanTitleRequired") is True,
         "ttsForbidden": good_summary.get("ttsForbidden") is True,
-        "horizontalSplitMotionAccentRare": int(good_summary.get("motionAccentCount") or 0) == 1
+        "upwardMotionAccentRare": int(good_summary.get("motionAccentCount") or 0) == 1
         and float(good_summary.get("motionAccentShare") or 1.0) <= 0.18,
         "minimumFiveStableBoundariesPolicy": int(good_summary.get("minimumStableBoundariesBetweenMotionAccents") or 0) >= 5,
         "homewardTaskChainRequired": good_summary.get("homewardTaskChainRequired") is True,
         "bgmCoversVisualTimeline": abs(float(good_summary.get("visualTimelineDurationSeconds") or 0.0) - 39.6) <= 0.01,
         "humanBgmListenRequired": good_summary.get("humanBgmListenRequired") is True,
         "fullExportWatchdownRequired": good_summary.get("fullExportWatchdownRequired") is True,
-        "usesFreeNativeHorizontalSplitName": any(
+        "usesFreeNativeUpwardTransitionName": any(
             isinstance(clip.get("transitionAfter"), dict)
-            and clip["transitionAfter"].get("name") == "横向分割"
+            and clip["transitionAfter"].get("name") == "向上"
             for clip in (example.get("clips") or [])
             if isinstance(clip, dict)
         ),

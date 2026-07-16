@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify that dashboard-obstruction reframes survive the final Resolve render."""
+"""Verify that dashboard-obstruction reframes survive a final Resolve or Jianying render."""
 
 from __future__ import annotations
 
@@ -36,12 +36,58 @@ def band_metrics(frame: bytes, bottom_fraction: float) -> dict[str, float | bool
     }
 
 
+def normalized_dashboard_row(row: dict[str, Any]) -> dict[str, Any] | None:
+    nested = row.get("dashboardReframe") if isinstance(row.get("dashboardReframe"), dict) else {}
+    detected = bool(row.get("dashboardObstructionDetected") or row.get("dashboardReframeApplied"))
+    resolve_transform = (
+        row.get("resolveTransform")
+        if isinstance(row.get("resolveTransform"), dict)
+        else nested.get("resolveTransform")
+        if isinstance(nested.get("resolveTransform"), dict)
+        else {}
+    )
+    jianying_transform = (
+        nested.get("jianyingTransform")
+        if isinstance(nested.get("jianyingTransform"), dict)
+        else {
+            "scaleX": row.get("scaleX"),
+            "scaleY": row.get("scaleY"),
+            "transformX": row.get("transformX"),
+            "transformY": row.get("transformY"),
+        }
+    )
+    if not detected or (not resolve_transform and not jianying_transform):
+        return None
+    timeline_start = float(row.get("timelineStartSeconds") or 0.0)
+    duration = float(row.get("durationSeconds") or 0.0)
+    source_start = float(row.get("sourceStartSeconds") or 0.0)
+    source_path = row.get("sourcePath") or row.get("path")
+    if not source_path:
+        return None
+    return {
+        **row,
+        "sourcePath": source_path,
+        "timelineStartSeconds": timeline_start,
+        "timelineEndSeconds": float(row.get("timelineEndSeconds") or timeline_start + duration),
+        "sourceStartSeconds": source_start,
+        "sourceEndSeconds": float(row.get("sourceEndSeconds") or source_start + duration),
+        "dashboardCropBottomFraction": float(
+            row.get("dashboardCropBottomFraction") or nested.get("cropBottomFraction") or 0.25
+        ),
+        "resolveTransform": resolve_transform,
+        "jianyingTransform": jianying_transform,
+        "reframeEngine": "jianying" if row.get("dashboardReframeApplied") else "resolve",
+    }
+
+
 def build_report(blueprint_path: Path, render_path: Path, sample_count: int) -> dict[str, Any]:
     blueprint = load_json(blueprint_path)
     rows = [
-        row
+        normalized
         for row in blueprint.get("clips") or []
-        if isinstance(row, dict) and row.get("dashboardObstructionDetected") and row.get("resolveTransform")
+        if isinstance(row, dict)
+        for normalized in [normalized_dashboard_row(row)]
+        if normalized is not None
     ]
     evidence = []
     for row in rows:
@@ -84,7 +130,9 @@ def build_report(blueprint_path: Path, render_path: Path, sample_count: int) -> 
             and not any(metric.get("solidBlackBottom") for metric in render_metrics)
         )
         tilt = float((row.get("resolveTransform") or {}).get("Tilt") or 0.0)
-        passed = passed and tilt < 0
+        transform_y = float((row.get("jianyingTransform") or {}).get("transformY") or 0.0)
+        upward_reframe = tilt < 0 or transform_y < 0
+        passed = passed and upward_reframe
         evidence.append(
             {
                 "sourcePath": row.get("sourcePath"),
@@ -92,10 +140,13 @@ def build_report(blueprint_path: Path, render_path: Path, sample_count: int) -> 
                 "timelineEndSeconds": timeline_end,
                 "cropBottomFraction": row.get("dashboardCropBottomFraction"),
                 "resolveTransform": row.get("resolveTransform"),
+                "jianyingTransform": row.get("jianyingTransform"),
+                "reframeEngine": row.get("reframeEngine"),
                 "resolveTransformReferenceHeight": row.get("resolveTransformReferenceHeight"),
                 "sampleRows": sample_rows,
                 "sourceObstructionProved": source_obstruction_proved,
                 "meanRenderedBottomDarkRatio": round(rendered_black_ratio, 4),
+                "upwardReframeApplied": upward_reframe,
                 "passed": passed,
             }
         )
@@ -114,7 +165,7 @@ def build_report(blueprint_path: Path, render_path: Path, sample_count: int) -> 
             "dashboardClipCount": len(rows),
             "auditedClipCount": len(evidence),
             "passedClipCount": sum(1 for row in evidence if row.get("passed")),
-            "allTiltDirectionsNegative": bool(evidence) and all(float((row.get("resolveTransform") or {}).get("Tilt") or 0) < 0 for row in evidence),
+            "allReframeDirectionsUpward": bool(evidence) and all(row.get("upwardReframeApplied") for row in evidence),
             "renderedSolidBlackBottomCount": sum(
                 1
                 for row in evidence
@@ -122,7 +173,7 @@ def build_report(blueprint_path: Path, render_path: Path, sample_count: int) -> 
             ),
             "requiresFinalRenderPixelProof": True,
         },
-        "inputs": {"blueprint": str(blueprint_path), "render": str(render_path)},
+        "inputs": {"timelineSpec": str(blueprint_path), "render": str(render_path)},
         "clipRows": evidence,
         "blockers": blockers,
         "safety": {"modifiesRender": False, "modifiesSourceFootage": False, "writesResolve": False},
@@ -131,13 +182,15 @@ def build_report(blueprint_path: Path, render_path: Path, sample_count: int) -> 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit rendered dashboard-obstruction repair pixels.")
-    parser.add_argument("--blueprint", required=True)
+    timeline_group = parser.add_mutually_exclusive_group(required=True)
+    timeline_group.add_argument("--blueprint")
+    timeline_group.add_argument("--spec")
     parser.add_argument("--render", required=True)
     parser.add_argument("--output")
     parser.add_argument("--sample-count", type=int, default=3)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    blueprint = Path(args.blueprint).expanduser().resolve()
+    blueprint = Path(args.blueprint or args.spec).expanduser().resolve()
     render = Path(args.render).expanduser().resolve()
     report = build_report(blueprint, render, args.sample_count)
     if args.output:

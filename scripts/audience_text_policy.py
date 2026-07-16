@@ -15,6 +15,15 @@ FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("tooling_terms", re.compile(r"(DaVinci|Resolve|Final Cut|Premiere|FFmpeg|Codex|skill|workflow|pipeline|A1|A2|A3|BGM-only|SRT|TXT)", re.IGNORECASE)),
     ("asset_or_source_report", re.compile(r"(源素材|素材库|素材文件|素材已经|素材里|竖屏修复|横竖屏|orientation|portrait regression)", re.IGNORECASE)),
     ("direct_user_address", re.compile(r"(给你|帮你|你要的|按你的要求|根据你的要求|我已经|我们已经)")),
+    (
+        "editorial_meta_narration",
+        re.compile(
+            r"(音乐|配乐).{0,12}(进入|退开|重新进入|关闭|拉满|压低|不需要)|"
+            r"(转场|剪辑).{0,16}(盖过|来自|需要|快速|炫技)|"
+            r"(镜头|画面).{0,16}(关闭原声|不需要额外炫技|只需要慢一点|先交代)|"
+            r"关闭原声|低音节奏接管|现场声比任何音乐"
+        ),
+    ),
 ]
 
 
