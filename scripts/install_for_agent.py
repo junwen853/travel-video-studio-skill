@@ -40,7 +40,7 @@ SKIP_SUFFIXES = {
     ".mp3",
 }
 
-INCLUDE_FILES = ("SKILL.md", "LICENSE", "README.md", "INSTALL.md")
+INCLUDE_FILES = ("SKILL.md", "LICENSE", "README.md", "INSTALL.md", "THIRD_PARTY_NOTICES.md")
 INCLUDE_DIRS = ("references", "scripts", "examples")
 
 

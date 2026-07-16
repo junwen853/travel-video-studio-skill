@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.199.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.199/travel-video-studio-skill-v0.1.199.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.199.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.200.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.200/travel-video-studio-skill-v0.1.200.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.200.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -122,19 +122,19 @@ The native roundtrip is deliberately split into three auditable steps: build wit
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.199 \
+  --expected-version v0.1.200 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.199 \
+  --expected-version v0.1.200 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.199 \
+  --expected-version v0.1.200 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
