@@ -21,6 +21,7 @@ CAPCUT_CLI_VERSION = "0.13.2"
 PYCAPCUT_VERSION = "0.0.3"
 PYJY_VERSION = "0.3.0"
 WEBSOCKETS_VERSION = "15.0.1"
+TRUSTSTORE_VERSION = "0.10.4"
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -130,6 +131,7 @@ def build_command_plans(output_dir: Path, sandbox_root: Path, draft_root: Path) 
                     f"pyCapCut=={PYCAPCUT_VERSION}",
                     f"pyJianYingDraft=={PYJY_VERSION}",
                     f"websockets=={WEBSOCKETS_VERSION}",
+                    f"truststore=={TRUSTSTORE_VERSION}",
                 ]
             ),
             "networkRequired": True,

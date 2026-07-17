@@ -563,6 +563,16 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
                 "highVolumeBgmOverSourceAudioTrapBlocked"
             ),
             "ttsOverSourceAudioTrapBlocked": matrix_summary.get("ttsOverSourceAudioTrapBlocked"),
+            "missingDroneScenicBgmTrapBlocked": matrix_summary.get(
+                "missingDroneScenicBgmTrapBlocked"
+            ),
+            "missingAction4ScenicBgmTrapBlocked": matrix_summary.get(
+                "missingAction4ScenicBgmTrapBlocked"
+            ),
+            "mutedAudioDesertTrapBlocked": matrix_summary.get("mutedAudioDesertTrapBlocked"),
+            "opaqueJianying11RoundtripAccepted": matrix_summary.get(
+                "opaqueJianying11RoundtripAccepted"
+            ),
             "ttsFilesAloneDoNotClaimPlayback": matrix_summary.get("ttsFilesAloneDoNotClaimPlayback"),
             "ttsGeneratedAndPlaybackVerified": matrix_summary.get("ttsGeneratedAndPlaybackVerified"),
             "jianyingExportReadBackVerified": matrix_summary.get("jianyingExportReadBackVerified"),

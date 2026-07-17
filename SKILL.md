@@ -66,6 +66,26 @@ For a real Jianying native draft with built-in transitions, effects, filters, SR
 
 For a mixed original-audio plus scenic-BGM Jianying edit, original source sound is the default, not the exception. Set `editorialPolicy.preserveOriginalSourceAudioByDefault=true`, `faceToCameraOriginalAudioRequired=true`, and `highVolumeBgmOverAudibleSourceForbidden=true`. Every clip must carry `sourceAudioClassification` and `sourceSpeechEvidence`; only explicit drone, generated graphic/title, pure-scenic Action-camera, or proved in-car-outward windows may be muted. Keep face-to-camera, transcript-backed speech, meals, walking, reactions, and lived-in scene sound audible. A deliberately quiet music bed over walking or street texture may not exceed `peopleAndWalkingLowBedMaximumVolume`; loud scenic BGM may overlap only muted picture. When TTS is requested, set `tts.narrationScheduledOnlyOnMutedPictureWindows=true`; any SRT/TTS interval that overlaps audible original source sound is a build blocker. Use `bgmForbidden=true` on frustration, conflict, sensitive human, or deliberately dry narrative windows. Music rows must include `title`, `provider`, `sceneType`, `use`, `requestedReference`, and `matchType` so licensed substitutions and scene fit remain auditable.
 
+Selected drone and pure-scenic Action-camera windows must not become silent wallpaper. For a scenic-led travel edit, set `droneScenicBgmCoverageRequired=true`, `pureScenicAction4BgmCoverageRequired=true`, `requiredScenicBgmMinimumCoverageRatio=0.995`, and a deliberate `maximumMutedAudioDesertSeconds` such as `18`. The native builder must measure timeline overlap, not merely count music rows: every selected `drone_pure_scenic` and `action4_pure_scenic` clip needs near-complete named, playable BGM coverage, while every muted picture run needs either BGM or viewer narration before the configured desert limit. Use strong, scene-matched music for aerial scale, follow-car, grassland, canyon, mountain-pass, and road-payoff sequences; vary the source excerpt and motif by chapter instead of looping one track mechanically. TTS may sit over muted scenic BGM, but it must stay viewer-facing, humanized, and short enough to leave musical breathing room. This rule does not rescue weak takeoff, landing, controller, phone-dominant, or redundant drone footage; reject those during selection first.
+
+Materialize those decisions before draft creation. The scenic plan is a JSON placement list with named, locally playable music; the narration plan is a reviewed Humanizer replacement/addition list, never raw model prose or editor-facing status text.
+
+```bash
+python3 <skill-dir>/scripts/apply_jianying_scenic_audio_plan.py \
+  --spec <base-edit-spec.json> \
+  --plan <scenic-audio-plan.json> \
+  --output-spec <scenic-audio-spec.json> \
+  --report <scenic-audio-report.json> \
+  --json
+python3 <skill-dir>/scripts/materialize_humanized_narration.py \
+  --source-srt <viewer-narration-base.srt> \
+  --plan <humanizer-narration-plan.json> \
+  --output-srt <viewer-narration-final.srt> \
+  --output-txt <viewer-narration-final.txt> \
+  --report <humanizer-narration-report.json> \
+  --json
+```
+
 When the user names an exact Jianying voice and hundreds of GUI clicks would be wasteful, use the optional prepared-audio path before Computer Use:
 
 ```bash
@@ -76,7 +96,22 @@ When the user names an exact Jianying voice and hundreds of GUI clicks would be 
   --speaker-name "曼波讲故事"
 ```
 
-The isolated runtime needs `websockets==15.0.1`. The generator must discover local Jianying User Data, use the requested speaker ID exactly, forbid fallback voices, ffprobe every result, fit each line without truncation, and bind the manifest to the current SRT hash. Append the manifest's `audioRows` to the edit spec, then set `tts.generationMode="prepared_audio"` and `tts.generatedAudioManifest=<manifest>`. The native builder must block stale SRT, wrong voice, missing files, row-count mismatch, source-audio overlap, or a missing actual TTS track. Prepared audio is not playback proof: open/save the draft, hear representative opening/middle/ending lines, record the exact voice and playback position, and keep human audition required. On another Mac, rediscover that machine's local Jianying config and regenerate; if the direct service is unavailable, use exact in-app TTS through Computer Use and do not silently substitute another voice.
+The isolated runtime needs `websockets==15.0.1` and `truststore==0.10.4`; use the macOS trust store and never disable TLS verification. The generator must discover local Jianying User Data, use the requested speaker ID exactly, forbid fallback voices, ffprobe every result, fit each line without truncation, and bind the manifest to the current SRT hash. Bind the prepared rows and the final viewer text through the checked helper instead of editing a large spec by hand:
+
+```bash
+python3 <skill-dir>/scripts/bind_jianying_prepared_tts.py \
+  --spec <scenic-audio-spec.json> \
+  --srt <viewer-narration-final.srt> \
+  --txt <viewer-narration-final.txt> \
+  --manifest <prepared-tts-dir>/jianying_sami_tts_manifest.json \
+  --humanizer-plan <humanizer-narration-plan.json> \
+  --maximum-muted-audio-desert-seconds 18 \
+  --output-spec <final-edit-spec.json> \
+  --report <tts-binding-report.json> \
+  --json
+```
+
+The binder must rerun the full story contract and block stale SRT, wrong voice, missing files, row-count mismatch, scenic BGM gaps, long silent picture, source-audio overlap, or a missing actual TTS track. Prepared audio is not playback proof: open/save the draft, hear representative opening/middle/ending lines, record the exact voice and playback position, and keep human audition required. On another Mac, rediscover that machine's local Jianying config and regenerate; if the direct service is unavailable, use exact in-app TTS through Computer Use and do not silently substitute another voice.
 
 After changing this path, run `run_no_material_jianying_native_roundtrip_smoke.py` and require `preparedJianyingSamiTtsAccepted=true`, `preparedTtsStaleSrtTrapBlocked=true`, `preparedTtsWrongVoiceTrapBlocked=true`, and `preparedTtsDoesNotClaimPlaybackBeforeProof=true`. These fields prove exact-voice manifest handling and stale/wrong-voice rejection; only the separate GUI playback plus human-listen proof may claim that the prepared narration was actually heard in Jianying.
 
@@ -119,7 +154,7 @@ For the native-draft proof traps, run:
 python3 <skill-dir>/scripts/run_no_material_jianying_native_roundtrip_smoke.py --output-dir /tmp/travel-video-studio-jianying-native-roundtrip --overwrite --json
 ```
 
-It must prove `freeNativeAssetAccepted=true`, `vipNativeAssetTrapBlocked=true`, `freeTtsVoiceDetectedFromLocalCache=true`, `subtitleDoesNotAutoEnableTts=true`, `preservedSourceAudioPolicyAccepted=true`, `mutedSpeechTrapBlocked=true`, `audiblePureScenicDroneTrapBlocked=true`, `highVolumeBgmOverSourceAudioTrapBlocked=true`, `ttsOverSourceAudioTrapBlocked=true`, `zeroNativeVideoEffectsAccepted=true`, `referenceMediaAuthorizationProofAccepted=true`, `incompleteReferenceMediaProofTrapBlocked=true`, `ttsFilesAloneDoNotClaimPlayback=true`, `ttsGeneratedAndPlaybackVerified=true`, `exportReadBackVerified=true`, `videoOnlyExportTrapBlocked=true`, and `claimsFinalTravelFilm=false`. This synthetic smoke validates the portable contract; only a current real app roundtrip plus human TTS/BGM listen and rendered-film QA can approve a delivery.
+It must prove `freeNativeAssetAccepted=true`, `vipNativeAssetTrapBlocked=true`, `freeTtsVoiceDetectedFromLocalCache=true`, `subtitleDoesNotAutoEnableTts=true`, `preservedSourceAudioPolicyAccepted=true`, `mutedSpeechTrapBlocked=true`, `audiblePureScenicDroneTrapBlocked=true`, `highVolumeBgmOverSourceAudioTrapBlocked=true`, `ttsOverSourceAudioTrapBlocked=true`, `missingDroneScenicBgmTrapBlocked=true`, `missingAction4ScenicBgmTrapBlocked=true`, `mutedAudioDesertTrapBlocked=true`, `opaqueJianying11RoundtripAccepted=true`, `zeroNativeVideoEffectsAccepted=true`, `referenceMediaAuthorizationProofAccepted=true`, `incompleteReferenceMediaProofTrapBlocked=true`, `ttsFilesAloneDoNotClaimPlayback=true`, `ttsGeneratedAndPlaybackVerified=true`, `exportReadBackVerified=true`, `videoOnlyExportTrapBlocked=true`, and `claimsFinalTravelFilm=false`. This synthetic smoke validates the portable contract; only a current real app roundtrip plus human TTS/BGM listen and rendered-film QA can approve a delivery.
 
 For no-material Jianying/CapCut local draft regression testing, run:
 
@@ -247,9 +282,9 @@ This smoke creates a synthetic good forward-test fixture and a bad trap fixture,
 For a single no-material release-confidence drill that ties the release audit, editor matrix, forward-test smoke, focused Jianying/CapCut smoke, and optional Resolve export smoke together, run:
 
 ```bash
-python3 <skill-dir>/scripts/run_no_material_full_editor_drill.py --skill-dir <skill-dir> --output-dir /tmp/travel-video-studio-full-editor-drill --expected-version v0.1.200 --overwrite --apply-resolve-all --json
-python3 <skill-dir>/scripts/run_no_material_full_editor_drill.py --skill-dir <skill-dir> --output-dir /tmp/travel-video-studio-full-editor-drill-4k --expected-version v0.1.200 --overwrite --apply-resolve-all --apply-resolve-render-export --quality-profile delivery-4k --json
-python3 <skill-dir>/scripts/run_no_material_full_editor_drill.py --skill-dir <skill-dir> --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required --expected-version v0.1.200 --overwrite --apply-resolve-all --require-jianying-installed --json
+python3 <skill-dir>/scripts/run_no_material_full_editor_drill.py --skill-dir <skill-dir> --output-dir /tmp/travel-video-studio-full-editor-drill --expected-version v0.1.201 --overwrite --apply-resolve-all --json
+python3 <skill-dir>/scripts/run_no_material_full_editor_drill.py --skill-dir <skill-dir> --output-dir /tmp/travel-video-studio-full-editor-drill-4k --expected-version v0.1.201 --overwrite --apply-resolve-all --apply-resolve-render-export --quality-profile delivery-4k --json
+python3 <skill-dir>/scripts/run_no_material_full_editor_drill.py --skill-dir <skill-dir> --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required --expected-version v0.1.201 --overwrite --apply-resolve-all --require-jianying-installed --json
 ```
 
 The first command is no-render and should surface expected warnings rather than claiming full editor proof. Its top-level summary must expose `releaseAuditStatus`, `editorMatrixStatus`, `noMaterialDrillStageStatuses`, `noMaterialDrillStageBlockerCounts`, `noMaterialDrillStageWarningCounts`, transition fields including `badTransitionTrapBlocked` and `claimsFinalTransitionSmoothness=false`, music pacing fields including `badMusicPacingTrapBlocked`, `importantCutsLandOnBgmHitOrPhrase`, `noHumOrPlaceholderBgm`, and `claimsFinalMusicPacing=false`, BGM musicality fields including `goodBgmMusicalityPassed`, `badBgmMusicalityTrapBlocked`, `badBgmMusicalityRejectedAsHumTone`, `goodBgmActiveBandCount`, `goodBgmDynamicRangeDb`, `humanListenStillRequiredForFinalBgm=true`, and `claimsFinalBgmMusicality=false`, cover/title fields including `badCoverTitleTrapBlocked`, `noDuplicateOrGhostedTitle`, `noRouteDateInternalOverlay`, `titleSubtitleSafeZonePassed`, and `claimsFinalCoverTitle=false`, viewer-friction fields including `badViewerFrictionTrapBlocked`, `viewerFacingCaptionsPassed`, `noInternalWorkflowText`, `noBlackSlateOpeningOrEnding`, `bridgeContinuityPassed`, and `claimsFinalViewerFriction=false`, final-render bundle fields including `finalRenderQualityBundleSmokeStatus`, `goodFinalRenderQualityBundlePassed`, `badFinalRenderQualityBundleTrapBlocked`, `goodFinalRenderQualityBundleReady`, `requiresRenderReportBundle=true`, `claimsDaVinciLevelWithoutBundle=false`, and `claimsFinalRenderQualityFromNoMaterial=false`, whole-film satisfaction fields including `wholeFilmSatisfactionSmokeStatus`, `goodWholeFilmSatisfactionPassed`, `badWholeFilmSatisfactionTrapBlocked`, `goodRequiredWholeFilmReportCount`, `claimsReferenceLevelWithoutWholeFilmGate=false`, and `claimsWholeFilmSatisfactionFromNoMaterial=false`, one-shot autonomy fields including `oneShotAutonomySmokeStatus`, `goodOneShotAutonomyPassed`, `badOneShotAutonomyTrapBlocked`, `goodRequiredOneShotReportCount`, `requiresRawFolderToFinalChain=true`, `requiresNoExtraDiagnosis=true`, `requiresResolveBlueprintPreflight=true`, `claimsOneShotV14FromNoMaterial=false`, and `claimsDaVinciLevelFirstRunFromNoMaterial=false`, forward-test fields including `forwardTestSmokeStatus`, `goodForwardTestContractPassed`, `badForwardTestTrapBlocked`, `requiresKnownGoodRenderedPackage=true`, `requiresMatchedBlockedProject=true`, `requiresUnknownMountedRoot=true`, `requiresBlockedProjectRecoveryPlan=true`, `claimsCrossTripGeneralizationFromNoMaterial=false`, and `claimsFutureTripPerfectionFromNoMaterial=false`, and the Resolve apply/readback proof fields from the matrix, including `resolveLiveWriteReadbackIdentityAccepted`, `resolveLiveWriteReadbackSourcePathsMatch`, `resolveDeliveryStructureReadbackIdentityAccepted`, `resolveDeliveryStructureReadbackSourcePathsMatch`, `resolveRenderSettingsApplied`, `resolveSetRenderSettingsAccepted`, `resolveRenderStructurePrerequisiteReadbackIdentityAccepted`, and `resolveRenderStructurePrerequisiteSourcePathsMatch`, so another agent does not have to inspect nested reports to know which stage blocked or whether the throwaway Resolve writes matched current source paths. The second command may queue/start exactly one synthetic Resolve render and must report `resolveRenderExportCompleted=true`, 3840x2160 or better, FPS at least 59, `resolveRenderExportVideoQuality>=80000`, `resolveRenderExportClaimsFinalRender=false`, `toolchainOnlyNoRealFootage=true`, and `jianyingClaimsTtsOrExport=false` unless real GUI proof was supplied elsewhere. The third command is only for a machine that claims Jianying/CapCut is installed and ready; it must expose `jianyingInstalledRequired=true`, `jianyingMissingAppBlocksWhenRequired=true` when the app is absent, and `jianyingHandoffOnlyNotGuiProof=true` unless a real GUI export proof exists. It must never use user footage, launch Jianying/CapCut, assume a Jianying direct API, download assets, modify a source drive, or claim Bilibili/Malta/V14 film quality from synthetic evidence.

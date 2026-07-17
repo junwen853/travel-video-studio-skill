@@ -26,6 +26,18 @@ SRT_TIMING_RE = re.compile(
 )
 
 
+def create_verified_ssl_context() -> ssl.SSLContext:
+    """Use the macOS trust store when available without disabling TLS checks."""
+    if sys.platform == "darwin":
+        try:
+            import truststore  # type: ignore[import-not-found]
+
+            return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        except ImportError:
+            pass
+    return ssl.create_default_context()
+
+
 def write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -262,7 +274,7 @@ async def sami_request(
     async with websockets.connect(
         url,
         additional_headers=headers,
-        ssl=ssl.create_default_context(),
+        ssl=create_verified_ssl_context(),
         open_timeout=timeout_seconds,
     ) as websocket:
         await websocket.send(json.dumps(start_message, ensure_ascii=False, separators=(",", ":")))

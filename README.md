@@ -96,7 +96,9 @@ This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-
 - Generates DaVinci Resolve timeline blueprints and safety contracts before writing to Resolve.
 - Builds Jianying-native drafts through pinned `pyJianYingDraft==0.3.0`, including native transitions/effects/filters, stylized viewer SRT, native text overlays, scene-labelled/speed-adjusted BGM, explicit opt-in Jianying TTS, free-entitlement checks, app-roundtrip proof, and ffprobe export readback.
 - Can prepare an exact no-fallback Jianying SAMI voice track from SRT with `generate_jianying_sami_tts.py`. The manifest is rejected if the SRT changes, the speaker ID changes, any audio file is unreadable, any line cannot fit its muted picture window, or the draft does not contain the matching TTS track. GUI playback and human audition remain mandatory.
-- Enforces an optional Jianying `editorialPolicy` before draft creation. It can require `preserveOriginalSourceAudioByDefault`, `faceToCameraOriginalAudioRequired`, `highVolumeBgmOverAudibleSourceForbidden`, and TTS `narrationScheduledOnlyOnMutedPictureWindows`; the native smoke must block muted speech, audible drone/pure-scenic audio, loud BGM over original sound, and TTS over original sound.
+- Materializes named scenic-music placements and reviewed Humanizer narration with `apply_jianying_scenic_audio_plan.py`, `materialize_humanized_narration.py`, and `bind_jianying_prepared_tts.py`, then reruns the native story contract before any draft is written.
+- Enforces an optional Jianying `editorialPolicy` before draft creation. It can require `preserveOriginalSourceAudioByDefault`, `faceToCameraOriginalAudioRequired`, `highVolumeBgmOverAudibleSourceForbidden`, near-complete drone/Action-camera scenic BGM coverage, a maximum muted-picture audio desert, and TTS `narrationScheduledOnlyOnMutedPictureWindows`; the native smoke must block muted speech, audible drone/pure-scenic audio, missing scenic music, long silent picture runs, loud BGM over original sound, and TTS over original sound.
+- The native roundtrip smoke exposes `missingDroneScenicBgmTrapBlocked`, `missingAction4ScenicBgmTrapBlocked`, `mutedAudioDesertTrapBlocked`, and `opaqueJianying11RoundtripAccepted` so release checks cover both audio-policy regressions and Jianying 11 encrypted save/readback behavior.
 - Audits final delivery quality: clean titles, no portrait regressions, BGM-only no-voiceover mode, BGM musicality, final-MP4 BGM mix, dense title-safe subtitles, full-source first-assembly order, final-source usage, creator-cut application, rhythm-recut application, reference-review closure, reference-profile application, reference-transition-profile, chapter-story-spine, shot-flow-continuity, scene-flow-arc, final-cut-smoothness, pacing-watchability, narrative-adjacency, transition-viewer-orientation, transition-scene-settlement, transition-motion-accent, transition-effect-recipe, timeline-variety, effect-motion application, transition reference candidates, transition reference selection, transition-polish application, Resolve transition materialization/apply paths, bridge-sequence application, transition bridge visual evidence, final-blueprint lineage, transition cadence, transition microstructure, transition cutpoint timing, transition action anchors, transition sensory continuity, transition effect palette, transition motif coherence, transition visual match, transition choreography, transition preview quality, transition audition quality, transition watch reel and review contract, transition storyboard, transition breathing-room, transition reference-readiness, transition-sequence-satisfaction, transition pair-continuity/execution readiness, reference scene grammar, route texture, final viewer friction aggregation, first-draft satisfaction aggregation, one-shot autonomy aggregation, export quality, and V14 baseline maturity.
 
 The generic unattended finishing path is DaVinci Resolve through the Resolve Python API. When a user explicitly requests Jianying and the current installation passes the native draft, entitlement, TTS/playback, and export gates, the Skill uses Jianying for its native transitions, effects, and voices while limiting GUI automation to the app-only TTS/export boundary.
@@ -150,9 +152,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.200.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.200/travel-video-studio-skill-v0.1.200.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.200.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.201.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.201/travel-video-studio-skill-v0.1.201.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.201.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -217,14 +219,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.200 \
+  --expected-version v0.1.201 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.200 \
+  --expected-version v0.1.201 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -346,7 +348,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.200 \
+  --expected-version v0.1.201 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -525,7 +527,7 @@ python3 scripts/run_no_material_reference_full_timeline_smoke.py \
   --json
 python3 -m venv /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv
 /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python -m pip install \
-  pyCapCut==0.0.3 pyJianYingDraft==0.3.0 websockets==15.0.1
+  pyCapCut==0.0.3 pyJianYingDraft==0.3.0 websockets==15.0.1 truststore==0.10.4
 
 /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python scripts/generate_jianying_sami_tts.py \
   --srt /path/to/viewer-facing-narration.srt \
@@ -680,12 +682,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.200 \
+  --expected-version v0.1.201 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.200 \
+  --expected-version v0.1.201 \
   --overwrite \
   --apply-resolve-all \
   --json

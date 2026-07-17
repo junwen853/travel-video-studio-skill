@@ -365,7 +365,7 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         "audio": [
             {
                 "timelineStartSeconds": 0.0,
-                "durationSeconds": 4.5,
+                "durationSeconds": 5.0,
                 "volume": 0.16,
                 "role": "bgm",
                 "sceneType": "drone_scenic",
@@ -391,6 +391,10 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "inCarOutwardOriginalAudioMuted": True,
             "highVolumeBgmOverAudibleSourceForbidden": True,
             "peopleAndWalkingLowBedMaximumVolume": 0.06,
+            "droneScenicBgmCoverageRequired": True,
+            "pureScenicAction4BgmCoverageRequired": True,
+            "requiredScenicBgmMinimumCoverageRatio": 0.995,
+            "maximumMutedAudioDesertSeconds": 1.0,
         },
     }
     good_source_audio_contract = build_jianying_native_draft.jianying_story_contract(
@@ -420,6 +424,26 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
     tts_overlap_contract = build_jianying_native_draft.jianying_story_contract(
         tts_overlap_spec,
         tts_overlap_spec["clips"],
+    )
+    missing_drone_bgm_spec = copy.deepcopy(good_source_audio_spec)
+    missing_drone_bgm_spec["audio"][0]["durationSeconds"] = 2.0
+    missing_drone_bgm_contract = build_jianying_native_draft.jianying_story_contract(
+        missing_drone_bgm_spec,
+        missing_drone_bgm_spec["clips"],
+    )
+    missing_action4_bgm_spec = copy.deepcopy(missing_drone_bgm_spec)
+    missing_action4_bgm_spec["clips"][0]["sourceAudioClassification"] = "action4_pure_scenic"
+    missing_action4_bgm_contract = build_jianying_native_draft.jianying_story_contract(
+        missing_action4_bgm_spec,
+        missing_action4_bgm_spec["clips"],
+    )
+    audio_desert_spec = copy.deepcopy(good_source_audio_spec)
+    audio_desert_spec["editorialPolicy"]["droneScenicBgmCoverageRequired"] = False
+    audio_desert_spec["editorialPolicy"]["pureScenicAction4BgmCoverageRequired"] = False
+    audio_desert_spec["audio"][0]["durationSeconds"] = 2.0
+    audio_desert_contract = build_jianying_native_draft.jianying_story_contract(
+        audio_desert_spec,
+        audio_desert_spec["clips"],
     )
 
     snapped_start, snapped, preserved = build_jianying_native_draft.resolve_timeline_start(
@@ -517,6 +541,15 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
         )
     )
     after_prepared_tts_proof = audit_jianying_native_draft.build_report(prepared_project_dir)
+    prepared_draft_info_path.write_bytes(b"jianying-opaque-roundtrip-fixture")
+    write_json(
+        prepared_project_dir / "Timelines" / "project.json",
+        {"status": "saved_by_jianying_fixture"},
+    )
+    opaque_backup = prepared_project_dir / ".backup" / "fixture.load.bak"
+    opaque_backup.parent.mkdir(parents=True, exist_ok=True)
+    opaque_backup.write_bytes(b"opaque-backup-fixture")
+    after_opaque_roundtrip = audit_jianying_native_draft.build_report(prepared_project_dir)
 
     good_export = output_dir / "good_jianying_export.mp4"
     run(
@@ -665,17 +698,30 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             after_prepared_tts_proof["summary"]["claimsJianyingTts"] is True
             and after_prepared_tts_proof["summary"]["claimsTtsVoiceQualityApproved"] is True
         ),
+        "opaqueJianying11RoundtripAccepted": (
+            after_opaque_roundtrip["status"] == "passed_jianying_app_roundtrip"
+            and after_opaque_roundtrip["summary"]["appGeneratedSignalCount"] >= 3
+            and after_opaque_roundtrip["summary"]["ttsPreparedByJianyingService"] is True
+            and after_opaque_roundtrip["summary"]["claimsJianyingTts"] is True
+            and after_opaque_roundtrip["ttsOutput"]["embeddedTtsTrackCountSource"]
+            == "build_report_after_opaque_gui_playback"
+        ),
         "preservedSourceAudioPolicyAccepted": (
             good_source_audio_contract["status"] == "passed"
             and good_source_audio_contract["summary"]["audibleOriginalSourceClipCount"] == 1
             and good_source_audio_contract["summary"]["mutedOriginalSourceClipCount"] == 1
             and good_source_audio_contract["summary"]["highVolumeBgmSourceOverlapCount"] == 0
             and good_source_audio_contract["summary"]["ttsSourceAudioOverlapCount"] == 0
+            and good_source_audio_contract["summary"]["requiredScenicBgmViolationCount"] == 0
+            and good_source_audio_contract["summary"]["mutedAudioDesertViolationCount"] == 0
         ),
         "mutedSpeechTrapBlocked": bool(muted_speech_contract["blockers"]),
         "audiblePureScenicDroneTrapBlocked": bool(audible_drone_contract["blockers"]),
         "highVolumeBgmOverSourceAudioTrapBlocked": bool(high_bgm_overlap_contract["blockers"]),
         "ttsOverSourceAudioTrapBlocked": bool(tts_overlap_contract["blockers"]),
+        "missingDroneScenicBgmTrapBlocked": bool(missing_drone_bgm_contract["blockers"]),
+        "missingAction4ScenicBgmTrapBlocked": bool(missing_action4_bgm_contract["blockers"]),
+        "mutedAudioDesertTrapBlocked": bool(audio_desert_contract["blockers"]),
         "subframeContainerDriftSnapped": snapped and not preserved and abs(snapped_start - 10.0) < 1e-9,
         "explicitTimelineGapPreserved": (
             explicit_gap_preserved

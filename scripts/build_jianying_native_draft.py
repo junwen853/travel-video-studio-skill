@@ -261,6 +261,41 @@ def interval_overlap_seconds(left_start: float, left_end: float, right_start: fl
     return max(0.0, min(left_end, right_end) - max(left_start, right_start))
 
 
+def interval_union_duration(intervals: list[tuple[float, float]]) -> float:
+    merged: list[list[float]] = []
+    for start, end in sorted(intervals):
+        if end <= start:
+            continue
+        if not merged or start > merged[-1][1]:
+            merged.append([start, end])
+        else:
+            merged[-1][1] = max(merged[-1][1], end)
+    return sum(end - start for start, end in merged)
+
+
+def uncovered_intervals(
+    start: float,
+    end: float,
+    coverage: list[tuple[float, float]],
+) -> list[tuple[float, float]]:
+    clipped = sorted(
+        (max(start, row_start), min(end, row_end))
+        for row_start, row_end in coverage
+        if row_end > start and row_start < end
+    )
+    gaps: list[tuple[float, float]] = []
+    cursor = start
+    for row_start, row_end in clipped:
+        if row_end <= row_start:
+            continue
+        if row_start > cursor:
+            gaps.append((cursor, row_start))
+        cursor = max(cursor, row_end)
+    if cursor < end:
+        gaps.append((cursor, end))
+    return gaps
+
+
 def collect_track_names(spec: dict[str, Any]) -> dict[str, list[str]]:
     names: dict[str, list[str]] = {"audio": [], "video": [], "effect": [], "filter": [], "text": []}
 
@@ -441,6 +476,123 @@ def jianying_story_contract(spec: dict[str, Any], clips: list[dict[str, Any]]) -
             + ", ".join(
                 f"A{row['audioIndex']}/V{row['clipIndex']}" for row in high_volume_source_overlaps[:12]
             )
+        )
+
+    bgm_intervals = [
+        (
+            float(as_float(row.get("timelineStartSeconds"), 0.0) or 0.0),
+            float(as_float(row.get("timelineStartSeconds"), 0.0) or 0.0)
+            + float(as_float(row.get("durationSeconds"), 0.0) or 0.0),
+        )
+        for row in bgm_rows
+        if float(as_float(row.get("volume"), 0.0) or 0.0) > 0.0001
+    ]
+    scenic_coverage_minimum = float(
+        as_float(policy.get("requiredScenicBgmMinimumCoverageRatio"), 0.995) or 0.995
+    )
+    required_scenic_classifications: set[str] = set()
+    if policy.get("droneScenicBgmCoverageRequired") is True:
+        required_scenic_classifications.add("drone_pure_scenic")
+    if policy.get("pureScenicAction4BgmCoverageRequired") is True:
+        required_scenic_classifications.add("action4_pure_scenic")
+
+    scenic_coverage_rows: list[dict[str, Any]] = []
+    scenic_coverage_violations: list[dict[str, Any]] = []
+    scenic_totals: dict[str, dict[str, float | int]] = {}
+    for classification in sorted(required_scenic_classifications):
+        rows = [
+            row
+            for row in clip_timeline_rows
+            if str(row["clip"].get("sourceAudioClassification") or "").strip().lower()
+            == classification
+        ]
+        total_seconds = sum(float(row["end"]) - float(row["start"]) for row in rows)
+        covered_seconds = 0.0
+        for row in rows:
+            duration = float(row["end"]) - float(row["start"])
+            overlaps = [
+                (max(float(row["start"]), start), min(float(row["end"]), end))
+                for start, end in bgm_intervals
+                if end > float(row["start"]) and start < float(row["end"])
+            ]
+            covered = interval_union_duration(overlaps)
+            covered_seconds += covered
+            ratio = covered / duration if duration > 0.0 else 0.0
+            coverage_row = {
+                "clipIndex": int(row["index"]) + 1,
+                "classification": classification,
+                "timelineStartSeconds": round(float(row["start"]), 3),
+                "durationSeconds": round(duration, 3),
+                "bgmCoveredSeconds": round(covered, 3),
+                "bgmCoverageRatio": round(ratio, 4),
+            }
+            scenic_coverage_rows.append(coverage_row)
+            if ratio + 0.0001 < scenic_coverage_minimum:
+                scenic_coverage_violations.append(coverage_row)
+        scenic_totals[classification] = {
+            "clipCount": len(rows),
+            "durationSeconds": round(total_seconds, 3),
+            "bgmCoveredSeconds": round(covered_seconds, 3),
+            "bgmCoverageRatio": round(covered_seconds / total_seconds, 4)
+            if total_seconds > 0.0
+            else 0.0,
+        }
+    if scenic_coverage_violations:
+        preview = ", ".join(
+            f"V{row['clipIndex']}:{row['bgmCoverageRatio']:.1%}"
+            for row in scenic_coverage_violations[:12]
+        )
+        blockers.append(
+            "Required drone/Action4 pure-scenic BGM coverage is incomplete: " + preview
+        )
+
+    active_audio_intervals = [
+        (
+            float(as_float(row.get("timelineStartSeconds"), 0.0) or 0.0),
+            float(as_float(row.get("timelineStartSeconds"), 0.0) or 0.0)
+            + float(as_float(row.get("durationSeconds"), 0.0) or 0.0),
+        )
+        for row in (spec.get("audio") or [])
+        if isinstance(row, dict)
+        and str(row.get("role") or "bgm").strip().lower() in {"bgm", "tts"}
+        and float(as_float(row.get("volume"), 0.0) or 0.0) > 0.0001
+    ]
+    muted_audio_deserts: list[tuple[float, float]] = []
+    for row in muted_clip_rows:
+        muted_audio_deserts.extend(
+            uncovered_intervals(
+                float(row["start"]),
+                float(row["end"]),
+                active_audio_intervals,
+            )
+        )
+    merged_audio_deserts: list[list[float]] = []
+    for start, end in sorted(muted_audio_deserts):
+        if end - start <= 0.05:
+            continue
+        if not merged_audio_deserts or start > merged_audio_deserts[-1][1] + 0.05:
+            merged_audio_deserts.append([start, end])
+        else:
+            merged_audio_deserts[-1][1] = max(merged_audio_deserts[-1][1], end)
+    maximum_audio_desert = float(
+        as_float(policy.get("maximumMutedAudioDesertSeconds"), 0.0) or 0.0
+    )
+    audio_desert_violations = [
+        {
+            "timelineStartSeconds": round(start, 3),
+            "timelineEndSeconds": round(end, 3),
+            "durationSeconds": round(end - start, 3),
+        }
+        for start, end in merged_audio_deserts
+        if maximum_audio_desert > 0.0 and end - start > maximum_audio_desert + 0.05
+    ]
+    if audio_desert_violations:
+        preview = ", ".join(
+            f"{row['timelineStartSeconds']:.3f}-{row['timelineEndSeconds']:.3f}s"
+            for row in audio_desert_violations[:12]
+        )
+        blockers.append(
+            f"Muted picture has audio deserts longer than {maximum_audio_desert:g}s: {preview}"
         )
 
     tts = spec.get("tts") if isinstance(spec.get("tts"), dict) else {}
@@ -706,6 +858,16 @@ def jianying_story_contract(spec: dict[str, Any], clips: list[dict[str, Any]]) -
             "preparedTtsExpectedSegmentCount": prepared_tts_expected_segment_count,
             "preparedTtsAudioRowCount": prepared_tts_audio_row_count,
             "lowBedMaximumVolume": low_bed_maximum,
+            "requiredScenicBgmMinimumCoverageRatio": scenic_coverage_minimum,
+            "requiredScenicBgmClassifications": sorted(required_scenic_classifications),
+            "requiredScenicBgmCoverage": scenic_totals,
+            "requiredScenicBgmViolationCount": len(scenic_coverage_violations),
+            "maximumMutedAudioDesertSeconds": maximum_audio_desert,
+            "maximumMutedAudioDesertObservedSeconds": round(
+                max((end - start for start, end in merged_audio_deserts), default=0.0),
+                3,
+            ),
+            "mutedAudioDesertViolationCount": len(audio_desert_violations),
         },
         "blockers": blockers,
         "warnings": warnings,

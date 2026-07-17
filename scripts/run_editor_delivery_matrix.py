@@ -803,6 +803,18 @@ def build_report(args: argparse.Namespace) -> dict[str, Any]:
             "ttsOverSourceAudioTrapBlocked": (jianying_native_report.get("summary") or {}).get(
                 "ttsOverSourceAudioTrapBlocked"
             ),
+            "missingDroneScenicBgmTrapBlocked": (
+                jianying_native_report.get("summary") or {}
+            ).get("missingDroneScenicBgmTrapBlocked"),
+            "missingAction4ScenicBgmTrapBlocked": (
+                jianying_native_report.get("summary") or {}
+            ).get("missingAction4ScenicBgmTrapBlocked"),
+            "mutedAudioDesertTrapBlocked": (jianying_native_report.get("summary") or {}).get(
+                "mutedAudioDesertTrapBlocked"
+            ),
+            "opaqueJianying11RoundtripAccepted": (
+                jianying_native_report.get("summary") or {}
+            ).get("opaqueJianying11RoundtripAccepted"),
             "ttsFilesAloneDoNotClaimPlayback": (jianying_native_report.get("summary") or {}).get(
                 "ttsFilesAloneDoNotClaimPlayback"
             ),

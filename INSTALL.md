@@ -41,9 +41,9 @@ python3 scripts/install_for_agent.py \
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.200.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.200/travel-video-studio-skill-v0.1.200.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.200.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.1.201.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.201/travel-video-studio-skill-v0.1.201.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.1.201.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 ## Install From Source
@@ -102,7 +102,7 @@ python3 ~/.codex/skills/travel-video-studio/scripts/prepare_capcut_jianying_tool
   --json
 python3 -m venv /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv
 /tmp/travel-video-studio-jianying-tooling/sandbox/python_venv/bin/python -m pip install \
-  pyCapCut==0.0.3 pyJianYingDraft==0.3.0 websockets==15.0.1
+  pyCapCut==0.0.3 pyJianYingDraft==0.3.0 websockets==15.0.1 truststore==0.10.4
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_jianying_native_roundtrip_smoke.py \
   --output-dir /tmp/travel-video-studio-jianying-native-roundtrip \
   --overwrite \
@@ -122,19 +122,19 @@ The native roundtrip is deliberately split into three auditable steps: build wit
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.200 \
+  --expected-version v0.1.201 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.200 \
+  --expected-version v0.1.201 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.200 \
+  --expected-version v0.1.201 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \

@@ -105,6 +105,7 @@ def app_roundtrip_signals(project_dir: Path, build_report: dict[str, Any]) -> di
         except ValueError:
             pass
     candidates = [
+        project_dir / "draft_info.json",
         project_dir / "draft_cover.jpg",
         project_dir / "Timelines" / "project.json",
         project_dir / "performance_opt_info.json",
@@ -253,8 +254,9 @@ def tts_output_audit(
         str(row.get("track") or "mambo_tts")
         for row in embedded_tts_rows
     }
+    proof_tts = gui_proof.get("tts") if isinstance(gui_proof, dict) and isinstance(gui_proof.get("tts"), dict) else {}
     draft_info = load_json(project_dir / "draft_info.json")
-    embedded_tts_track_segment_count = (
+    plaintext_tts_track_segment_count = (
         sum(
             len([segment for segment in (track.get("segments") or []) if isinstance(segment, dict)])
             for track in (draft_info.get("tracks") or [])
@@ -265,7 +267,20 @@ def tts_output_audit(
         if isinstance(draft_info, dict)
         else 0
     )
-    proof_tts = gui_proof.get("tts") if isinstance(gui_proof, dict) and isinstance(gui_proof.get("tts"), dict) else {}
+    opaque_playback_fallback = bool(
+        not isinstance(draft_info, dict)
+        and proof_tts.get("timelinePlaybackVerified")
+    )
+    embedded_tts_track_segment_count = (
+        len(embedded_tts_rows)
+        if opaque_playback_fallback
+        else plaintext_tts_track_segment_count
+    )
+    embedded_tts_track_count_source = (
+        "build_report_after_opaque_gui_playback"
+        if opaque_playback_fallback
+        else "plaintext_draft_info"
+    )
     generated = expected > 0 and len(valid_audio) >= expected
     prepared_by_service = bool(
         expected > 0
@@ -286,6 +301,7 @@ def tts_output_audit(
         "preparedByJianyingService": prepared_by_service,
         "embeddedTtsAudioRowCount": len(embedded_tts_rows),
         "embeddedTtsTrackSegmentCount": embedded_tts_track_segment_count,
+        "embeddedTtsTrackCountSource": embedded_tts_track_count_source,
         "audioReady": audio_ready,
         "timelinePlaybackVerified": bool(proof_tts.get("timelinePlaybackVerified")) and audio_ready,
         "playbackPosition": proof_tts.get("playbackPosition"),
