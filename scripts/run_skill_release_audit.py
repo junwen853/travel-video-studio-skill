@@ -53,6 +53,10 @@ REQUIRED_FILES = {
     "jianying_gui_proof_filler": "scripts/fill_jianying_gui_proof_fields.py",
     "audience_caption_contract": "scripts/audit_audience_caption_contract.py",
     "bgm_musicality_contract": "scripts/audit_bgm_musicality_contract.py",
+    "bgm_catalog_beatcut_reference": "references/bgm-catalog-beatcut-contract.md",
+    "bgm_catalog_beatcut_contract": "scripts/audit_bgm_catalog_beatcut_contract.py",
+    "editorial_judgment_reference": "references/editorial-judgment-jianying-music-contract.md",
+    "editorial_judgment_contract": "scripts/audit_editorial_judgment_contract.py",
     "final_render_quality_bundle_audit": "scripts/audit_final_render_quality_bundle.py",
     "editor_delivery_matrix": "scripts/run_editor_delivery_matrix.py",
     "no_material_full_editor_drill": "scripts/run_no_material_full_editor_drill.py",
@@ -147,6 +151,10 @@ INTEGRATION_TOKENS = {
         "fill_jianying_gui_proof_fields.py",
         "audit_audience_caption_contract.py",
         "audit_bgm_musicality_contract.py",
+        "audit_bgm_catalog_beatcut_contract.py",
+        "references/bgm-catalog-beatcut-contract.md",
+        "audit_editorial_judgment_contract.py",
+        "references/editorial-judgment-jianying-music-contract.md",
         "audit_final_render_quality_bundle.py",
         "run_editor_delivery_matrix.py",
         "run_no_material_full_editor_drill.py",
@@ -1319,6 +1327,37 @@ INTEGRATION_TOKENS = {
         "launchesJianyingOrCapCut",
         "usesUserFootage",
     ],
+    "references/bgm-catalog-beatcut-contract.md": [
+        "audit_bgm_catalog_beatcut_contract.py",
+        "strong beat/downbeat",
+        "ceil(cue_count * 0.35)",
+        "protected authentic source speech",
+        "human listen pass",
+    ],
+    "scripts/audit_bgm_catalog_beatcut_contract.py": [
+        "goodFixturePassed",
+        "badRepeatedOffBeatFixtureBlocked",
+        "longform_song_variety_passed",
+        "all_cue_boundaries_land_on_picture_cuts",
+        "only_dedicated_bgm_graph_changed",
+        "humanListenStillRequiredForFinalTaste",
+        "claimsFinalBgmTaste",
+    ],
+    "references/editorial-judgment-jianying-music-contract.md": [
+        "full-duration temporal scan",
+        "omission challenge",
+        "jianying_native_catalog",
+        "Never delete source files",
+        "audit_editorial_judgment_contract.py",
+    ],
+    "scripts/audit_editorial_judgment_contract.py": [
+        "goodFixturePassed",
+        "goodFullSourceReviewPassed",
+        "goodJianyingNativeMusicPassed",
+        "badDeletedHighlightTrapBlocked",
+        "badRepeatedNonNativeMusicTrapBlocked",
+        "claimsFinalEditorialTaste",
+    ],
     "scripts/run_no_material_cover_title_composition_smoke.py": [
         "badCoverTitleTrapBlocked",
         "badCoverTitleTrapBlockerCount",
@@ -1625,6 +1664,22 @@ def run_trip_generalization_audit(skill_dir: Path, output_dir: Path) -> dict[str
     return module.build_report(args)
 
 
+def run_bgm_catalog_beatcut_self_test(skill_dir: Path) -> dict[str, Any]:
+    module = load_module(
+        skill_dir / "scripts" / "audit_bgm_catalog_beatcut_contract.py",
+        "audit_bgm_catalog_beatcut_contract",
+    )
+    return module.run_self_test()
+
+
+def run_editorial_judgment_self_test(skill_dir: Path) -> dict[str, Any]:
+    module = load_module(
+        skill_dir / "scripts" / "audit_editorial_judgment_contract.py",
+        "audit_editorial_judgment_contract",
+    )
+    return module.run_self_test()
+
+
 def write_markdown(path: Path, report: dict[str, Any]) -> None:
     lines = [
         "# Skill Release Audit",
@@ -1664,6 +1719,33 @@ def build_report(skill_dir: Path, output_dir: Path, expected_version: str | None
 
     compile_report = check_py_compile(skill_dir)
     add_check(checks, "All bundled Python scripts compile", not compile_report["errors"], compile_report)
+
+    beatcut_report = run_bgm_catalog_beatcut_self_test(skill_dir)
+    add_check(
+        checks,
+        "Large-catalog beat-cut good fixture passes and repeated/off-beat fixture blocks",
+        beatcut_report.get("status") == "passed",
+        {
+            "status": beatcut_report.get("status"),
+            "goodFixturePassed": beatcut_report.get("goodFixturePassed"),
+            "badRepeatedOffBeatFixtureBlocked": beatcut_report.get("badRepeatedOffBeatFixtureBlocked"),
+        },
+    )
+
+    editorial_report = run_editorial_judgment_self_test(skill_dir)
+    add_check(
+        checks,
+        "Full-source highlight retention and Jianying-native music traps are active",
+        editorial_report.get("status") == "passed",
+        {
+            "status": editorial_report.get("status"),
+            "goodFixturePassed": editorial_report.get("goodFixturePassed"),
+            "goodFullSourceReviewPassed": editorial_report.get("goodFullSourceReviewPassed"),
+            "goodJianyingNativeMusicPassed": editorial_report.get("goodJianyingNativeMusicPassed"),
+            "badDeletedHighlightTrapBlocked": editorial_report.get("badDeletedHighlightTrapBlocked"),
+            "badRepeatedNonNativeMusicTrapBlocked": editorial_report.get("badRepeatedNonNativeMusicTrapBlocked"),
+        },
+    )
 
     version_report = check_expected_version(skill_dir, expected_version)
     if not version_report["skipped"]:
@@ -1714,6 +1796,19 @@ def build_report(skill_dir: Path, output_dir: Path, expected_version: str | None
             "tripGeneralization": {
                 "status": trip_report.get("status"),
                 "summary": trip_report.get("summary"),
+            },
+            "bgmCatalogBeatcutSelfTest": {
+                "status": beatcut_report.get("status"),
+                "goodFixturePassed": beatcut_report.get("goodFixturePassed"),
+                "badRepeatedOffBeatFixtureBlocked": beatcut_report.get("badRepeatedOffBeatFixtureBlocked"),
+            },
+            "editorialJudgmentSelfTest": {
+                "status": editorial_report.get("status"),
+                "goodFixturePassed": editorial_report.get("goodFixturePassed"),
+                "goodFullSourceReviewPassed": editorial_report.get("goodFullSourceReviewPassed"),
+                "goodJianyingNativeMusicPassed": editorial_report.get("goodJianyingNativeMusicPassed"),
+                "badDeletedHighlightTrapBlocked": editorial_report.get("badDeletedHighlightTrapBlocked"),
+                "badRepeatedNonNativeMusicTrapBlocked": editorial_report.get("badRepeatedNonNativeMusicTrapBlocked"),
             },
         },
         "safety": {

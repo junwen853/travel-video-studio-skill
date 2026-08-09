@@ -4,6 +4,15 @@ Turn unordered travel footage into a route-aware long-form edit package for DaVi
 
 This is a portable Agent Skill for Codex, Claude Code, Hermes, OpenClaw/Lobster-style workflows, and any local coding agent that can read a `SKILL.md` skill folder. It handles the messy real-world case: a drive full of phone, DJI, action-cam, and camera videos with no GPS metadata, inconsistent folders, mixed portrait/landscape clips, unclear route order, missing BGM, and a user who wants a polished travel film instead of a raw montage.
 
+## v0.2.0: Editorial Judgment
+
+- Replaces whole-file auto-rejection with full-duration temporal review, time-ranged highlight candidates, and a reversible keep/reserve/reject ledger.
+- Adds an omission challenge so the strongest unused moments must be reconsidered after the rough cut instead of disappearing silently.
+- Keeps every `reject_or_review` source recoverable and forbids source-file deletion during editorial selection.
+- Adds a verified Jianying native-music path: exact in-app asset identity, entitlement, audition, scenic-only placement, phrase/picture-cut alignment, authentic-audio protection, and catalog-variety checks.
+- Adds large-catalog beat-cut validation for DOCX/CSV/JSON music guides, including exact-version matching, stable local assets, strong-beat starts, scenic coverage, and repeat-spacing gates.
+- Adds synthetic release traps proving good editorial/music decisions pass while deleted highlights, two-song repetition, non-native placeholders, speech overlap, and off-phrase cuts block.
+
 ## What It Does
 
 - Scans local or external-drive footage without modifying source media.
@@ -152,9 +161,9 @@ Install from the latest release asset:
 
 ```bash
 mkdir -p ~/.codex/skills/travel-video-studio
-curl -L -o /tmp/travel-video-studio-skill-v0.1.201.zip \
-  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.1.201/travel-video-studio-skill-v0.1.201.zip
-unzip -oq /tmp/travel-video-studio-skill-v0.1.201.zip -d ~/.codex/skills/travel-video-studio
+curl -L -o /tmp/travel-video-studio-skill-v0.2.0.zip \
+  https://github.com/junwen853/travel-video-studio-skill/releases/download/v0.2.0/travel-video-studio-skill-v0.2.0.zip
+unzip -oq /tmp/travel-video-studio-skill-v0.2.0.zip -d ~/.codex/skills/travel-video-studio
 ```
 
 Or install from source:
@@ -219,14 +228,14 @@ If you do not have footage yet, run a no-material self-test:
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.201 \
+  --expected-version v0.2.0 \
   --overwrite \
   --apply-resolve-all \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-jianying-required \
-  --expected-version v0.1.201 \
+  --expected-version v0.2.0 \
   --overwrite \
   --apply-resolve-all \
   --require-jianying-installed \
@@ -348,7 +357,7 @@ To prove the high-quality Resolve export path, run the same smoke with the deliv
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill-4k \
-  --expected-version v0.1.201 \
+  --expected-version v0.2.0 \
   --overwrite \
   --apply-resolve-all \
   --apply-resolve-render-export \
@@ -682,12 +691,12 @@ A package is not considered deliverable until the relevant audits pass:
 ```bash
 python3 ~/.codex/skills/travel-video-studio/scripts/run_skill_release_audit.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
-  --expected-version v0.1.201 \
+  --expected-version v0.2.0 \
   --json
 python3 ~/.codex/skills/travel-video-studio/scripts/run_no_material_full_editor_drill.py \
   --skill-dir ~/.codex/skills/travel-video-studio \
   --output-dir /tmp/travel-video-studio-full-editor-drill \
-  --expected-version v0.1.201 \
+  --expected-version v0.2.0 \
   --overwrite \
   --apply-resolve-all \
   --json

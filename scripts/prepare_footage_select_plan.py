@@ -157,6 +157,15 @@ DECISION_FIELDS = {
     "approvedBy": "",
     "approvedAt": "",
     "editorNotes": "",
+    "fullTemporalScanCoverageRatio": None,
+    "allCandidateWindowsPlaybackReviewed": "",
+    "highlightWindowIds": [],
+    "fullDurationReviewCompleted": "",
+    "secondPassOmissionChallengeCompleted": "",
+    "finalDecision": "",
+    "rejectReason": "",
+    "strongerAlternateHighlightId": "",
+    "sourceFileDeletionAllowed": False,
 }
 
 
@@ -597,11 +606,17 @@ def tier_for(score: int, function: str, risks: list[str]) -> str:
 
 
 def recommended_use(tier: str, function: str, duration: float, orientation: str) -> dict[str, Any]:
-    if tier.startswith("reject"):
+    if tier == "reject_excluded":
         return {
             "use": "exclude_from_first_cut",
             "targetDurationRangeSeconds": [0, 0],
-            "reason": "Do not let weak, excluded, duplicate, or derived material enter the first assembly.",
+            "reason": "The source is explicitly excluded or derived; preserve the file but keep it outside the raw first assembly.",
+        }
+    if tier == "reject_or_review":
+        return {
+            "use": "hold_for_full_duration_highlight_review",
+            "targetDurationRangeSeconds": [0, 0],
+            "reason": "Metadata and sparse frames cannot safely reject a whole source; scan its full duration and review candidate windows in motion first.",
         }
     if tier == "repair_before_use":
         return {
@@ -853,6 +868,11 @@ def build_plan(project_dir: Path | None, package_dir: Path | None, output_dir: P
             "actionCameraForEmbodiedMotion": True,
             "phoneAndDualCaptureForHumanDetail": True,
             "chapterVarietyRequiredBeforeEffects": True,
+            "metadataScoresAreProvisional": True,
+            "fullDurationReviewBeforeReject": True,
+            "highValueWindowSecondPassRequired": True,
+            "omissionChallengeBeforeDelivery": True,
+            "sourceFileDeletionForbidden": True,
             "doesNotModifySourceFootage": True,
             "writesResolve": False,
             "downloadsExternalAssets": False,
@@ -862,16 +882,19 @@ def build_plan(project_dir: Path | None, package_dir: Path | None, output_dir: P
         "selectionRubric": {
             "pass": [
                 "The first assembly prefers hero, main story, and texture bridge candidates instead of raw folder order.",
-                "Derived exports, duplicates, weak files, and excluded sources are rejected before editing.",
+                "Derived exports and explicit exclusions stay outside the raw first assembly; weak-looking sources remain review holds until full-duration candidate-window review is complete.",
                 "Vertical, square, or unknown-orientation clips are marked for repair/design before they can enter a 16:9 master.",
                 "Every chapter pool exposes missing movement, lived-in, and payoff coverage before effects or stock are used.",
                 "Local bridge footage is selected before stock/aerial fallback or flashy transitions.",
+                "Every high-value unused window receives a second-pass omission challenge before delivery.",
             ],
             "reject": [
                 "A 100GB source folder is cut by filename order without scoring or chapter-pool coverage.",
                 "Prior rendered exports or final masters re-enter the raw source set.",
                 "Vertical phone clips enter the 16:9 master without a repair/design decision.",
                 "Weak footage is kept and hidden with transition effects instead of being demoted or rejected.",
+                "A whole source clip is discarded from filename, technical score, or sparse sampled frames before its best time ranges are reviewed in motion.",
+                "Source files are deleted as part of editorial selection.",
             ],
         },
         "nextActions": [
@@ -879,7 +902,8 @@ def build_plan(project_dir: Path | None, package_dir: Path | None, output_dir: P
             "Use route_movement_bridge and lived_in_texture rows to support transitions and avoid hard day/place jumps.",
             "Use verified drone rows for opening, chapter establishing, route-gap bridges, and ending aftertaste before stock aerial fallback.",
             "Use synchronizedGroupId to choose one primary angle and motivated alternate-angle cutaways instead of duplicating simultaneous coverage.",
-            "Reject or repair every repair_before_use and reject_or_review row before Resolve apply.",
+            "Complete full-duration review and a reversible keep/reserve/reject ledger for every repair_before_use and reject_or_review row before editor apply.",
+            "Run audit_editorial_judgment_contract.py after rough-cut selection and Jianying native-music placement.",
             "After build_delivery_package.py runs, confirm the package copied this plan and sorted chapter media by selection score.",
         ],
         "safety": {

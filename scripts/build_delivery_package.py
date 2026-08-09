@@ -300,6 +300,17 @@ def apply_footage_selection_to_chapters(chapters: list[dict[str, Any]], plan: di
         if preferred:
             dropped_from_first_choice += len(media_rows) - len(preferred)
             media_rows = preferred
+        review_holds = [
+            {
+                "sourceName": select.get("sourceName") or media.get("name"),
+                "sourcePath": select.get("sourcePath") or media.get("path"),
+                "selectionTier": select.get("selectionTier"),
+                "selectionScore": select.get("selectionScore"),
+                "reason": "Full-duration highlight review is required before final rejection.",
+            }
+            for media, select in annotated
+            if str(select.get("selectionTier") or "") == "reject_or_review"
+        ]
         def key(media: dict[str, Any]) -> tuple[int, int, str]:
             select = selection_row_for_media(media, lookup)
             tier = str(select.get("selectionTier") or "utility_context")
@@ -319,6 +330,9 @@ def apply_footage_selection_to_chapters(chapters: list[dict[str, Any]], plan: di
             "sourceRows": len(annotated),
             "firstChoiceRows": len(media_rows),
             "droppedFromFirstChoice": len(annotated) - len(media_rows),
+            "reviewHoldRows": review_holds,
+            "reviewHoldRowsRemainRecoverable": True,
+            "provisionalSelectionOnly": bool(review_holds),
             "topSelectionRows": [
                 {
                     "sourceName": selection_row_for_media(media, lookup).get("sourceName") or media.get("name"),

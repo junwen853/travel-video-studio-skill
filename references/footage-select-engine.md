@@ -18,6 +18,13 @@ The Footage Select Engine turns a source folder or `media_index.json` into a mac
 
 Default to selective editing. A clip should not enter the first assembly just because it exists.
 
+The automatic score is provisional. Read
+`editorial-judgment-jianying-music-contract.md` before turning any
+`reject_or_review` source into a final rejection. Filenames, resolution,
+stabilization, orientation, and sampled frames may rank a source for review,
+but only a full-duration temporal scan plus in-motion candidate-window review
+can decide that the source contains no valuable moment.
+
 Prefer local user footage before stock or aerial fallback:
 
 - use local skyline, transport, station, street, food, hotel-window, weather, and signage clips as bridge material
@@ -30,6 +37,11 @@ Reject or demote:
 - raw portrait/square/unknown-orientation clips unless there is an explicit phone/PiP/reframe design
 - shaky, obstructed, black, duplicate, too-short, or extremely long clips with no story value
 - weak footage that would need a random transition effect to feel interesting
+
+Do not delete source files. Keep a reversible keep/reserve/reject ledger, and
+run a second-pass omission challenge against the strongest unused windows after
+the rough cut. A technically imperfect clip with unique story, emotion, humor,
+or route value can outrank a clean but generic scenic shot.
 
 ## Required Script
 
@@ -70,6 +82,10 @@ If run at project level, `build_delivery_package.py` should read the plan and so
 Before first assembly:
 
 - every active source video is represented in `selectionRows`
+- every active source reaches at least 99.5% full-temporal scan coverage, and
+  every candidate window is reviewed in motion with sound where applicable
+- `reject_or_review` remains a recoverable review hold until its full-duration
+  review, final decision, and rejection evidence are complete
 - `audit_raw_intake_completeness.py` passes, proving media index, recognition report, confirmed route, and footage select agree on every active source video
 - hero/main/texture/utility/reject tiers exist where the source supports them
 - every row has decision fields for approved use, trim, orientation repair, BGM/caption role, Resolve implementation, and readback evidence
@@ -79,6 +95,8 @@ Before first assembly:
 - derived exports and active exclusions are blocked from first-cut selection
 - the plan proves source media was triaged before stock, effects, or transition grammar are used
 - after the final candidate blueprint exists, `audit_final_source_usage_contract.py` proves final raw clips still match selected hero/main/texture rows and do not reintroduce unmatched, repair, reject, or utility-dominant material
+- `audit_editorial_judgment_contract.py` proves keep windows survived, high-value
+  omissions were challenged, and no source file was deleted
 
 ## Downstream Order
 
